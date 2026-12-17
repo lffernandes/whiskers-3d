@@ -58,7 +58,8 @@ namespace Whiskers
             var pad = Gamepad.current;
             var photo = GetComponent<PhotoMode>();
             bool toggle = (kb != null && kb.qKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame);
-            if (toggle && (photo == null || !photo.Active)) SetOpen(!Open);
+            var care = GetComponent<CareMenu>();
+            if (toggle && (photo == null || !photo.Active) && (care == null || !care.IsOpen)) SetOpen(!Open);
             if (Open && kb != null && kb.escapeKey.wasPressedThisFrame) SetOpen(false);
 
             // Resposta do dono chega depois de um tempo, como notificacao (GDD §7.1 feedback 2).
@@ -89,8 +90,11 @@ namespace Whiskers
             foreach (var req in Requests)
             {
                 if (req.state != RequestState.Open || photo.catName != req.catName) continue;
-                bool good = photo.score >= PhotoMode.GoodPhoto;
-                string reply = good
+                // Gato sujo/ferido na foto: dona nao tem certeza (GDD §8.1: Tratar vem antes de Fotografar).
+                bool good = photo.score >= PhotoMode.GoodPhoto && photo.catHealthy;
+                string reply = photo.score >= PhotoMode.GoodPhoto && !photo.catHealthy
+                    ? $"Parece a {req.catName}... mas ela ta tao judiada que nem tenho certeza. Cuida dela e manda outra foto?"
+                    : good
                     ? $"E a {req.catName}!!! Meu Deus, obrigada! Voce pode trazer ela aqui em casa? Te pago o que precisar."
                     : $"Parece a {req.catName}, mas nao da pra ver direito... consegue uma foto melhor?";
                 pending.Add((Time.time + replyDelay, req, reply, good));

@@ -24,6 +24,12 @@ namespace Whiskers
         public float followDistance = 1.2f;
         public float followSpeed = 4.5f;
 
+        // Saude (GDD §8.3 parametro 2): suja e/ou ferida precisa de cuidado antes da foto valer.
+        public bool dirty;
+        public bool hurt;
+        public bool Healthy => !dirty && !hurt;
+        public string HealthLabel => dirty && hurt ? "suja · ferida" : dirty ? "suja" : hurt ? "ferida" : "saudavel";
+
         public State CurrentState { get; private set; }
         public float Trust { get; private set; }
         public bool IsCaptureReady => CurrentState != State.Captured && Trust >= captureThreshold;
@@ -48,7 +54,8 @@ namespace Whiskers
             {
                 case State.Idle: TickIdle(dt, dist); break;
                 case State.Alert: TickAlert(dt, toIzzy, dist); break;
-                case State.Captured: Follow(dt, toIzzy, dist, followDistance, followSpeed); break;
+                // Ferida anda mais devagar atras da Izzy.
+                case State.Captured: Follow(dt, toIzzy, dist, followDistance, hurt ? followSpeed * 0.6f : followSpeed); break;
                 case State.Delivered: TickDelivered(dt); break;
             }
         }
@@ -127,6 +134,24 @@ namespace Whiskers
 
         void Say(string text, float seconds) { floatText = text; floatUntil = Time.time + seconds; }
 
+        void Start() => ApplyLook();
+
+        public void Clean() { dirty = false; ApplyLook(); Say("*limpinha!*", 2f); }
+        public void Heal() { hurt = false; ApplyLook(); Say("*ronrona aliviada*", 2f); }
+
+        // Sujeira escurece a pelagem (MaterialPropertyBlock: nao altera o material compartilhado).
+        void ApplyLook()
+        {
+            var block = new MaterialPropertyBlock();
+            foreach (var r in GetComponentsInChildren<Renderer>())
+            {
+                r.GetPropertyBlock(block);
+                var baseColor = r.sharedMaterial.GetColor("_BaseColor");
+                block.SetColor("_BaseColor", dirty ? Color.Lerp(baseColor, new Color(0.35f, 0.3f, 0.28f), 0.55f) : baseColor);
+                r.SetPropertyBlock(block);
+            }
+        }
+
         // Barra de Confianca + texto flutuante placeholder (GDD §15.3: verde >70, vermelho caindo, amarelo neutro).
         void OnGUI()
         {
@@ -137,6 +162,9 @@ namespace Whiskers
             if (s.z < 0f) return;
             s.y = Screen.height - s.y;
             var prev = GUI.color;
+
+            if (!Healthy && CurrentState != State.Delivered && CurrentState != State.Idle)
+                GUI.Label(new Rect(s.x - 60f, s.y - 54f, 120f, 20f), HealthLabel, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.95f, 0.55f, 0.4f) } });
 
             if (Time.time < floatUntil)
                 GUI.Label(new Rect(s.x - 100f, s.y - 34f, 200f, 22f), floatText, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold });

@@ -14,9 +14,20 @@ namespace Whiskers
 
         bool Near => izzy != null && Vector3.Distance(Flat(izzy.transform.position), Flat(transform.position)) <= radius;
 
+        // Gato no colo precisando de cuidado tem prioridade sobre dormir (GDD §8.1 passo 3, em casa).
+        StreetCat CatNeedingCare()
+        {
+            foreach (var c in FindObjectsByType<StreetCat>())
+                if (c.CurrentState == StreetCat.State.Captured && !c.Healthy) return c;
+            return null;
+        }
+
         void Update()
         {
             if (izzy == null || izzy.Frozen || !izzy.InteractPressed || !Near) return;
+            var needy = CatNeedingCare();
+            var care = izzy.GetComponent<CareMenu>();
+            if (needy != null && care != null) { care.Open(needy); return; }
             if (GameTime.Instance.Current == GameTime.Period.Manha) { Say("Ainda e cedo pra dormir."); return; }
             Sleep(false);
         }
@@ -53,8 +64,9 @@ namespace Whiskers
             if (cam == null) return;
             var s = cam.WorldToScreenPoint(transform.position + Vector3.up * 2f);
             if (s.z < 0f) return;
-            string label = GameTime.Instance.Current == GameTime.Period.Manha ? "Casa" : "[E] Dormir";
-            GUI.Label(new Rect(s.x - 60f, Screen.height - s.y - 11f, 120f, 22f), label, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold });
+            var needy = CatNeedingCare();
+            string label = needy != null ? $"[E] Cuidar da {needy.catName}" : GameTime.Instance.Current == GameTime.Period.Manha ? "Casa" : "[E] Dormir";
+            GUI.Label(new Rect(s.x - 90f, Screen.height - s.y - 11f, 180f, 22f), label, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold });
         }
     }
 }

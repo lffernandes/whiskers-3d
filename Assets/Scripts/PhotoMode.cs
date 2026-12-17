@@ -10,7 +10,7 @@ namespace Whiskers
     // Nota 0-100 = enquadramento + tamanho do gato na foto + estabilidade; obstruido corta a nota.
     public class PhotoMode : MonoBehaviour
     {
-        public struct Photo { public Texture2D image; public string catName; public int score; public StreetCat cat; }
+        public struct Photo { public Texture2D image; public string catName; public int score; public StreetCat cat; public bool catHealthy; }
         public static readonly List<Photo> Album = new List<Photo>();
         public const int GoodPhoto = 60;
 
@@ -46,7 +46,8 @@ namespace Whiskers
             bool toggle = (kb != null && kb.fKey.wasPressedThisFrame) || (pad != null && pad.buttonWest.wasPressedThisFrame);
             bool exit = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
             var phone = GetComponent<Whiskbook>();
-            if ((toggle || (Active && exit)) && (phone == null || !phone.Open)) SetActive(!Active);
+            var care = GetComponent<CareMenu>();
+            if ((toggle || (Active && exit)) && (phone == null || !phone.Open) && (care == null || !care.IsOpen)) SetActive(!Active);
             if (!Active) return;
 
             Vector2 look = Vector2.zero;
@@ -156,7 +157,7 @@ namespace Whiskers
             RenderTexture.active = prevActive;
             RenderTexture.ReleaseTemporary(rt);
 
-            var photo = new Photo { image = tex, catName = LiveCat != null ? LiveCat.catName : null, score = LiveCat != null ? LiveScore : 0, cat = LiveCat };
+            var photo = new Photo { image = tex, catName = LiveCat != null ? LiveCat.catName : null, score = LiveCat != null ? LiveScore : 0, cat = LiveCat, catHealthy = LiveCat != null && LiveCat.Healthy };
             Album.Add(photo);
             lastShot = photo;
             lastShotUntil = Time.unscaledTime + 3f;

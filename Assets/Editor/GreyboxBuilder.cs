@@ -68,9 +68,13 @@ namespace Whiskers.EditorTools
             izzy.AddComponent<Izzy>();
             izzy.AddComponent<PhotoMode>();
             izzy.AddComponent<Whiskbook>();
+            izzy.AddComponent<CareMenu>();
 
             // Mel tem dona procurando no Whiskbook; Fumaca nao (testa foto do gato errado).
-            Cat("Mel", catCalm, new Vector3(-2f, 0f, -6.5f), StreetCat.Temperament.Calm);
+            // Mel chega suja e machucada: precisa de banho e curativo antes da foto valer (GDD §9.1 Dia 2).
+            var mel = Cat("Mel", catCalm, new Vector3(-2f, 0f, -6.5f), StreetCat.Temperament.Calm).GetComponent<StreetCat>();
+            mel.dirty = true;
+            mel.hurt = true;
             // Fumaca e' gato noturno: so aparece a noite (o tempo muda o que da pra fazer, GDD §1.5).
             var fumaca = Cat("Fumaça", catCurious, new Vector3(10f, 0f, 1.5f), StreetCat.Temperament.Curious);
             var avail = fumaca.AddComponent<PeriodAvailability>();
