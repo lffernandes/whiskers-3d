@@ -1,0 +1,58 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Whiskers
+{
+    // Izzy top-down (GDD §4.2.3): WASD/stick, Shift correr, Ctrl agachar (aproximacao silenciosa), E interagir.
+    // shortcut: le teclado/gamepad direto, sem InputActions; trocar por actions quando entrar o toque (mobile).
+    [RequireComponent(typeof(CharacterController))]
+    public class Izzy : MonoBehaviour
+    {
+        public float walkSpeed = 3f;
+        public float runSpeed = 5.5f;
+        public float crouchSpeed = 1.4f;
+
+        public bool IsRunning { get; private set; }
+        public bool IsCrouching { get; private set; }
+        public Vector3 Velocity { get; private set; }
+        public bool InteractPressed { get; private set; }
+
+        CharacterController cc;
+        Transform body;
+
+        void Awake()
+        {
+            cc = GetComponent<CharacterController>();
+            body = transform.Find("Body");
+        }
+
+        void Update()
+        {
+            var kb = Keyboard.current;
+            var pad = Gamepad.current;
+
+            Vector2 move = Vector2.zero;
+            if (kb != null)
+                move = new Vector2((kb.dKey.isPressed ? 1 : 0) - (kb.aKey.isPressed ? 1 : 0),
+                                   (kb.wKey.isPressed ? 1 : 0) - (kb.sKey.isPressed ? 1 : 0));
+            if (pad != null && pad.leftStick.ReadValue().sqrMagnitude > move.sqrMagnitude)
+                move = pad.leftStick.ReadValue();
+            move = Vector2.ClampMagnitude(move, 1f);
+
+            IsCrouching = (kb != null && kb.leftCtrlKey.isPressed) || (pad != null && pad.leftTrigger.isPressed);
+            IsRunning = !IsCrouching && ((kb != null && kb.leftShiftKey.isPressed) || (pad != null && pad.rightTrigger.isPressed));
+            InteractPressed = (kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
+
+            float speed = IsCrouching ? crouchSpeed : IsRunning ? runSpeed : walkSpeed;
+            Velocity = new Vector3(move.x, 0f, move.y) * speed;
+            cc.SimpleMove(Velocity);
+
+            if (Velocity.sqrMagnitude > 0.01f)
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(Velocity), 12f * Time.deltaTime);
+
+            // Agachar = corpo achatado, feedback visual da postura no greybox.
+            if (body != null)
+                body.localScale = new Vector3(1f, IsCrouching ? 0.6f : 1f, 1f);
+        }
+    }
+}

@@ -1,0 +1,30 @@
+# Unity: gerados pelo editor
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.pidb
+*.booproj
+
+# Builds e crash dumps
+*.apk
+*.aab
+*.ipa
+*.unitypackage
+sysinfo.txt
+crashlytics-build.properties
