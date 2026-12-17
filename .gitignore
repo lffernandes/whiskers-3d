@@ -28,3 +28,7 @@
 *.unitypackage
 sysinfo.txt
 crashlytics-build.properties
+
+# backups automaticos do Blender
+*.blend1
+__pycache__/

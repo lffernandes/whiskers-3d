@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -6,7 +7,7 @@ namespace Whiskers.EditorTools
 {
     // Monta a fase cinza da rua (passo 2 do fluxo: formas simples + camera, sem arte).
     // Re-rodar recria a cena do zero; e' descartavel por design.
-    public static class GreyboxBuilder
+    public static partial class GreyboxBuilder
     {
         const string ScenePath = "Assets/Scenes/Greybox_Rua.unity";
         const string MatDir = "Assets/Greybox/Materials";
@@ -25,8 +26,8 @@ namespace Whiskers.EditorTools
             var trunk = Mat("Trunk", "#8A6A4F");
             var izzyMat = Mat("Izzy", "#F2EDE4");
             var hair = Mat("Hair", "#8E2A2A");
-            var catCalm = Mat("CatCalm", "#E39A4C");
-            var catCurious = Mat("CatCurious", "#6E6E78");
+            var catCalm = Mat("CatCalm", "#E39A4C", 0.012f);
+            var catCurious = Mat("CatCurious", "#6E6E78", 0.012f);
 
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -37,30 +38,34 @@ namespace Whiskers.EditorTools
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = HexColor("#9C93A8");
 
-            Box("Ground", ground, new Vector3(0f, -0.5f, 0f), new Vector3(40f, 1f, 30f));
-            Box("Road", road, new Vector3(0f, 0.01f, -2f), new Vector3(40f, 0.02f, 5f));
-
-            // Casas no lado norte da rua, cada uma com telhado.
-            for (int i = 0; i < 4; i++)
-            {
-                float x = -13.5f + i * 9f;
-                var h = Box($"Casa_{i + 1}", wall, new Vector3(x, 1.5f, 6f), new Vector3(6f, 3f, 5f));
-                Box("Telhado", roof, new Vector3(x, 3.25f, 6f), new Vector3(6.4f, 0.5f, 5.4f)).transform.SetParent(h.transform, true);
-            }
-
-            // Arvores e um carro parado como obstaculos/esconderijos.
-            foreach (var p in new[] { new Vector3(-8f, 0f, -7f), new Vector3(4f, 0f, -8f), new Vector3(13f, 0f, -6.5f), new Vector3(-16f, 0f, 2f) })
-                Tree(p, trunk, leaf);
-            Box("Carro", roof, new Vector3(6f, 0.6f, -1f), new Vector3(3.6f, 1.2f, 1.7f));
+            Town(ground, road, wall, roof, leaf, trunk);
 
             var izzy = Character("Izzy", izzyMat, new Vector3(-14f, 0f, -2f), 0.35f, 1.7f);
-            var hairBall = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            hairBall.name = "Cabelo";
-            Object.DestroyImmediate(hairBall.GetComponent<Collider>());
-            hairBall.GetComponent<Renderer>().sharedMaterial = hair;
-            hairBall.transform.SetParent(izzy.transform.Find("Body"), false);
-            hairBall.transform.localPosition = new Vector3(0f, 1.55f, -0.03f);
-            hairBall.transform.localScale = Vector3.one * 0.5f;
+            // Modelo da Izzy feito no Blender (Art/izzy_cozy_build.py); sem ele, fica a capsula cinza.
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Izzy/Izzy_Rig.fbx");
+            var izzyBody = izzy.transform.Find("Body");
+            if (model != null)
+            {
+                for (int i = izzyBody.childCount - 1; i >= 0; i--) Object.DestroyImmediate(izzyBody.GetChild(i).gameObject);
+                var art = (GameObject)PrefabUtility.InstantiatePrefab(model);
+                art.name = "Izzy_Modelo";
+                art.transform.SetParent(izzyBody, false);
+                AttachAnimator(art);
+                var izzyToon = AssetDatabase.LoadAssetAtPath<Material>(IzzyAnimSetup.MaterialPath);
+                if (izzyToon != null)
+                    foreach (var r in art.GetComponentsInChildren<Renderer>())
+                        r.sharedMaterials = Enumerable.Repeat(izzyToon, r.sharedMaterials.Length).ToArray();
+            }
+            else
+            {
+                var hairBall = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                hairBall.name = "Cabelo";
+                Object.DestroyImmediate(hairBall.GetComponent<Collider>());
+                hairBall.GetComponent<Renderer>().sharedMaterial = hair;
+                hairBall.transform.SetParent(izzyBody, false);
+                hairBall.transform.localPosition = new Vector3(0f, 1.55f, -0.03f);
+                hairBall.transform.localScale = Vector3.one * 0.5f;
+            }
             var cc = izzy.AddComponent<CharacterController>();
             cc.center = new Vector3(0f, 0.85f, 0f);
             cc.height = 1.7f;
@@ -92,70 +97,16 @@ namespace Whiskers.EditorTools
             lantern.enabled = false;
             izzy.AddComponent<Lantern>().lightSource = lantern;
 
-            // Luz do ambiente a noite: postes na calcada e janelas acesas nas casas.
-            var glow = MatUnlit("Glow", "#FFD58A");
-            for (int i = 0; i < 5; i++)
-            {
-                var poste = new GameObject($"Poste_{i + 1}");
-                poste.transform.position = new Vector3(-16f + i * 8f, 0f, 1.2f);
-                poste.AddComponent<NightLight>();
-                var haste = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                haste.name = "Haste";
-                haste.GetComponent<Renderer>().sharedMaterial = Mat("Pole", "#4A4550");
-                haste.transform.SetParent(poste.transform, false);
-                haste.transform.localPosition = new Vector3(0f, 1.6f, 0f);
-                haste.transform.localScale = new Vector3(0.15f, 1.6f, 0.15f);
-                var bulbo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                bulbo.name = "Brilho";
-                Object.DestroyImmediate(bulbo.GetComponent<Collider>());
-                bulbo.GetComponent<Renderer>().sharedMaterial = glow;
-                bulbo.transform.SetParent(poste.transform, false);
-                bulbo.transform.localPosition = new Vector3(0f, 3.3f, 0f);
-                bulbo.transform.localScale = Vector3.one * 0.4f;
-                var luz = new GameObject("Luz").AddComponent<Light>();
-                luz.type = LightType.Point;
-                luz.color = HexColor("#FFC978");
-                luz.range = 7f;
-                luz.intensity = 4f;
-                luz.transform.SetParent(poste.transform, false);
-                luz.transform.localPosition = new Vector3(0f, 3f, 0f);
-                luz.enabled = false;
-            }
-            for (int i = 0; i < 4; i++)
-            {
-                var casa = GameObject.Find($"Casa_{i + 1}");
-                var janelas = new GameObject("Janelas");
-                janelas.transform.SetParent(casa.transform, true);
-                janelas.AddComponent<NightLight>();
-                float x = -13.5f + i * 9f;
-                foreach (float dx in new[] { -1.8f, 1.8f })
-                {
-                    var j = Box("Brilho", glow, new Vector3(x + dx, 1.7f, 3.47f), new Vector3(1f, 0.8f, 0.05f));
-                    Object.DestroyImmediate(j.GetComponent<Collider>());
-                    j.transform.SetParent(janelas.transform, true);
-                    j.GetComponent<Renderer>().enabled = false;
-                }
-                var luz = new GameObject("Luz").AddComponent<Light>();
-                luz.type = LightType.Point;
-                luz.color = HexColor("#FFB86B");
-                luz.range = 5f;
-                luz.intensity = 2f;
-                luz.transform.SetParent(janelas.transform, false);
-                luz.transform.position = new Vector3(x, 1.7f, 2.6f);
-                luz.enabled = false;
-            }
-
-            // Porta da casa da Izzy (Casa_1), virada pra rua: dormir avanca o dia.
+            // Porta da casa da Izzy, virada pra rua: dormir avanca o dia.
             var home = new GameObject("Casa da Izzy (porta)").AddComponent<Home>();
             home.transform.SetPositionAndRotation(new Vector3(-13.5f, 0f, 3.3f), Quaternion.Euler(0f, 180f, 0f));
-            Box("Porta", Mat("Door", "#6B4A3A"), new Vector3(-13.5f, 1f, 3.45f), new Vector3(1.2f, 2f, 0.1f));
 
             var time = new GameObject("GameTime").AddComponent<GameTime>();
             time.sun = sun;
             time.home = home;
 
             // Dona Cida na porta da ultima casa da rua, com farol que acende quando a missao de entrega abre.
-            var cida = Character("Dona Cida", Mat("Owner", "#7FA6C9"), new Vector3(13.5f, 0f, 2.8f), 0.35f, 1.6f);
+            var cida = Character("Dona Cida", Mat("Owner", "#7FA6C9", 0.012f), new Vector3(11.8f, 0f, 2.8f), 0.35f, 1.6f);   // ao lado da porta, sem bloquear a entrada
             cida.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             var owner = cida.AddComponent<Owner>();
             owner.ownerName = "Dona Cida";
@@ -184,6 +135,28 @@ namespace Whiskers.EditorTools
             Debug.Log($"[Greybox] Cena salva em {ScenePath}");
         }
 
+        // Modelo Humanoid ganha o controller da Izzy (IzzyAnimSetup); movimento continua no CharacterController.
+        public static void AttachAnimator(GameObject art)
+        {
+            var anim = art.GetComponent<Animator>();
+            if (anim == null) return;
+            anim.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(IzzyAnimSetup.ControllerPath);
+            anim.applyRootMotion = false;
+            // Alguns FBX vem de costas pro +Z da Unity: frente = (quadril dir - esq) x cima; se aponta pra tras, gira 180.
+            if (Facing(anim, art.transform.parent).z < 0f)
+                art.transform.localRotation *= Quaternion.Euler(0f, 180f, 0f);
+            // Ossos Hair_* (Art/izzy_rig_build.py) balancam com mola.
+            if (anim.isHuman && art.GetComponentsInChildren<Transform>().Any(t => t.name.StartsWith("Hair")))
+                art.AddComponent<HairSpring>().head = anim.GetBoneTransform(HumanBodyBones.Head);
+        }
+
+        public static Vector3 Facing(Animator anim, Transform space)
+        {
+            if (!anim.isHuman) return Vector3.forward;
+            var right = anim.GetBoneTransform(HumanBodyBones.RightUpperLeg).position - anim.GetBoneTransform(HumanBodyBones.LeftUpperLeg).position;
+            return space.InverseTransformDirection(Vector3.Cross(right, Vector3.up)).normalized;
+        }
+
         static GameObject Character(string name, Material m, Vector3 pos, float radius, float height)
         {
             var root = new GameObject(name);
@@ -210,6 +183,30 @@ namespace Whiskers.EditorTools
         {
             var root = new GameObject(name);
             root.transform.position = pos;
+            // Gato cozy feito no Blender (Art/cat_build.py), se existir; senao caixas cinza.
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{CatSetup.Dir}/{name}.fbx");
+            if (model != null)
+            {
+                var art = (GameObject)PrefabUtility.InstantiatePrefab(model);
+                art.name = name + "_Modelo";
+                art.transform.SetParent(root.transform, false);
+                var anim = art.GetComponent<Animator>() ?? art.AddComponent<Animator>();
+                anim.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(CatSetup.ControllerPath);
+                anim.applyRootMotion = false;
+                var toon = AssetDatabase.LoadAssetAtPath<Material>(CatSetup.MaterialPath(name));
+                if (toon != null)
+                    foreach (var r in art.GetComponentsInChildren<Renderer>()) r.sharedMaterial = toon;
+                var tail = art.AddComponent<HairSpring>();
+                tail.bonePrefix = "Tail";
+                tail.followAnimation = true;
+                tail.headRadius = 0f;
+                tail.stiffness = 0.25f;
+                root.AddComponent<CatAnimator>();
+                var c = root.AddComponent<StreetCat>();
+                c.catName = name;
+                c.temperament = t;
+                return root;
+            }
             var body = Box("Corpo", m, pos + new Vector3(0f, 0.2f, 0f), new Vector3(0.3f, 0.3f, 0.6f));
             Object.DestroyImmediate(body.GetComponent<Collider>());
             body.transform.SetParent(root.transform, true);
@@ -248,7 +245,8 @@ namespace Whiskers.EditorTools
             return g;
         }
 
-        static Material Mat(string name, string hex)
+        // Sombreado toon (Whiskers/Toon, ref. de estilo do video do rewind02); contorno so em personagens.
+        static Material Mat(string name, string hex, float outline = 0f)
         {
             string path = $"{MatDir}/{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -256,11 +254,12 @@ namespace Whiskers.EditorTools
             {
                 if (!AssetDatabase.IsValidFolder("Assets/Greybox")) AssetDatabase.CreateFolder("Assets", "Greybox");
                 if (!AssetDatabase.IsValidFolder(MatDir)) AssetDatabase.CreateFolder("Assets/Greybox", "Materials");
-                m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                m = new Material(Shader.Find("Whiskers/Toon"));
                 AssetDatabase.CreateAsset(m, path);
             }
+            m.shader = Shader.Find("Whiskers/Toon");
             m.SetColor("_BaseColor", HexColor(hex));
-            m.SetFloat("_Smoothness", 0.15f);
+            m.SetFloat("_OutlineWidth", outline);
             EditorUtility.SetDirty(m);
             return m;
         }

@@ -21,11 +21,15 @@ namespace Whiskers
 
         CharacterController cc;
         Transform body;
+        Animator anim;
+        CareMenu care;
 
         void Awake()
         {
             cc = GetComponent<CharacterController>();
             body = transform.Find("Body");
+            anim = GetComponentInChildren<Animator>();
+            care = GetComponent<CareMenu>();
         }
 
         void Update()
@@ -43,7 +47,7 @@ namespace Whiskers
 
             IsCrouching = (kb != null && kb.leftCtrlKey.isPressed) || (pad != null && pad.leftTrigger.isPressed);
             IsRunning = !IsCrouching && ((kb != null && kb.leftShiftKey.isPressed) || (pad != null && pad.rightTrigger.isPressed));
-            InteractPressed = !Frozen && (kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
+            InteractPressed = !Frozen && ((kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame));
 
             float speed = IsCrouching ? crouchSpeed : IsRunning ? runSpeed : walkSpeed;
             Velocity = new Vector3(move.x, 0f, move.y) * speed;
@@ -52,9 +56,22 @@ namespace Whiskers
             if (Velocity.sqrMagnitude > 0.01f)
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(Velocity), 12f * Time.deltaTime);
 
-            // Agachar = corpo achatado, feedback visual da postura no greybox.
-            if (body != null)
+            if (anim != null)
+            {
+                var v = cc.velocity; v.y = 0f;
+                anim.SetFloat("Speed", v.magnitude, 0.1f, Time.deltaTime);
+                anim.SetBool("Crouch", IsCrouching);
+                anim.SetBool("Caring", care != null && care.IsOpen);
+            }
+            // Sem animacao (modelo estatico): corpo achatado mostra a postura agachada.
+            else if (body != null)
                 body.localScale = new Vector3(1f, IsCrouching ? 0.6f : 1f, 1f);
+        }
+
+        /// <summary>Dispara uma acao curta do Animator ("Interact", "PickUp").</summary>
+        public void Play(string trigger)
+        {
+            if (anim != null) anim.SetTrigger(trigger);
         }
     }
 }

@@ -1,0 +1,225 @@
+// Sombreado toon do Whiskers (referencia de estilo: video do rewind02).
+// Luz em faixas suaves, sombra colorida (nao cinza), borda de luz, contorno escuro fino,
+// e luzes extras (lanterna, postes, janelas) tambem em faixa. Funciona com malha animada.
+Shader "Whiskers/Toon"
+{
+    Properties
+    {
+        _BaseMap ("Cor (textura)", 2D) = "white" {}
+        _BaseColor ("Cor", Color) = (1,1,1,1)
+        [Normal] _BumpMap ("Relevo (normal map)", 2D) = "bump" {}
+        _BumpScale ("Forca do relevo", Range(0, 2)) = 0.6
+        _ShadowColor ("Cor da sombra", Color) = (0.72, 0.62, 0.78, 1)
+        _RampThreshold ("Corte da luz", Range(0, 1)) = 0.5
+        _RampSmooth ("Suavidade da faixa", Range(0.001, 0.5)) = 0.06
+        _RimStrength ("Borda de luz", Range(0, 1)) = 0.25
+        _AmbientStrength ("Luz ambiente", Range(0, 2)) = 0.35
+        _OutlineColor ("Cor do contorno", Color) = (0.18, 0.11, 0.1, 1)
+        _OutlineWidth ("Largura do contorno (m)", Range(0, 0.03)) = 0.006
+        _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
+        _Fade ("Sumir (interiores)", Range(0, 1)) = 0
+        [HideInInspector] _SrcBlend ("", Float) = 1
+        [HideInInspector] _DstBlend ("", Float) = 0
+        [HideInInspector] _ZWrite ("", Float) = 1
+    }
+
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
+
+        Pass
+        {
+            Name "ToonForward"
+            Tags { "LightMode" = "UniversalForward" }
+            Blend [_SrcBlend] [_DstBlend]
+            ZWrite [_ZWrite]
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex vert
+            #pragma fragment frag
+
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fog
+            #pragma multi_compile_instancing
+
+            #include "ToonInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float4 tangentOS : TANGENT;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                float3 positionWS : TEXCOORD1;
+                half3 normalWS : TEXCOORD2;
+                half4 tangentWS : TEXCOORD3;
+                half fog : TEXCOORD4;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings vert(Attributes v)
+            {
+                Varyings o = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
+                VertexNormalInputs n = GetVertexNormalInputs(v.normalOS, v.tangentOS);
+                o.positionCS = p.positionCS;
+                o.positionWS = p.positionWS;
+                o.normalWS = n.normalWS;
+                o.tangentWS = half4(n.tangentWS, v.tangentOS.w * GetOddNegativeScale());
+                o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
+                o.fog = ComputeFogFactor(p.positionCS.z);
+                return o;
+            }
+
+            // Faixa toon: luz vira degrau suave; sombra e cor (lilas quente), nao preto.
+            half Band(half ndl)
+            {
+                return smoothstep(_RampThreshold - _RampSmooth, _RampThreshold + _RampSmooth, ndl * 0.5h + 0.5h);
+            }
+
+            half4 frag(Varyings i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                clip(0.999h - _Fade);
+                half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
+                half3 albedo = tex.rgb * _BaseColor.rgb;
+
+                half3 nTS = SampleNormal(i.uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
+                half3 bit = i.tangentWS.w * cross(i.normalWS, i.tangentWS.xyz);
+                half3 N = normalize(TransformTangentToWorld(nTS, half3x3(i.tangentWS.xyz, bit, i.normalWS)));
+                half3 V = GetWorldSpaceNormalizeViewDir(i.positionWS);
+
+                InputData inputData = (InputData)0;
+                inputData.positionWS = i.positionWS;
+                inputData.normalWS = N;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
+
+                float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
+                Light mainLight = GetMainLight(shadowCoord);
+                half shadow = smoothstep(0.35h, 0.65h, mainLight.shadowAttenuation);   // sombra projetada tambem em faixa
+                half lit = Band(dot(N, mainLight.direction)) * shadow * mainLight.distanceAttenuation;
+                half3 color = albedo * mainLight.color * lerp(_ShadowColor.rgb, 1.0h, lit);
+
+                // Luz ambiente do ceu (acompanha o ciclo do dia).
+                color += albedo * SampleSH(N) * _AmbientStrength;
+
+                // Borda de luz suave no lado iluminado (silhueta legivel de cima).
+                half rim = pow(1.0h - saturate(dot(N, V)), 4.0h) * _RimStrength;
+                color += rim * mainLight.color * lit;
+
+                #if defined(_ADDITIONAL_LIGHTS)
+                uint count = GetAdditionalLightsCount();
+                LIGHT_LOOP_BEGIN(count)
+                    Light l = GetAdditionalLight(lightIndex, i.positionWS, half4(1, 1, 1, 1));
+                    half a = l.distanceAttenuation * l.shadowAttenuation;
+                    // Mesma intensidade do Lit (lanterna/postes calibrados nele), so a face vira degrau.
+                    half band = smoothstep(0.0h, 0.15h, dot(N, l.direction));
+                    color += albedo * l.color * a * band;
+                LIGHT_LOOP_END
+                #endif
+
+                color = MixFog(color, i.fog);
+                return half4(color, 1.0h - _Fade);
+            }
+            ENDHLSL
+        }
+
+        // Contorno: casca invertida empurrada pela normal (estilo do video de referencia).
+        Pass
+        {
+            Name "Outline"
+            Tags { "LightMode" = "SRPDefaultUnlit" }
+            Cull Front
+
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_fog
+            #pragma multi_compile_instancing
+            #include "ToonInput.hlsl"
+
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; half fog : TEXCOORD0; };
+
+            Varyings vert(Attributes v)
+            {
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                float3 ws = TransformObjectToWorld(v.positionOS.xyz);
+                // pelo menos ~1 px de tela: com a camera alta, a largura em metros ficava abaixo de 1 px e o contorno piscava
+                float pixelWorld = 2.0 * distance(ws, _WorldSpaceCameraPos) / (UNITY_MATRIX_P._m11 * _ScreenParams.y);
+                ws += normalize(TransformObjectToWorldNormal(v.normalOS)) * max(_OutlineWidth, pixelWorld);
+                o.positionCS = TransformWorldToHClip(ws);
+                o.fog = ComputeFogFactor(o.positionCS.z);
+                return o;
+            }
+
+            half4 frag(Varyings i) : SV_Target
+            {
+                clip(_OutlineWidth - 1e-5);
+                clip(0.001h - _Fade);   // sem contorno enquanto some
+                return half4(MixFog(_OutlineColor.rgb, i.fog), 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On ZTest LEqual ColorMask 0 Cull Back
+            HLSLPROGRAM
+            #pragma vertex ShadowPassVertex
+            #pragma fragment ShadowPassFragment
+            #pragma multi_compile_instancing
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "ToonInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On ColorMask R Cull Back
+            HLSLPROGRAM
+            #pragma vertex DepthOnlyVertex
+            #pragma fragment DepthOnlyFragment
+            #pragma multi_compile_instancing
+            #include "ToonInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+            ZWrite On Cull Back
+            HLSLPROGRAM
+            #pragma vertex DepthNormalsVertex
+            #pragma fragment DepthNormalsFragment
+            #pragma multi_compile_instancing
+            #include "ToonInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthNormalsPass.hlsl"
+            ENDHLSL
+        }
+    }
+    FallBack "Hidden/Universal Render Pipeline/FallbackError"
+}

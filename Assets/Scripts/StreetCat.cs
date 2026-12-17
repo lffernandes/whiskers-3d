@@ -116,6 +116,7 @@ namespace Whiskers
         {
             if (!IsCaptureReady) { Say($"*{catName} se encolhe...*", 1.5f); return; }
             CurrentState = State.Captured;
+            izzy.Play("PickUp");
             Say($"*{catName} confiou em voce!*", 2.5f);
             Debug.Log($"[StreetCat] {catName} capturado (confianca {Trust:F0}).");
         }

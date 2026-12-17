@@ -47,6 +47,7 @@ namespace Whiskers
         {
             Req.state = Whiskbook.RequestState.Delivered;
             cat.HandOver(transform);
+            izzy.Play("Interact");
             phone.Money += reward;
             phone.AddPost(ownerName, $"A {catName} voltou pra casa! Obrigada, Izzy. Mandei R$ {reward} pra voce.");
             Debug.Log($"[Owner] {catName} entregue para {ownerName} (+{reward}).");
