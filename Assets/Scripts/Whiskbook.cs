@@ -97,7 +97,7 @@ namespace Whiskers
             }
         }
 
-        void Notify(string text) { notice = text; noticeUntil = Time.time + 4f; }
+        public void Notify(string text) { notice = text; noticeUntil = Time.time + 4f; }
 
         void OnGUI()
         {

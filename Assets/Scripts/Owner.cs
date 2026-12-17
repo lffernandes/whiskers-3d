@@ -29,10 +29,15 @@ namespace Whiskers
         Whiskbook.Request Req => phone != null ? phone.Find(catName) : null;
         bool MissionActive => Req != null && Req.state == Whiskbook.RequestState.Recognized;
 
+        // A dona dorme a noite (GDD §1.5: locais e pessoas com horario): some da porta e nao recebe.
+        bool Asleep => GameTime.Instance != null && GameTime.Instance.Current == GameTime.Period.Noite;
+
         void Update()
         {
-            if (beacon != null) beacon.SetActive(MissionActive);
-            if (!MissionActive || cat == null || cat.CurrentState != StreetCat.State.Captured) return;
+            if (beacon != null) beacon.SetActive(MissionActive && !Asleep);
+            var body = transform.Find("Body");
+            if (body != null && body.gameObject.activeSelf == Asleep) body.gameObject.SetActive(!Asleep);
+            if (!MissionActive || Asleep || cat == null || cat.CurrentState != StreetCat.State.Captured) return;
 
             if (FlatDist(izzy.transform.position) <= deliverRadius && FlatDist(cat.transform.position) <= deliverRadius + 1.5f)
                 Deliver();
@@ -58,9 +63,11 @@ namespace Whiskers
             // Objetivo (canto superior esquerdo) com o passo atual.
             bool carrying = cat != null && cat.CurrentState == StreetCat.State.Captured;
             float dist = FlatDist(izzy.transform.position);
-            string step = carrying ? $"Leve a {catName} ate a casa marcada ({dist:F0} m)"
-                                   : $"Pegue a {catName} no colo: agache perto (Ctrl) e aperte E";
-            var box = new Rect(16f, 16f, 380f, 56f);
+            string step = Asleep ? $"A {ownerName} esta dormindo. Entregue de manha ou a tarde."
+                        : carrying ? $"Leve a {catName} ate a casa marcada ({dist:F0} m)"
+                        : $"Pegue a {catName} no colo: agache perto (Ctrl) e aperte E";
+            // Abaixo do HUD do tempo (GameTime ocupa o topo esquerdo).
+            var box = new Rect(16f, 72f, 380f, 56f);
             GUI.color = new Color(0.24f, 0.21f, 0.25f, 0.85f);
             GUI.DrawTexture(box, Texture2D.whiteTexture);
             GUI.color = Color.white;
@@ -80,14 +87,14 @@ namespace Whiskers
                 float k = Mathf.Min((Screen.width / 2f - m) / Mathf.Max(Mathf.Abs(d.x), 0.001f), (Screen.height / 2f - m) / Mathf.Max(Mathf.Abs(d.y), 0.001f));
                 p = c + d * k;
             }
-            // Etiqueta tem 140x28: mantem ela inteira dentro da tela.
-            p.x = Mathf.Clamp(p.x, 74f, Screen.width - 74f);
+            // Etiqueta tem 180x28: mantem ela inteira dentro da tela.
+            p.x = Mathf.Clamp(p.x, 94f, Screen.width - 94f);
             p.y = Mathf.Clamp(p.y, 18f, Screen.height - 18f);
-            var tag = new Rect(p.x - 70f, p.y - 14f, 140f, 28f);
+            var tag = new Rect(p.x - 90f, p.y - 14f, 180f, 28f);
             GUI.color = new Color(0.95f, 0.78f, 0.3f, 0.95f);
             GUI.DrawTexture(tag, Texture2D.whiteTexture);
             GUI.color = new Color(0.24f, 0.21f, 0.25f);
-            GUI.Label(tag, offscreen ? $"{ownerName} {dist:F0} m" : ownerName, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, normal = { textColor = new Color(0.24f, 0.21f, 0.25f) } });
+            GUI.Label(tag, (offscreen ? $"{ownerName} {dist:F0} m" : ownerName) + (Asleep ? " (zzz)" : ""), new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, normal = { textColor = new Color(0.24f, 0.21f, 0.25f) } });
             GUI.color = Color.white;
         }
     }

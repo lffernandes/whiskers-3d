@@ -71,7 +71,84 @@ namespace Whiskers.EditorTools
 
             // Mel tem dona procurando no Whiskbook; Fumaca nao (testa foto do gato errado).
             Cat("Mel", catCalm, new Vector3(-2f, 0f, -6.5f), StreetCat.Temperament.Calm);
-            Cat("Fumaça", catCurious, new Vector3(10f, 0f, 1.5f), StreetCat.Temperament.Curious);
+            // Fumaca e' gato noturno: so aparece a noite (o tempo muda o que da pra fazer, GDD §1.5).
+            var fumaca = Cat("Fumaça", catCurious, new Vector3(10f, 0f, 1.5f), StreetCat.Temperament.Curious);
+            var avail = fumaca.AddComponent<PeriodAvailability>();
+            avail.manha = false;
+            avail.tarde = false;
+
+            // Lanterna da Izzy: liga/desliga com L, bateria (Lantern.cs). Referencia do rewind02.
+            var lantern = new GameObject("Lanterna").AddComponent<Light>();
+            lantern.type = LightType.Point;
+            lantern.color = HexColor("#FFD08A");
+            lantern.range = 11f;
+            lantern.intensity = 12f;
+            lantern.transform.SetParent(izzy.transform, false);
+            lantern.transform.localPosition = new Vector3(0f, 2.2f, 0.4f);
+            lantern.enabled = false;
+            izzy.AddComponent<Lantern>().lightSource = lantern;
+
+            // Luz do ambiente a noite: postes na calcada e janelas acesas nas casas.
+            var glow = MatUnlit("Glow", "#FFD58A");
+            for (int i = 0; i < 5; i++)
+            {
+                var poste = new GameObject($"Poste_{i + 1}");
+                poste.transform.position = new Vector3(-16f + i * 8f, 0f, 1.2f);
+                poste.AddComponent<NightLight>();
+                var haste = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                haste.name = "Haste";
+                haste.GetComponent<Renderer>().sharedMaterial = Mat("Pole", "#4A4550");
+                haste.transform.SetParent(poste.transform, false);
+                haste.transform.localPosition = new Vector3(0f, 1.6f, 0f);
+                haste.transform.localScale = new Vector3(0.15f, 1.6f, 0.15f);
+                var bulbo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                bulbo.name = "Brilho";
+                Object.DestroyImmediate(bulbo.GetComponent<Collider>());
+                bulbo.GetComponent<Renderer>().sharedMaterial = glow;
+                bulbo.transform.SetParent(poste.transform, false);
+                bulbo.transform.localPosition = new Vector3(0f, 3.3f, 0f);
+                bulbo.transform.localScale = Vector3.one * 0.4f;
+                var luz = new GameObject("Luz").AddComponent<Light>();
+                luz.type = LightType.Point;
+                luz.color = HexColor("#FFC978");
+                luz.range = 7f;
+                luz.intensity = 4f;
+                luz.transform.SetParent(poste.transform, false);
+                luz.transform.localPosition = new Vector3(0f, 3f, 0f);
+                luz.enabled = false;
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                var casa = GameObject.Find($"Casa_{i + 1}");
+                var janelas = new GameObject("Janelas");
+                janelas.transform.SetParent(casa.transform, true);
+                janelas.AddComponent<NightLight>();
+                float x = -13.5f + i * 9f;
+                foreach (float dx in new[] { -1.8f, 1.8f })
+                {
+                    var j = Box("Brilho", glow, new Vector3(x + dx, 1.7f, 3.47f), new Vector3(1f, 0.8f, 0.05f));
+                    Object.DestroyImmediate(j.GetComponent<Collider>());
+                    j.transform.SetParent(janelas.transform, true);
+                    j.GetComponent<Renderer>().enabled = false;
+                }
+                var luz = new GameObject("Luz").AddComponent<Light>();
+                luz.type = LightType.Point;
+                luz.color = HexColor("#FFB86B");
+                luz.range = 5f;
+                luz.intensity = 2f;
+                luz.transform.SetParent(janelas.transform, false);
+                luz.transform.position = new Vector3(x, 1.7f, 2.6f);
+                luz.enabled = false;
+            }
+
+            // Porta da casa da Izzy (Casa_1), virada pra rua: dormir avanca o dia.
+            var home = new GameObject("Casa da Izzy (porta)").AddComponent<Home>();
+            home.transform.SetPositionAndRotation(new Vector3(-13.5f, 0f, 3.3f), Quaternion.Euler(0f, 180f, 0f));
+            Box("Porta", Mat("Door", "#6B4A3A"), new Vector3(-13.5f, 1f, 3.45f), new Vector3(1.2f, 2f, 0.1f));
+
+            var time = new GameObject("GameTime").AddComponent<GameTime>();
+            time.sun = sun;
+            time.home = home;
 
             // Dona Cida na porta da ultima casa da rua, com farol que acende quando a missao de entrega abre.
             var cida = Character("Dona Cida", Mat("Owner", "#7FA6C9"), new Vector3(13.5f, 0f, 2.8f), 0.35f, 1.6f);
@@ -125,7 +202,7 @@ namespace Whiskers.EditorTools
             return root;
         }
 
-        static void Cat(string name, Material m, Vector3 pos, StreetCat.Temperament t)
+        static GameObject Cat(string name, Material m, Vector3 pos, StreetCat.Temperament t)
         {
             var root = new GameObject(name);
             root.transform.position = pos;
@@ -138,6 +215,7 @@ namespace Whiskers.EditorTools
             var cat = root.AddComponent<StreetCat>();
             cat.catName = name;
             cat.temperament = t;
+            return root;
         }
 
         static void Tree(Vector3 pos, Material trunk, Material leaf)
@@ -179,6 +257,20 @@ namespace Whiskers.EditorTools
             }
             m.SetColor("_BaseColor", HexColor(hex));
             m.SetFloat("_Smoothness", 0.15f);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        static Material MatUnlit(string name, string hex)
+        {
+            string path = $"{MatDir}/{name}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetColor("_BaseColor", HexColor(hex));
             EditorUtility.SetDirty(m);
             return m;
         }
