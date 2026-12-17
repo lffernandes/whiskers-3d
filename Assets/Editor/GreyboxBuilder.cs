@@ -18,8 +18,8 @@ namespace Whiskers.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             // Paleta warm cozy do GDD §14.3 (sombra nunca preto puro).
-            var ground = Mat("Ground", "#E8D9B5");
-            var road = Mat("Road", "#9A9AA3");
+            var ground = Mat("Ground", "#94C47A");
+            var road = Mat("Road", "#B3ABA0");
             var wall = Mat("Wall", "#D9A68C");
             var roof = Mat("Roof", "#B5654A");
             var leaf = Mat("Leaf", "#8DBF7A");
@@ -74,22 +74,34 @@ namespace Whiskers.EditorTools
             izzy.AddComponent<PhotoMode>();
             izzy.AddComponent<Whiskbook>();
             izzy.AddComponent<CareMenu>();
-            izzy.AddComponent<Inventory>();
+            var inv = izzy.AddComponent<Inventory>();
+            // Caixa de transporte nas maos da Izzy (aparece com gato dentro). Greybox: corpo, porta de grade e alca.
+            var carrier = new GameObject("Caixa de transporte").transform;
+            carrier.SetParent(izzy.transform, false);
+            carrier.localPosition = new Vector3(0f, 0.72f, 0.42f);
+            var shell = Mat("Carrier", "#8FB4D6", 0.004f);
+            Part(carrier, "Corpo", shell, Vector3.zero, new Vector3(0.52f, 0.34f, 0.36f), false);
+            Part(carrier, "Porta", Mat("CarrierGrade", "#F1E2C9", 0.004f), new Vector3(0f, 0f, 0.185f), new Vector3(0.32f, 0.24f, 0.02f), false);
+            Part(carrier, "Alca", shell, new Vector3(0f, 0.21f, 0f), new Vector3(0.24f, 0.06f, 0.06f), false);
+            carrier.gameObject.SetActive(false);
+            inv.carrierModel = carrier.gameObject;
 
             // Interface (UI Toolkit): um painel so; cada sistema monta a sua parte nele.
             var ui = new GameObject("UI").AddComponent<UnityEngine.UIElements.UIDocument>();
             ui.panelSettings = Whiskers.EditorTools.UiSetup.Ensure();
 
             // Mel tem dona procurando no Whiskbook; Fumaca nao (testa foto do gato errado).
-            // Mel chega suja e machucada: precisa de banho e curativo antes da foto valer (GDD §9.1 Dia 2).
+            // Mel chega suja e doente: banho no pet shop e consulta no veterinario antes da foto valer (GDD §9.1 Dia 2).
             var mel = Cat("Mel", catCalm, new Vector3(-2f, 0f, -6.5f), StreetCat.Temperament.Calm).GetComponent<StreetCat>();
             mel.dirty = true;
-            mel.hurt = true;
+            mel.sick = true;
             // Fumaca e' gato noturno: so aparece a noite (o tempo muda o que da pra fazer, GDD §1.5).
             var fumaca = Cat("Fumaça", catCurious, new Vector3(10f, 0f, 1.5f), StreetCat.Temperament.Curious);
             var avail = fumaca.AddComponent<PeriodAvailability>();
             avail.manha = false;
             avail.tarde = false;
+            // Fumaca tem so um arranhao: da pra tratar em casa com o curativo da mochila.
+            fumaca.GetComponent<StreetCat>().hurt = true;
 
             // Lanterna da Izzy: liga/desliga com L, bateria (Lantern.cs). Referencia do rewind02.
             var lantern = new GameObject("Lanterna").AddComponent<Light>();
@@ -224,20 +236,37 @@ namespace Whiskers.EditorTools
             return root;
         }
 
-        static void Tree(Vector3 pos, Material trunk, Material leaf)
+        // Arvores do Art/trees_build.py. Estilo, cor da copa, giro e tamanho saem da posicao (mesmo mapa a cada build).
+        static readonly (string model, string leaf, string hex)[] TreeStyles =
         {
-            var t = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            t.name = "Arvore";
-            t.GetComponent<Renderer>().sharedMaterial = trunk;
-            t.transform.position = pos + new Vector3(0f, 1f, 0f);
-            t.transform.localScale = new Vector3(0.4f, 1f, 0.4f);
-            var c = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            c.name = "Copa";
-            Object.DestroyImmediate(c.GetComponent<Collider>());
-            c.GetComponent<Renderer>().sharedMaterial = leaf;
-            c.transform.SetParent(t.transform, false);
-            c.transform.localPosition = new Vector3(0f, 1.6f, 0f);
-            c.transform.localScale = new Vector3(6f, 2.6f, 6f);
+            ("Arvore_Redonda", "Leaf", "#8DBF7A"),
+            ("Arvore_Alta", "LeafEscura", "#6FA36E"),
+            ("Arvore_Redonda", "LeafClara", "#A9CF7C"),
+            ("Arvore_Florida", "LeafIpe", "#EFC35A"),      // ipe amarelo
+            ("Arvore_Pinheiro", "LeafPinho", "#5E8F6E"),
+            ("Arvore_Florida", "LeafFlor", "#F0AFC6"),     // cerejeira
+            ("Arvore_Alta", "Leaf", "#8DBF7A"),
+        };
+
+        static void Tree(Vector3 pos, Material trunk, Material leaf, string model = null, Material leafOverride = null)
+        {
+            int hsh = Mathf.Abs(Mathf.RoundToInt(pos.x * 7.3f + pos.z * 13.7f));
+            var st = TreeStyles[hsh % TreeStyles.Length];
+            model ??= st.model;
+            var lm = leafOverride ?? Mat(st.leaf, st.hex);
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/Environment/Trees/{model}.fbx");
+            var t = (GameObject)PrefabUtility.InstantiatePrefab(src);
+            PrefabUtility.UnpackPrefabInstance(t, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            t.name = model == "Arbusto" ? "Arbusto" : "Arvore";
+            t.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, hsh * 47 % 360, 0f));
+            t.transform.localScale = Vector3.one * (0.9f + hsh % 5 * 0.06f);
+            foreach (var r in t.GetComponentsInChildren<Renderer>())
+                r.sharedMaterials = r.sharedMaterials.Select(m => m != null && m.name.StartsWith("Trunk") ? trunk : lm).ToArray();
+            if (model == "Arbusto") return;
+            var col = t.AddComponent<CapsuleCollider>();
+            col.radius = 0.3f;
+            col.height = 2.4f;
+            col.center = new Vector3(0f, 1.2f, 0f);
         }
 
         static GameObject Box(string name, Material m, Vector3 pos, Vector3 size)
@@ -265,8 +294,47 @@ namespace Whiskers.EditorTools
             m.shader = Shader.Find("Whiskers/Toon");
             m.SetColor("_BaseColor", HexColor(hex));
             m.SetFloat("_OutlineWidth", outline);
+            var (tex, scale, strength) = DetailFor(name);
+            if (tex != null)
+            {
+                const string dir = "Assets/Art/Environment/Textures/";
+                m.SetTexture("_DetailMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}{tex}_Detail.png"));
+                m.SetTexture("_DetailNormal", AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}{tex}_Normal.png"));
+                m.SetFloat("_DetailScale", scale);
+                m.SetFloat("_DetailStrength", strength);
+                m.SetFloat("_DetailSwap", name == "RoadAv" ? 1f : 0f);
+                m.SetFloat("_WorldDetail", 1f);
+                m.EnableKeyword("_WORLD_DETAIL");
+            }
+            else
+            {
+                m.SetFloat("_WorldDetail", 0f);
+                m.DisableKeyword("_WORLD_DETAIL");
+            }
             EditorUtility.SetDirty(m);
             return m;
+        }
+
+        // Textura de ambiente de cada material (Art/env_textures.py), repetida pelo mundo em escala real.
+        // scale = repeticoes por metro (cada textura cobre 1 a 4 m). Sem textura: cor lisa (moveis, gatos, placas).
+        static (string tex, float scale, float strength) DetailFor(string name)
+        {
+            if (name is "Ground" or "Grama") return ("Grama", 0.25f, 0.9f);
+            if (name.StartsWith("Road")) return ("Paralelepipedo", 0.3f, 0.75f);
+            if (name == "Calcada") return ("Calcada", 0.45f, 0.6f);
+            if (name is "Caminho" or "Pedra") return ("Caminho", 0.6f, 0.9f);
+            if (name == "FloorWood") return ("PisoMadeira", 0.5f, 0.8f);
+            if (name == "FloorTile") return ("Ceramica", 0.55f, 0.7f);
+            if (name == "Trunk") return ("Casca", 1f, 0.9f);
+            if (name.StartsWith("Leaf") || name == "Canteiro") return ("Folhas", 0.7f, 0.8f);
+            if (name.StartsWith("Roof"))
+                return name is "RoofVet" or "RoofFarmacia" or "RoofPetShop" or "RoofLavanderia" or "RoofBarbearia"
+                    ? ("Zinco", 0.5f, 0.8f) : ("Telha", 0.5f, 0.9f);
+            if (name.StartsWith("WallCasa")) return (new[] { "Tabuas", "Reboco", "Tijolo" }[(name[^1] - '0') % 3], 0.5f, 0.7f);
+            if (name is "Wall" or "WallFlores" or "WallSorvete") return ("Tabuas", 0.5f, 0.7f);
+            if (name is "WallPadaria" or "WallLivraria" or "WallCafe" or "WallBarbearia") return ("Tijolo", 0.45f, 0.7f);
+            if (name.StartsWith("Wall")) return ("Reboco", 0.5f, 0.8f);
+            return (null, 0f, 0f);
         }
 
         static Material MatUnlit(string name, string hex)

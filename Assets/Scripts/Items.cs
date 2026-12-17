@@ -9,6 +9,7 @@ namespace Whiskers
         public ItemKind kind;
         public int price;          // 0 = nao se compra
         public float trust;        // > 0: usar perto de um gato aumenta a confianca dele
+        public int uses;           // > 0: vida util; cada uso gasta 1 e no fim o item quebra
 
         public string KindLabel => kind == ItemKind.Consumivel ? "Consumível" : kind == ItemKind.Ferramenta ? "Ferramenta" : "Item-chave";
     }
@@ -24,10 +25,10 @@ namespace Whiskers
                        description = "Sachê cheiroso. Quase nenhum gato resiste." },
             new Item { id = "varinha", name = "Varinha de pena", icon = "phishing", kind = ItemKind.Ferramenta, price = 25, trust = 15f,
                        description = "Brinquedo que não acaba. Cada gato brinca de novo depois de um tempinho." },
-            new Item { id = "shampoo", name = "Shampoo", icon = "soap", kind = ItemKind.Consumivel, price = 10,
-                       description = "Pra dar banho em gato sujo, em casa." },
+            new Item { id = "caixa", name = "Caixa de transporte", icon = "inventory_2", kind = ItemKind.Ferramenta, price = 35, uses = 6,
+                       description = "Sem ela não dá pra levar gato. Cada vez que um gato entra gasta 1 uso; no último, ela quebra quando o gato sair." },
             new Item { id = "curativo", name = "Curativo", icon = "healing", kind = ItemKind.Consumivel, price = 12,
-                       description = "Pra tratar ferimento leve, em casa." },
+                       description = "Pra ferimento leve, em casa. Gato doente ou machucado feio vai pro veterinário." },
             new Item { id = "lanterna", name = "Lanterna", icon = "flashlight", kind = ItemKind.Chave,
                        description = "Ilumina a rua à noite. [L] liga e desliga; a bateria recarrega quando a Izzy dorme." },
         };

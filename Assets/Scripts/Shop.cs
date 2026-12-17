@@ -10,6 +10,9 @@ namespace Whiskers
         public string shopName = "Pet Shop";
         public string[] stock = { "racao" };
         public float radius = 1.8f;
+        // Balcao que atende gato (banho no pet shop, consulta no veterinario).
+        public bool offersCare;
+        public CareMenu.Place careAt = CareMenu.Place.PetShop;
 
         public static bool AnyOpen => open != null;
         static Shop open;
@@ -37,7 +40,12 @@ namespace Whiskers
                 if (kb != null && kb.escapeKey.wasPressedThisFrame) Close();
                 return;
             }
-            if (open == null && Near && !inv.IsOpen && izzy.InteractPressed) Open();
+            if (open == null && Near && !inv.IsOpen && izzy.InteractPressed)
+            {
+                var cat = CatHere();
+                if (cat != null) izzy.GetComponent<CareMenu>().Open(cat, careAt);
+                else Open();
+            }
         }
 
         public void Open()
@@ -70,6 +78,14 @@ namespace Whiskers
 
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
+        // Gato no colo que este balcao consegue tratar: o E atende o gato antes de abrir a loja.
+        StreetCat CatHere()
+        {
+            if (!offersCare) return null;
+            var c = StreetCat.Carried();
+            return c != null && CareMenu.CanTreat(careAt, c) ? c : null;
+        }
+
         // ---------- interface ----------
         Ui.Screen screen;
         Ui.Prompt prompt;
@@ -80,7 +96,10 @@ namespace Whiskers
         void LateUpdate()
         {
             if (prompt == null) return;
-            if (open == null && Near && !izzy.Frozen) prompt.Set(transform.position + Vector3.up * 1.4f, "storefront", "Comprar");
+            var cat = open == null && Near && !izzy.Frozen ? CatHere() : null;
+            if (cat != null) prompt.Set(transform.position + Vector3.up * 2.1f, careAt == CareMenu.Place.PetShop ? "water_drop" : "medical_services",
+                                        careAt == CareMenu.Place.PetShop ? $"Banho da {cat.catName}" : $"Consulta da {cat.catName}");
+            else if (open == null && Near && !izzy.Frozen) prompt.Set(transform.position + Vector3.up * 1.4f, "storefront", "Comprar");
             else prompt.Hide();
         }
 

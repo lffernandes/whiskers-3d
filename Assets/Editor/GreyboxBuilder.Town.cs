@@ -30,7 +30,16 @@ namespace Whiskers.EditorTools
             Box("Ground", ground, new Vector3(0f, -0.5f, -8f), new Vector3(92f, 1f, 84f));
             Box("Rua residencial", road, new Vector3(0f, 0.01f, -2f), new Vector3(92f, 0.02f, 5f));
             Box("Rua do comercio", road, new Vector3(0f, 0.01f, -32f), new Vector3(92f, 0.02f, 5f));
-            Box("Avenida", road, new Vector3(22f, 0.012f, -17f), new Vector3(5f, 0.02f, 25f));
+            Box("Avenida", Mat("RoadAv", "#B3ABA0"), new Vector3(22f, 0.012f, -17f), new Vector3(5f, 0.02f, 25f));
+            // Calcadas com meio-fio (so visual: o chao embaixo ja tem colisao). A avenida corta as calcadas do meio.
+            var calcada = Mat("Calcada", "#EDE6DA");
+            void Walk(float x0, float x1, float z0, float z1) =>
+                Flat("Calcada", calcada, new Vector3((x0 + x1) / 2, 0.06f, (z0 + z1) / 2), new Vector3(x1 - x0, 0.12f, z1 - z0));
+            Walk(-46f, 46f, 0.5f, 2f);
+            Walk(-46f, 19.5f, -6f, -4.5f); Walk(24.5f, 46f, -6f, -4.5f);
+            Walk(-46f, 19.5f, -29.5f, -27.5f); Walk(24.5f, 46f, -29.5f, -27.5f);
+            Walk(-46f, 46f, -36.5f, -34.5f);
+            Walk(18f, 19.5f, -27.5f, -6f); Walk(24.5f, 26f, -27.5f, -6f);
             // limites invisiveis do mapa
             foreach (var (c, s) in new[] { (new Vector3(-46f, 1.5f, -8f), new Vector3(1f, 3f, 84f)), (new Vector3(46f, 1.5f, -8f), new Vector3(1f, 3f, 84f)),
                                            (new Vector3(0f, 1.5f, 34f), new Vector3(92f, 3f, 1f)), (new Vector3(0f, 1.5f, -50f), new Vector3(92f, 3f, 1f)) })
@@ -77,7 +86,7 @@ namespace Whiskers.EditorTools
             foreach (float x in new[] { -36f, -27f, -18f, -9f, 0f, 9f, 16f, 28f, 36f }) Tree(new Vector3(x, 0f, -17.5f), trunk, leaf);
             foreach (float z in new[] { -8f, -14f, -21f }) Tree(new Vector3(26.5f, 0f, z), trunk, leaf);
 
-            var car = Mat("Roof", "#B5654A");
+            var car = Mat("Carro1", "#B5654A");
             Box("Carro", car, new Vector3(6f, 0.6f, -1f), new Vector3(3.6f, 1.2f, 1.7f));
             Box("Carro", Mat("Carro2", "#7FA6C9"), new Vector3(-9f, 0.6f, -33f), new Vector3(3.6f, 1.2f, 1.7f));
 
@@ -136,7 +145,18 @@ namespace Whiskers.EditorTools
             if (awningHex != null)
                 Part(root, "Toldo", Mat("Toldo" + awningHex.TrimStart('#'), awningHex), new Vector3(0f, 2.55f, -D / 2 - 0.45f), new Vector3(2.4f, 0.1f, 0.9f), false);
             if (kind != Kind.Casa && label != null) offInside.Add(Sign(root, label));
-            if (kind == Kind.Casa) Flowerbeds(root);
+            if (kind == Kind.Casa)
+            {
+                Flowerbeds(root);
+                var path = Flat("Caminho", Mat("Caminho", "#D9C6A5"), Vector3.zero, new Vector3(1.4f, 0.08f, 1.6f));
+                path.transform.SetParent(root, false);
+                path.transform.localPosition = new Vector3(0f, 0.04f, -D / 2 - 0.8f);
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    Tree(root.TransformPoint(new Vector3(sx * (W / 2 + 0.7f), 0f, -D / 2 + 0.6f)), null, null, "Arbusto",
+                         Mat(sx < 0 ? "LeafEscura" : "Leaf", sx < 0 ? "#6FA36E" : "#8DBF7A"));
+                }
+            }
 
             if (!enterable)
             {
@@ -253,6 +273,7 @@ namespace Whiskers.EditorTools
             var root = new GameObject("Praca").transform;
             Part(root, "Grama", Mat("Grama", "#9CCB7E"), new Vector3(0f, 0.02f, -41f), new Vector3(18f, 0.04f, 9f), false);
             var stone = Mat("Pedra", "#CFC6B8");
+            Part(root, "Caminho", Mat("Caminho", "#D9C6A5"), new Vector3(0f, 0.05f, -37.9f), new Vector3(1.8f, 0.06f, 2.8f), false);
             Cyl(root, "Fonte base", stone, new Vector3(0f, 0.25f, -41f), new Vector3(3.2f, 0.25f, 3.2f), true);
             Cyl(root, "Fonte agua", Mat("Agua", "#8FD0E8"), new Vector3(0f, 0.46f, -41f), new Vector3(2.8f, 0.03f, 2.8f));
             Cyl(root, "Fonte coluna", stone, new Vector3(0f, 0.9f, -41f), new Vector3(0.4f, 0.6f, 0.4f));
@@ -293,6 +314,13 @@ namespace Whiskers.EditorTools
         }
 
         // Peca local (caixa) de uma construcao ou movel.
+        static GameObject Flat(string name, Material m, Vector3 pos, Vector3 size)
+        {
+            var g = Box(name, m, pos, size);
+            Object.DestroyImmediate(g.GetComponent<Collider>());
+            return g;
+        }
+
         static GameObject Part(Transform root, string name, Material m, Vector3 local, Vector3 size, bool collider = true)
         {
             var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -335,12 +363,16 @@ namespace Whiskers.EditorTools
         }
 
         // Balcao vira ponto de compra (Shop.cs).
-        static void Sell(GameObject counter, string shopName, params string[] stock)
+        static Shop Sell(GameObject counter, string shopName, params string[] stock)
         {
             var shop = counter.AddComponent<Shop>();
             shop.shopName = shopName;
             shop.stock = stock;
+            return shop;
         }
+
+        // Balcao que tambem atende gato no colo.
+        static void Care(Shop shop, CareMenu.Place at) { shop.offersCare = true; shop.careAt = at; }
 
         static void FurnishMercado(Transform p)
         {
@@ -362,7 +394,7 @@ namespace Whiskers.EditorTools
             Part(p, "Arranhador base", felt, new Vector3(1.9f, 0.08f, 1.6f), new Vector3(0.9f, 0.16f, 0.9f));
             Part(p, "Arranhador poste", sisal, new Vector3(1.9f, 0.8f, 1.6f), new Vector3(0.2f, 1.4f, 0.2f));
             Part(p, "Arranhador plataforma", felt, new Vector3(1.9f, 1.55f, 1.6f), new Vector3(0.7f, 0.12f, 0.7f), false);
-            Sell(Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.6f), new Vector3(1.3f, 1f, 0.8f)), "Pet Shop", "racao", "sache", "varinha", "shampoo");
+            Care(Sell(Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.6f), new Vector3(1.3f, 1f, 0.8f)), "Pet Shop", "caixa", "racao", "sache", "varinha"), CareMenu.Place.PetShop);
             Part(p, "Aquario", Mat("Aquario", "#8FD0E8"), new Vector3(-1.85f, 1.25f, -0.6f), new Vector3(0.9f, 0.5f, 0.45f), false);
             Part(p, "Potes", Mat("Produto3", ProductHex[3]), new Vector3(1.7f, 0.08f, -0.4f), new Vector3(0.6f, 0.16f, 0.3f), false);
         }
@@ -372,7 +404,7 @@ namespace Whiskers.EditorTools
             var white = Mat("Armario", "#E8EEF0");
             Part(p, "Mesa de exame", Mat("MesaExame", "#BFD3E0"), new Vector3(1.2f, 0.45f, 0.9f), new Vector3(1.4f, 0.9f, 0.7f));
             Part(p, "Armario", white, new Vector3(-1.4f, 0.9f, 2.05f), new Vector3(2.2f, 1.8f, 0.45f));
-            Sell(Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.9f), new Vector3(1.3f, 1f, 0.7f)), "Veterinário", "curativo", "shampoo");
+            Care(Sell(Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.9f), new Vector3(1.3f, 1f, 0.7f)), "Veterinário", "curativo"), CareMenu.Place.Veterinario);
             Part(p, "Computador", Mat("Register", "#5B5F6B"), new Vector3(-1.85f, 1.2f, -0.8f), new Vector3(0.5f, 0.4f, 0.1f), false);
             var chair = Mat("CadeiraVet", "#6FA8C9");
             for (int k = 0; k < 3; k++)

@@ -31,11 +31,23 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _DetailMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailNormal:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _AmbientStrength: 0.35
     - _BumpScale: 0.6
     - _Cutoff: 0.5
+    - _DetailNormalScale: 1
+    - _DetailScale: 0.5
+    - _DetailStrength: 1
+    - _DetailSwap: 0
     - _DstBlend: 0
     - _Fade: 0
     - _OutlineWidth: 0
@@ -43,6 +55,7 @@ Material:
     - _RampThreshold: 0.5
     - _RimStrength: 0.25
     - _SrcBlend: 1
+    - _WorldDetail: 0
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 0.9843137, g: 0.9529412, b: 0.9019608, a: 1}

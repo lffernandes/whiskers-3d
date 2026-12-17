@@ -84,7 +84,7 @@ namespace Whiskers
             missionTitle.text = $"Levar a {catName} até a {ownerName}";
             missionStep.text = Asleep ? $"A {ownerName} está dormindo. Entregue de manhã ou à tarde."
                              : carrying ? $"Leve a {catName} até a casa marcada ({dist:F0} m)"
-                             : $"Pegue a {catName} no colo: agache perto (Ctrl) e aperte E";
+                             : $"Ponha a {catName} na caixa: agache perto (Ctrl) e aperte E";
 
             var cam = Camera.main;
             var panelSize = Ui.Root.layout.size;

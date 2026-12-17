@@ -14,12 +14,12 @@ namespace Whiskers
 
         bool Near => izzy != null && Vector3.Distance(Flat(izzy.transform.position), Flat(transform.position)) <= radius;
 
-        // Gato no colo precisando de cuidado tem prioridade sobre dormir (GDD §8.1 passo 3, em casa).
+        // Gato no colo com ferimento leve tem prioridade sobre dormir (GDD §8.1 passo 3, em casa).
+        // Sujo ou doente nao se trata em casa: pet shop / veterinario.
         StreetCat CatNeedingCare()
         {
-            foreach (var c in FindObjectsByType<StreetCat>())
-                if (c.CurrentState == StreetCat.State.Captured && !c.Healthy) return c;
-            return null;
+            var c = StreetCat.Carried();
+            return c != null && CareMenu.CanTreat(CareMenu.Place.Casa, c) ? c : null;
         }
 
         void Update()
@@ -27,7 +27,7 @@ namespace Whiskers
             if (izzy == null || izzy.Frozen || !izzy.InteractPressed || !Near) return;
             var needy = CatNeedingCare();
             var care = izzy.GetComponent<CareMenu>();
-            if (needy != null && care != null) { care.Open(needy); return; }
+            if (needy != null && care != null) { care.Open(needy, CareMenu.Place.Casa); return; }
             if (GameTime.Instance.Current == GameTime.Period.Manha) { Say("Ainda é cedo pra dormir."); return; }
             Sleep(false);
         }

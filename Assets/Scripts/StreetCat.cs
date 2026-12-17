@@ -25,11 +25,20 @@ namespace Whiskers
         public float followDistance = 1.2f;
         public float followSpeed = 4.5f;
 
-        // Saude (GDD §8.3 parametro 2): suja e/ou ferida precisa de cuidado antes da foto valer.
+        // Saude (GDD §8.3 parametro 2): precisa de cuidado antes da foto valer. Cada problema tem seu lugar:
+        // suja -> banho no pet shop; ferida (leve) -> curativo em casa ou veterinario; doente -> so veterinario.
         public bool dirty;
         public bool hurt;
-        public bool Healthy => !dirty && !hurt;
-        public string HealthLabel => dirty && hurt ? "suja · ferida" : dirty ? "suja" : hurt ? "ferida" : "saudavel";
+        public bool sick;
+        public bool Healthy => !dirty && !hurt && !sick;
+        public string HealthLabel => Healthy ? "saudável" : string.Join(" · ", System.Linq.Enumerable.Where(new[] { dirty ? "suja" : null, hurt ? "ferida" : null, sick ? "doente" : null }, x => x != null));
+
+        // Gato que esta no colo/seguindo a Izzy (no prototipo, no maximo um).
+        public static StreetCat Carried()
+        {
+            foreach (var c in FindObjectsByType<StreetCat>()) if (c.CurrentState == State.Captured) return c;
+            return null;
+        }
 
         public State CurrentState { get; private set; }
         public float Trust { get; private set; }
@@ -55,8 +64,8 @@ namespace Whiskers
             {
                 case State.Idle: TickIdle(dt, dist); break;
                 case State.Alert: TickAlert(dt, toIzzy, dist); break;
-                // Ferida anda mais devagar atras da Izzy.
-                case State.Captured: Follow(dt, toIzzy, dist, followDistance, hurt ? followSpeed * 0.6f : followSpeed); break;
+                // Viaja dentro da caixa de transporte, nas maos da Izzy (gato escondido, so a caixa aparece).
+                case State.Captured: InBox(); break;
                 case State.Delivered: TickDelivered(dt); break;
             }
         }
@@ -66,6 +75,7 @@ namespace Whiskers
         // Entrega (GDD §8.1 passo 6): vai ate o dono e some "pra dentro de casa".
         public void HandOver(Transform owner)
         {
+            LeaveBox();
             newHome = owner;
             CurrentState = State.Delivered;
             Say($"*{catName} reconheceu a dona!*", 2.5f);
@@ -116,10 +126,38 @@ namespace Whiskers
         void TryCapture()
         {
             if (!IsCaptureReady) { Say($"*{catName} se encolhe...*", 1.5f); return; }
+            var inv = izzy.GetComponent<Inventory>();
+            if (inv != null && !inv.BoxIn(this)) return;
             CurrentState = State.Captured;
             izzy.Play("PickUp");
-            Say($"*{catName} confiou em voce!*", 2.5f);
+            Say($"*{catName} confiou em você!*", 2.5f);
             Debug.Log($"[StreetCat] {catName} capturado (confianca {Trust:F0}).");
+        }
+
+        void InBox()
+        {
+            var box = izzy.GetComponent<Inventory>()?.carrierModel;
+            transform.position = box != null ? box.transform.position : izzy.transform.position;
+            transform.rotation = izzy.transform.rotation;
+            ShowBody(false);
+        }
+
+        void ShowBody(bool on) { foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = on; }
+
+        // Sai da caixa do lado da Izzy (entrega ou soltar pra foto). A confianca continua: da pra pegar de novo.
+        void LeaveBox()
+        {
+            transform.position = izzy.transform.position + izzy.transform.forward * 0.9f;
+            ShowBody(true);
+            izzy.GetComponent<Inventory>()?.BoxOut(this);
+        }
+
+        public void Release()
+        {
+            if (CurrentState != State.Captured) return;
+            LeaveBox();
+            CurrentState = State.Alert;
+            Say($"*{catName} se espreguiça*", 2f);
         }
 
         void Follow(float dt, Vector3 toIzzy, float dist, float stopAt, float speed)
@@ -152,6 +190,7 @@ namespace Whiskers
 
         public void Clean() { dirty = false; ApplyLook(); Say("*limpinha!*", 2f); }
         public void Heal() { hurt = false; ApplyLook(); Say("*ronrona aliviada*", 2f); }
+        public void Cure() { hurt = false; sick = false; ApplyLook(); Say("*bem melhor depois do veterinário*", 2.5f); }
 
         // Sujeira escurece a pelagem (MaterialPropertyBlock: nao altera o material compartilhado).
         void ApplyLook()
@@ -168,7 +207,7 @@ namespace Whiskers
 
         // Etiqueta sobre o gato: fala, estado de saude, confianca e o "[E] Pegar no colo".
         VisualElement tag, health, trustBar, trustFill, grab;
-        Label bubble;
+        Label bubble, grabText;
 
         void LateUpdate()
         {
@@ -181,7 +220,7 @@ namespace Whiskers
                 grab = Ui.El("chip", tag);
                 Ui.Key("E", grab);
                 Ui.Icon("pets", "", grab);
-                Ui.Text("Pegar no colo", "", grab);
+                grabText = Ui.Text("", "", grab);
             }
             // No modo foto e nas telas a Izzy fica congelada: nada por cima do gato.
             if (izzy == null || izzy.Frozen) { Ui.Show(tag, false); return; }
@@ -194,6 +233,7 @@ namespace Whiskers
             Ui.Show(grab, alert && IsCaptureReady);
             if (!(talk || sick || alert)) { Ui.Show(tag, false); return; }
             if (talk) bubble.text = floatText;
+            if (alert && IsCaptureReady) grabText.text = izzy.GetComponent<Inventory>()?.BoxLabel ?? "Pegar";
             if (sick) Ui.SetChip(health, HealthLabel);
             Ui.Fill(trustFill, Trust / 100f);
             trustBar.EnableInClassList("bar--leaf", IsCaptureReady);

@@ -19,6 +19,10 @@ CBUFFER_START(UnityPerMaterial)
     half4 _OutlineColor;
     float _OutlineWidth;
     half _Fade;   // 0 = inteiro, 1 = invisivel (telhado/parede de interiores, com o material transparente)
+    float _DetailScale;      // repeticoes por metro (0,5 = textura cobre 2 m)
+    half _DetailStrength;    // quanto a textura muda a cor do material
+    half _DetailNormalScale;
+    half _DetailSwap;        // 1 = gira 90 graus no chao (avenida norte-sul)
 CBUFFER_END
 
 

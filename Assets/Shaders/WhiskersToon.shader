@@ -18,6 +18,14 @@ Shader "Whiskers/Toon"
         _OutlineWidth ("Largura do contorno (m)", Range(0, 0.03)) = 0.006
         _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
         _Fade ("Sumir (interiores)", Range(0, 1)) = 0
+        [Header(Detalhe no mundo (ambiente))]
+        [Toggle(_WORLD_DETAIL)] _WorldDetail ("Textura pelo mundo", Float) = 0
+        [NoScaleOffset] _DetailMap ("Detalhe (0.5 = neutro)", 2D) = "grey" {}
+        [NoScaleOffset][Normal] _DetailNormal ("Relevo do detalhe", 2D) = "bump" {}
+        _DetailScale ("Repeticoes por metro", Float) = 0.5
+        _DetailStrength ("Forca na cor", Range(0, 1)) = 1
+        _DetailNormalScale ("Forca do relevo", Range(0, 2)) = 1
+        _DetailSwap ("Girar no chao", Float) = 0
         [HideInInspector] _SrcBlend ("", Float) = 1
         [HideInInspector] _DstBlend ("", Float) = 0
         [HideInInspector] _ZWrite ("", Float) = 1
@@ -46,9 +54,43 @@ Shader "Whiskers/Toon"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
+            #pragma shader_feature_local_fragment _WORLD_DETAIL
 
             #include "ToonInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            TEXTURE2D(_DetailMap); SAMPLER(sampler_DetailMap);
+            TEXTURE2D(_DetailNormal);
+
+            // Textura de ambiente pelo mundo (telha, tabua, paralelepipedo...): escala real em qualquer caixa,
+            // sem UV. Barato: so a projecao da face dominante (2 leituras), nao as 3 de um triplanar completo.
+            void WorldDetail(float3 posWS, inout half3 albedo, inout half3 N)
+            {
+                half3 a = abs(N);
+                float2 uv;
+                half3 tn;
+                if (a.y >= a.x && a.y >= a.z)
+                {
+                    uv = _DetailSwap > 0.5h ? posWS.zx : posWS.xz;
+                    uv *= _DetailScale;
+                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), _DetailNormalScale);
+                    N = normalize((_DetailSwap > 0.5h ? half3(tn.y, 0, tn.x) : half3(tn.x, 0, tn.y)) + N);
+                }
+                else if (a.x >= a.z)
+                {
+                    uv = posWS.zy * _DetailScale * float2(sign(N.x), 1);
+                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), _DetailNormalScale);
+                    N = normalize(half3(0, tn.y, tn.x * sign(N.x)) + N);
+                }
+                else
+                {
+                    uv = posWS.xy * _DetailScale * float2(-sign(N.z), 1);
+                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), _DetailNormalScale);
+                    N = normalize(half3(-tn.x * sign(N.z), tn.y, 0) + N);
+                }
+                half3 d = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).rgb;
+                albedo *= lerp(1.0h, d * 2.0h, _DetailStrength);
+            }
 
             struct Attributes
             {
@@ -102,6 +144,9 @@ Shader "Whiskers/Toon"
                 half3 nTS = SampleNormal(i.uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
                 half3 bit = i.tangentWS.w * cross(i.normalWS, i.tangentWS.xyz);
                 half3 N = normalize(TransformTangentToWorld(nTS, half3x3(i.tangentWS.xyz, bit, i.normalWS)));
+                #if defined(_WORLD_DETAIL)
+                WorldDetail(i.positionWS, albedo, N);
+                #endif
                 half3 V = GetWorldSpaceNormalizeViewDir(i.positionWS);
 
                 InputData inputData = (InputData)0;

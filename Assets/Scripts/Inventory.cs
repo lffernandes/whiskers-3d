@@ -11,13 +11,16 @@ namespace Whiskers
     // shortcut: nada salva entre sessoes (nao ha save ainda); estado vive so no Play.
     public class Inventory : MonoBehaviour
     {
-        public int Money { get; set; } = 30;
+        public int Money { get; set; } = 60; // cobre banho (15) + consulta (30) da Mel e sobra pra comida
         public bool IsOpen { get; private set; }
         public string Quick { get; private set; } = "racao";
         public float useRadius = 2.2f;
         public float toyCooldown = 12f;
 
-        readonly Dictionary<string, int> counts = new() { ["racao"] = 2, ["shampoo"] = 1, ["curativo"] = 1, ["lanterna"] = 1 };
+        readonly Dictionary<string, int> counts = new() { ["racao"] = 2, ["curativo"] = 1, ["lanterna"] = 1, ["caixa"] = 1 };
+        // Vida util restante dos itens que gastam (Item.uses). A caixa do comeco vem pela metade.
+        readonly Dictionary<string, int> wear = new() { ["caixa"] = 3 };
+        public GameObject carrierModel; // caixa nas maos da Izzy, visivel com gato dentro
         readonly Dictionary<StreetCat, float> lastToy = new();
         Izzy izzy;
         string selected = "racao";
@@ -39,9 +42,39 @@ namespace Whiskers
         public bool Buy(Item item)
         {
             if (item.price <= 0 || Money < item.price) return false;
+            if (item.kind == ItemKind.Ferramenta && Count(item.id) > 0) return false; // ferramenta: uma por vez
             Money -= item.price;
             Add(item.id);
+            if (item.uses > 0) wear[item.id] = item.uses;
             return true;
+        }
+
+        public int UsesLeft(string id) => wear.TryGetValue(id, out var n) ? n : 0;
+
+        // ---------- caixa de transporte (pedido do autor 17/12: desgasta por uso, Izzy precisa comprar) ----------
+        int Max => Items.Get("caixa").uses;
+        public string BoxLabel => Count("caixa") == 0 ? "Sem caixa" : UsesLeft("caixa") == 0 ? "Caixa ocupada" : $"Pôr na caixa · {UsesLeft("caixa")}/{Max}";
+        bool taught;
+
+        // Gato entra na caixa: gasta 1 uso. Falso = nao tem caixa (ou ja tem gato dentro).
+        public bool BoxIn(StreetCat cat)
+        {
+            if (Count("caixa") == 0) { Notify("Sem caixa de transporte, a Izzy não leva gato. Compre uma no pet shop.", "inventory_2"); return false; }
+            if (StreetCat.Carried() != null) { Notify("A caixa já tem um gato dentro.", "inventory_2"); return false; }
+            int left = --wear["caixa"];
+            if (left == 0) Notify($"Último uso da caixa! Ela quebra quando a {cat.catName} sair. Compre outra no pet shop (R$ {Items.Get("caixa").price}).", "inventory_2");
+            else if (!taught) Notify($"A {cat.catName} foi pra caixa: {left}/{Max} usos. Pra fotografar, solte pela mochila [Tab]; pôr de volta gasta outro uso.", "inventory_2");
+            taught = true;
+            return true;
+        }
+
+        // Gato saiu (entrega ou soltar): caixa sem uso restante quebra.
+        public void BoxOut(StreetCat cat)
+        {
+            if (Count("caixa") == 0 || UsesLeft("caixa") > 0) return;
+            Take("caixa");
+            wear.Remove("caixa");
+            Notify("A caixa de transporte quebrou. Compre outra no pet shop antes de pegar o próximo gato.", "inventory_2");
         }
 
         // Itens que funcionam como item rapido, na ordem da tabela, que a Izzy tem.
@@ -113,16 +146,16 @@ namespace Whiskers
             return best;
         }
 
-        void Notify(string text)
+        void Notify(string text, string icon = "backpack")
         {
             var phone = GetComponent<Whiskbook>();
-            if (phone != null) phone.Notify(text, "backpack");
+            if (phone != null) phone.Notify(text, icon);
         }
 
         // ---------- interface ----------
         // shortcut: dicas mostram so teclas do teclado; trocar pelo botao do controle quando houver troca de esquema.
         Ui.Screen screen;
-        VisualElement grid, detail, quickCard, quickIcon, money;
+        VisualElement grid, detail, quickCard, quickIcon, money, box;
         Label quickName, quickCount;
         string shownQuick;
         int shownCount = -1, shownMoney = -1;
@@ -141,9 +174,13 @@ namespace Whiskers
             Ui.Key("R", keys);
             Ui.Text("usar perto de um gato", "caption", keys);
 
-            // Dinheiro (canto de cima, direita, primeiro da coluna)
+            // Dinheiro e caixa (canto de cima, direita, primeiros da coluna)
             money = Ui.Chip("payments", "", "chip--honey");
             Ui.Corner("hud-tr").Insert(0, money);
+            box = Ui.Chip("inventory_2", "");
+            Ui.Corner("hud-tr").Insert(1, box);
+            // Primeira licao: a caixa ja vem gasta (GDD: ensinar jogando, sem tela de tutorial).
+            box.schedule.Execute(() => Notify($"Sua caixa de transporte está pela metade: {UsesLeft("caixa")}/{Max} usos. Cada gato que entra nela gasta 1.", "inventory_2")).StartingIn(2500);
 
             // Atalhos (canto de baixo, direita)
             var br = Ui.Corner("hud-br");
@@ -180,6 +217,10 @@ namespace Whiskers
                 quickName.text = item.name;
                 quickCount.text = item.kind == ItemKind.Ferramenta ? "" : $"x{shownCount}";
             }
+            if (carrierModel != null) carrierModel.SetActive(StreetCat.Carried() != null);
+            int uses = Count("caixa") > 0 ? UsesLeft("caixa") : -1;
+            Ui.SetChip(box, uses < 0 ? "Sem caixa" : $"Caixa {uses}/{Max}");
+            box.EnableInClassList("chip--terracotta", uses <= 1);
             if (shownMoney != Money)
             {
                 shownMoney = Money;
@@ -200,6 +241,7 @@ namespace Whiskers
                 var b = Ui.Btn(item.icon, null, () => { selected = it.id; Refresh(); }, "card slot" + (it.id == selected ? " slot--selected" : ""), grid);
                 Ui.Text(item.name, "slot__name", b);
                 if (item.kind == ItemKind.Consumivel) Ui.Text($"x{n}", "slot__count", b);
+                else if (item.uses > 0) Ui.Text($"{UsesLeft(item.id)}/{item.uses}", "slot__count", b);
                 if (item.id == Quick) Ui.Icon("star", "slot__star", b);
                 // Controle/teclado: andar pela grade ja mostra o item focado.
                 b.RegisterCallback<FocusInEvent>(_ => { if (selected != it.id) { selected = it.id; ShowDetail(); MarkSelected(); } });
@@ -232,6 +274,18 @@ namespace Whiskers
             Ui.Chip(null, sel.KindLabel, sel.kind == ItemKind.Consumivel ? "chip--leaf" : sel.kind == ItemKind.Ferramenta ? "chip--sky" : "chip--lilac", tags);
             if (sel.trust > 0f) Ui.Chip("favorite", $"+{sel.trust:0} confiança", "chip--rose sp", tags);
             Ui.Text(sel.description, "body", detail);
+            if (sel.uses > 0)
+            {
+                // Vida util: barra + numero, terracota no fim.
+                var life = Ui.El("row", detail);
+                life.style.alignSelf = Align.Stretch;
+                var bar = Ui.Bar(UsesLeft(sel.id) <= 1 ? "bar--terracotta grow" : "bar--leaf grow", life, out var fill);
+                Ui.Fill(fill, UsesLeft(sel.id) / (float)sel.uses);
+                Ui.Text($"{UsesLeft(sel.id)}/{sel.uses} usos", "caption sp", life);
+                var inside = StreetCat.Carried();
+                if (sel.id == "caixa" && inside != null)
+                    Ui.Btn("pets", $"Soltar a {inside.catName}", () => { inside.Release(); SetOpen(false); }, "btn--primary", detail);
+            }
             if (sel.trust <= 0f) return;
             if (sel.id == Quick) Ui.Chip("star", "Item rápido [R]", "chip--honey", detail);
             else Ui.Btn("star", "Usar como item rápido", () => { Quick = sel.id; Refresh(); }, "btn--primary", detail);
