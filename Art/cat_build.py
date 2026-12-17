@@ -6,6 +6,7 @@
 import bpy, bmesh, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bake_finish import bake_textures
+import painted_look as PL
 from mathutils import Vector
 
 OUT_DIR, PREVIEW_DIR, *NAMES = sys.argv[sys.argv.index("--") + 1:]
@@ -301,7 +302,13 @@ def build_cat(name, cfg):
     grad.color_ramp.elements[0].color = (0.92, 0.9, 0.95, 1); grad.color_ramp.elements[1].color = (1.05, 1.04, 1.0, 1)
     shaded = N.new("ShaderNodeMix"); shaded.data_type = "RGBA"; shaded.blend_type = "MULTIPLY"; shaded.inputs["Factor"].default_value = 1.0
     L.new(mul.outputs[2], shaded.inputs[6]); L.new(grad.outputs["Color"], shaded.inputs[7])
-    L.new(shaded.outputs[2], bsdf.inputs["Base Color"])
+    # acabamento pintado (Art/painted_look.py): fios de pelo ao longo do corpo (Y) com traco escuro
+    # entre as mechas, pincelada em 3 tons e luz pintada (costas claras, barriga e queixo mais escuros)
+    # mechas grossas e contrastadas: precisam ler com o gato a ~20 px na camera do jogo
+    col = PL.strands(N, L, tc, shaded.outputs[2], (26, 5, 22), dark=0.62, width=0.09, spread=2.5)
+    col = PL.strokes(N, L, tc, col, (30, 7, 26), 0.1, 5.0)
+    col = PL.light(N, L, col, 1.7)
+    L.new(col, bsdf.inputs["Base Color"])
     bump = N.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.3; bump.inputs["Distance"].default_value = 0.003
     L.new(fur.outputs["Fac"], bump.inputs["Height"]); L.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     cat.data.materials.append(mat)

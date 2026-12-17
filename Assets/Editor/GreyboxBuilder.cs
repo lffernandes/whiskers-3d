@@ -24,10 +24,10 @@ namespace Whiskers.EditorTools
             var roof = Mat("Roof", "#B5654A");
             var leaf = Mat("Leaf", "#8DBF7A");
             var trunk = Mat("Trunk", "#8A6A4F");
-            var izzyMat = Mat("Izzy", "#F2EDE4");
-            var hair = Mat("Hair", "#8E2A2A");
-            var catCalm = Mat("CatCalm", "#E39A4C", 0.012f);
-            var catCurious = Mat("CatCurious", "#6E6E78", 0.012f);
+            var izzyMat = Mat("Izzy", "#F2EDE4", painted: false);   // personagens: textura assada no Blender, nunca repintar
+            var hair = Mat("Hair", "#8E2A2A", painted: false);
+            var catCalm = Mat("CatCalm", "#E39A4C", 0.012f, painted: false);
+            var catCurious = Mat("CatCurious", "#6E6E78", 0.012f, painted: false);
 
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -41,6 +41,7 @@ namespace Whiskers.EditorTools
             Town(ground, road, wall, roof, leaf, trunk);
 
             var izzy = Character("Izzy", izzyMat, new Vector3(-14f, 0f, -2f), 0.35f, 1.7f);
+            Grass(izzy.transform);
             // Modelo da Izzy feito no Blender (Art/izzy_cozy_build.py); sem ele, fica a capsula cinza.
             var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Izzy/Izzy_Rig.fbx");
             var izzyBody = izzy.transform.Find("Body");
@@ -79,9 +80,9 @@ namespace Whiskers.EditorTools
             var carrier = new GameObject("Caixa de transporte").transform;
             carrier.SetParent(izzy.transform, false);
             carrier.localPosition = new Vector3(0f, 0.72f, 0.42f);
-            var shell = Mat("Carrier", "#8FB4D6", 0.004f);
+            var shell = Mat("Carrier", "#8FB4D6", 0.004f, painted: false);
             Part(carrier, "Corpo", shell, Vector3.zero, new Vector3(0.52f, 0.34f, 0.36f), false);
-            Part(carrier, "Porta", Mat("CarrierGrade", "#F1E2C9", 0.004f), new Vector3(0f, 0f, 0.185f), new Vector3(0.32f, 0.24f, 0.02f), false);
+            Part(carrier, "Porta", Mat("CarrierGrade", "#F1E2C9", 0.004f, painted: false), new Vector3(0f, 0f, 0.185f), new Vector3(0.32f, 0.24f, 0.02f), false);
             Part(carrier, "Alca", shell, new Vector3(0f, 0.21f, 0f), new Vector3(0.24f, 0.06f, 0.06f), false);
             carrier.gameObject.SetActive(false);
             inv.carrierModel = carrier.gameObject;
@@ -123,7 +124,7 @@ namespace Whiskers.EditorTools
             time.home = home;
 
             // Dona Cida na porta da ultima casa da rua, com farol que acende quando a missao de entrega abre.
-            var cida = Character("Dona Cida", Mat("Owner", "#7FA6C9", 0.012f), new Vector3(11.8f, 0f, 2.8f), 0.35f, 1.6f);   // ao lado da porta, sem bloquear a entrada
+            var cida = Character("Dona Cida", Mat("Owner", "#7FA6C9", 0.012f, painted: false), new Vector3(11.8f, 0f, 2.8f), 0.35f, 1.6f);   // ao lado da porta, sem bloquear a entrada
             cida.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             var owner = cida.AddComponent<Owner>();
             owner.ownerName = "Dona Cida";
@@ -258,15 +259,17 @@ namespace Whiskers.EditorTools
             var t = (GameObject)PrefabUtility.InstantiatePrefab(src);
             PrefabUtility.UnpackPrefabInstance(t, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             t.name = model == "Arbusto" ? "Arbusto" : "Arvore";
-            t.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, hsh * 47 % 360, 0f));
-            t.transform.localScale = Vector3.one * (0.9f + hsh % 5 * 0.06f);
+            // mantem a rotacao/escala de eixo que o FBX do Blender traz (Z pra cima -> Y pra cima)
+            t.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, hsh * 47 % 360, 0f) * src.transform.rotation);
+            t.transform.localScale = src.transform.localScale * (0.9f + hsh % 5 * 0.06f);
             foreach (var r in t.GetComponentsInChildren<Renderer>())
                 r.sharedMaterials = r.sharedMaterials.Select(m => m != null && m.name.StartsWith("Trunk") ? trunk : lm).ToArray();
             if (model == "Arbusto") return;
             var col = t.AddComponent<CapsuleCollider>();
             col.radius = 0.3f;
             col.height = 2.4f;
-            col.center = new Vector3(0f, 1.2f, 0f);
+            col.direction = 2;                       // Z local do FBX = vertical no mundo
+            col.center = new Vector3(0f, 0f, 1.2f);
         }
 
         static GameObject Box(string name, Material m, Vector3 pos, Vector3 size)
@@ -280,7 +283,7 @@ namespace Whiskers.EditorTools
         }
 
         // Sombreado toon (Whiskers/Toon, ref. de estilo do video do rewind02); contorno so em personagens.
-        static Material Mat(string name, string hex, float outline = 0f)
+        static Material Mat(string name, string hex, float outline = 0f, bool painted = true)
         {
             string path = $"{MatDir}/{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -294,10 +297,12 @@ namespace Whiskers.EditorTools
             m.shader = Shader.Find("Whiskers/Toon");
             m.SetColor("_BaseColor", HexColor(hex));
             m.SetFloat("_OutlineWidth", outline);
-            var (tex, scale, strength) = DetailFor(name);
+            var (tex, scale, strength) = painted ? DetailFor(name) : default;
             if (tex != null)
             {
-                const string dir = "Assets/Art/Environment/Textures/";
+                // pintada a mao (Art/painted_textures.py) quando existe; senao a de relevo (Art/env_textures.py)
+                var dir = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Textures/Painted/{tex}_Detail.png") != null
+                    ? "Assets/Art/Textures/Painted/" : "Assets/Art/Environment/Textures/";
                 m.SetTexture("_DetailMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}{tex}_Detail.png"));
                 m.SetTexture("_DetailNormal", AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}{tex}_Normal.png"));
                 m.SetFloat("_DetailScale", scale);
@@ -314,7 +319,8 @@ namespace Whiskers.EditorTools
             // Pincelada procedural por cima: forte onde nao ha textura de ambiente
             // (moveis, placas), leve onde ha (so quebra a repeticao do tiling).
             // Personagem (quem tem contorno) fica sem: textura ja assada do Blender.
-            m.SetFloat("_PaintStrength", outline > 0f ? 0f : tex != null ? 0.25f : 0.55f);
+            // ruido do PR #2: so variacao sutil por cima da textura pintada; forte so onde nao ha textura
+            m.SetFloat("_PaintStrength", !painted || outline > 0f ? 0f : tex != null ? 0.1f : 0.55f);
             m.SetFloat("_PaintScale", 0.8f);
             EditorUtility.SetDirty(m);
             return m;
@@ -324,19 +330,19 @@ namespace Whiskers.EditorTools
         // scale = repeticoes por metro (cada textura cobre 1 a 4 m). Sem textura: cor lisa (moveis, gatos, placas).
         static (string tex, float scale, float strength) DetailFor(string name)
         {
-            if (name is "Ground" or "Grama") return ("Grama", 0.25f, 0.9f);
+            if (name is "Ground" or "Grama") return ("Grama", 0.25f, 1f);
             if (name.StartsWith("Road")) return ("Paralelepipedo", 0.3f, 0.75f);
             if (name == "Calcada") return ("Calcada", 0.45f, 0.6f);
             if (name is "Caminho" or "Pedra") return ("Caminho", 0.6f, 0.9f);
-            if (name == "FloorWood") return ("PisoMadeira", 0.5f, 0.8f);
+            if (name == "FloorWood") return ("Madeira", 0.5f, 0.8f);
             if (name == "FloorTile") return ("Ceramica", 0.55f, 0.7f);
             if (name == "Trunk") return ("Casca", 1f, 0.9f);
             if (name.StartsWith("Leaf") || name == "Canteiro") return ("Folhas", 0.7f, 0.8f);
             if (name.StartsWith("Roof"))
                 return name is "RoofVet" or "RoofFarmacia" or "RoofPetShop" or "RoofLavanderia" or "RoofBarbearia"
                     ? ("Zinco", 0.5f, 0.8f) : ("Telha", 0.5f, 0.9f);
-            if (name.StartsWith("WallCasa")) return (new[] { "Tabuas", "Reboco", "Tijolo" }[(name[^1] - '0') % 3], 0.5f, 0.7f);
-            if (name is "Wall" or "WallFlores" or "WallSorvete") return ("Tabuas", 0.5f, 0.7f);
+            if (name.StartsWith("WallCasa")) return (new[] { "Madeira", "Reboco", "Tijolo" }[(name[^1] - '0') % 3], 0.5f, 0.7f);
+            if (name is "Wall" or "WallFlores" or "WallSorvete") return ("Madeira", 0.5f, 0.7f);
             if (name is "WallPadaria" or "WallLivraria" or "WallCafe" or "WallBarbearia") return ("Tijolo", 0.45f, 0.7f);
             if (name.StartsWith("Wall")) return ("Reboco", 0.5f, 0.8f);
             return (null, 0f, 0f);

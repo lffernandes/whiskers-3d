@@ -33,11 +33,11 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _DetailMap:
-        m_Texture: {fileID: 2800000, guid: d5f4831a67d65744588b2c76c193cc21, type: 3}
+        m_Texture: {fileID: 2800000, guid: 47fb3f8777b47f346ab277182534a2e0, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _DetailNormal:
-        m_Texture: {fileID: 2800000, guid: 359d9d083c0c2da4281a29972040f9f3, type: 3}
+        m_Texture: {fileID: 2800000, guid: 280141e21bf377f4fa69a4328854de80, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -53,7 +53,7 @@ Material:
     - _Fade: 0
     - _OutlineWidth: 0
     - _PaintScale: 0.8
-    - _PaintStrength: 0.25
+    - _PaintStrength: 0.1
     - _RampSmooth: 0.06
     - _RampThreshold: 0.5
     - _RimStrength: 0.25

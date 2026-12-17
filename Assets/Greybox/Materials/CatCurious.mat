@@ -130,9 +130,9 @@ Material:
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _OutlineWidth: 0.012
-    - _Parallax: 0.005
     - _PaintScale: 0.8
     - _PaintStrength: 0
+    - _Parallax: 0.005
     - _QueueOffset: 0
     - _RampSmooth: 0.06
     - _RampThreshold: 0.5

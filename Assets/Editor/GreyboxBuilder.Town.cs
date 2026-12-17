@@ -32,7 +32,7 @@ namespace Whiskers.EditorTools
             Box("Rua do comercio", road, new Vector3(0f, 0.01f, -32f), new Vector3(92f, 0.02f, 5f));
             Box("Avenida", Mat("RoadAv", "#B3ABA0"), new Vector3(22f, 0.012f, -17f), new Vector3(5f, 0.02f, 25f));
             // Calcadas com meio-fio (so visual: o chao embaixo ja tem colisao). A avenida corta as calcadas do meio.
-            var calcada = Mat("Calcada", "#EDE6DA");
+            var calcada = Mat("Calcada", "#E3D9C8");
             void Walk(float x0, float x1, float z0, float z1) =>
                 Flat("Calcada", calcada, new Vector3((x0 + x1) / 2, 0.06f, (z0 + z1) / 2), new Vector3(x1 - x0, 0.12f, z1 - z0));
             Walk(-46f, 46f, 0.5f, 2f);
@@ -84,7 +84,7 @@ namespace Whiskers.EditorTools
             // Arvores: quintais do bairro e o miolo entre as casas e as lojas
             foreach (float x in new[] { -36f, -27f, -18f, -9f, 0f, 9f, 18f, 27f, 36f }) Tree(new Vector3(x, 0f, 11.5f), trunk, leaf);
             foreach (float x in new[] { -36f, -27f, -18f, -9f, 0f, 9f, 16f, 28f, 36f }) Tree(new Vector3(x, 0f, -17.5f), trunk, leaf);
-            foreach (float z in new[] { -8f, -14f, -21f }) Tree(new Vector3(26.5f, 0f, z), trunk, leaf);
+            foreach (float z in new[] { -8f, -14f, -21f }) Tree(new Vector3(28.5f, 0f, z), trunk, leaf);
 
             var car = Mat("Carro1", "#B5654A");
             Box("Carro", car, new Vector3(6f, 0.6f, -1f), new Vector3(3.6f, 1.2f, 1.7f));
@@ -113,6 +113,40 @@ namespace Whiskers.EditorTools
                 go.transform.SetParent(region, true);
             }
             MarkStatic(mapa); MarkStatic(bairro); MarkStatic(centro);
+        }
+
+        // Grama viva (GrassField): sem grama onde qualquer peca do mapa encosta no chao
+        // (rua, calcada, caminho, casa, canteiro, fonte). Arvore e arbusto ficam no meio da grama.
+        static void Grass(Transform izzy)
+        {
+            var ex = new List<Vector4>();
+            foreach (var root in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                if (root.name != "Mapa" && !root.name.StartsWith("Regiao")) continue;
+                foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r.GetComponent<TextMesh>() != null || r.name is "Ground" or "Grama" or "Limite" or "Arvore" or "Arbusto" or "Flor") continue;
+                    var b = r.bounds;
+                    if (b.min.y > 0.3f || b.max.y < -0.1f) continue;
+                    ex.Add(new Vector4(b.min.x - 0.15f, b.min.z - 0.15f, b.max.x + 0.15f, b.max.z + 0.15f));
+                }
+            }
+            string path = $"{MatDir}/GrassBlades.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Whiskers/Grass"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.shader = Shader.Find("Whiskers/Grass");
+            m.SetColor("_BaseColor", HexColor("#6A9A52"));
+            m.SetColor("_TipColor", HexColor("#C6E291"));
+            m.enableInstancing = true;
+            EditorUtility.SetDirty(m);
+            var g = new GameObject("Grama viva").AddComponent<GrassField>();
+            g.material = m;
+            g.pusher = izzy;
+            g.exclude = ex.ToArray();
         }
 
         // Static batching: a Unity junta paredes, moveis e arvores em poucos lotes de desenho.

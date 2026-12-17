@@ -396,6 +396,9 @@ TEX_DIR = os.path.join(os.path.dirname(OUT_FBX), "Textures")
 os.makedirs(TEX_DIR, exist_ok=True)
 TEX_RES = 2048
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import painted_look as PL
+
 def build_surface(mat, kind):
     nt = mat.node_tree
     N, L = nt.nodes, nt.links
@@ -487,6 +490,21 @@ def build_surface(mat, kind):
         mr = N.new("ShaderNodeMapRange"); L.new(sep.outputs["Z"], mr.inputs["Value"])
         mr.inputs["From Min"].default_value = 0.0; mr.inputs["From Max"].default_value = HC.z + 0.2
         L.new(mix(src, ramp(mr.outputs["Result"], [(0.0, (0.84, 0.82, 0.88)), (1.0, (1.04, 1.03, 1.0))]), 1.0), bsdf.inputs["Base Color"])
+    # acabamento pintado (Art/painted_look.py), em escala que le na camera do jogo
+    link = next((l for l in nt.links if l.to_socket == bsdf.inputs["Base Color"]), None)
+    if link:
+        col = link.from_socket
+        if kind == "sarja":
+            if mat.name.startswith("Casaco"):
+                col = PL.folds(N, L, tc, col, scale=7.0)
+            col = PL.strokes(N, L, tc, col, (9, 9, 2.2), 0.05)
+        elif kind == "fios":
+            col = PL.strands(N, L, tc, col, (26, 26, 2.2), dark=0.7)
+            col = PL.strokes(N, L, tc, col, (24, 24, 3.5), 0.06, 3.0)
+        elif kind in ("couro", "trico", "jeans"):
+            col = PL.strokes(N, L, tc, col, (12, 12, 5), 0.04)
+        col = PL.light(N, L, col, 0.6 if kind == "pele" else 1.0)
+        L.new(col, bsdf.inputs["Base Color"])
 
 KIND = {"Casaco": "sarja", "CasacoEscuro": "sarja", "Cachecol": "trico", "Calca": "jeans", "Bota": "couro",
         "Cinto": "couro", "Mochila": "couro", "Cabelo": "fios", "Pele": "pele"}
