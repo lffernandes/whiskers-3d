@@ -311,6 +311,11 @@ namespace Whiskers.EditorTools
                 m.SetFloat("_WorldDetail", 0f);
                 m.DisableKeyword("_WORLD_DETAIL");
             }
+            // Pincelada procedural por cima: forte onde nao ha textura de ambiente
+            // (moveis, placas), leve onde ha (so quebra a repeticao do tiling).
+            // Personagem (quem tem contorno) fica sem: textura ja assada do Blender.
+            m.SetFloat("_PaintStrength", outline > 0f ? 0f : tex != null ? 0.25f : 0.55f);
+            m.SetFloat("_PaintScale", 0.8f);
             EditorUtility.SetDirty(m);
             return m;
         }

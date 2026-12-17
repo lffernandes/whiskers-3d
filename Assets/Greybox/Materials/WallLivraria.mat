@@ -52,6 +52,8 @@ Material:
     - _DstBlend: 0
     - _Fade: 0
     - _OutlineWidth: 0
+    - _PaintScale: 0.8
+    - _PaintStrength: 0.25
     - _RampSmooth: 0.06
     - _RampThreshold: 0.5
     - _RimStrength: 0.25
@@ -61,6 +63,7 @@ Material:
     m_Colors:
     - _BaseColor: {r: 0.7882353, g: 0.69803923, b: 0.8392157, a: 1}
     - _OutlineColor: {r: 0.17999998, g: 0.10999996, b: 0.09999997, a: 1}
+    - _PaintTint: {r: 1, g: 0.94, b: 0.86, a: 1}
     - _ShadowColor: {r: 0.72, g: 0.62, b: 0.78, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

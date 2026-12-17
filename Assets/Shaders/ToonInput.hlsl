@@ -16,6 +16,9 @@ CBUFFER_START(UnityPerMaterial)
     half _BumpScale;
     half _RimStrength;
     half _AmbientStrength;
+    half _PaintStrength;
+    half _PaintScale;
+    half4 _PaintTint;
     half4 _OutlineColor;
     float _OutlineWidth;
     half _Fade;   // 0 = inteiro, 1 = invisivel (telhado/parede de interiores, com o material transparente)

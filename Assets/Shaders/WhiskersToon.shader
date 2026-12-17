@@ -1,6 +1,9 @@
 // Sombreado toon do Whiskers (referencia de estilo: video do rewind02).
 // Luz em faixas suaves, sombra colorida (nao cinza), borda de luz, contorno escuro fino,
 // e luzes extras (lanterna, postes, janelas) tambem em faixa. Funciona com malha animada.
+// Textura pintada procedural opcional (_PaintStrength > 0): ruido suave em espaco de mundo
+// varia a cor base como pincelada, sem textura pintada a mao (referencias cozy do Luiz:
+// Shallow Pond, GRASS-E, jogo de pesca). Padrao 0 = personagens nao mudam.
 Shader "Whiskers/Toon"
 {
     Properties
@@ -14,6 +17,9 @@ Shader "Whiskers/Toon"
         _RampSmooth ("Suavidade da faixa", Range(0.001, 0.5)) = 0.06
         _RimStrength ("Borda de luz", Range(0, 1)) = 0.25
         _AmbientStrength ("Luz ambiente", Range(0, 2)) = 0.35
+        _PaintStrength ("Textura pintada (forca)", Range(0, 1)) = 0
+        _PaintScale ("Textura pintada (escala/m)", Range(0.05, 5)) = 0.8
+        _PaintTint ("Textura pintada (tom quente)", Color) = (1, 0.94, 0.86, 1)
         _OutlineColor ("Cor do contorno", Color) = (0.18, 0.11, 0.1, 1)
         _OutlineWidth ("Largura do contorno (m)", Range(0, 0.03)) = 0.006
         _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
@@ -128,6 +134,36 @@ Shader "Whiskers/Toon"
                 return o;
             }
 
+            // Ruido de valor 3D (hash + interpolacao suave): pincelada macia, sem textura.
+            // Em espaco de mundo pra nao depender de UV (caixa de greybox nao tem UV util)
+            // e nao esticar em parede alta.
+            float PaintHash(float3 p)
+            {
+                p = frac(p * 0.3183099 + 0.1);
+                p *= 17.0;
+                return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+            }
+
+            float PaintNoise(float3 p)
+            {
+                float3 i = floor(p);
+                float3 f = frac(p);
+                f = f * f * (3.0 - 2.0 * f);
+                return lerp(
+                    lerp(lerp(PaintHash(i), PaintHash(i + float3(1,0,0)), f.x),
+                         lerp(PaintHash(i + float3(0,1,0)), PaintHash(i + float3(1,1,0)), f.x), f.y),
+                    lerp(lerp(PaintHash(i + float3(0,0,1)), PaintHash(i + float3(1,0,1)), f.x),
+                         lerp(PaintHash(i + float3(0,1,1)), PaintHash(i + float3(1,1,1)), f.x), f.y),
+                    f.z);
+            }
+
+            // Duas oitavas: mancha grande de cor + grao fino de pincel.
+            half PaintedVariation(float3 positionWS)
+            {
+                float3 p = positionWS * _PaintScale;
+                return (half)(PaintNoise(p) * 0.65 + PaintNoise(p * 3.1 + 7.3) * 0.35);
+            }
+
             // Faixa toon: luz vira degrau suave; sombra e cor (lilas quente), nao preto.
             half Band(half ndl)
             {
@@ -140,6 +176,15 @@ Shader "Whiskers/Toon"
                 clip(0.999h - _Fade);
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
                 half3 albedo = tex.rgb * _BaseColor.rgb;
+
+                // Pincelada procedural: varia brilho e puxa pro tom quente nas manchas,
+                // mantendo a cor base (paleta nao muda). Forca 0 = desligado.
+                if (_PaintStrength > 0.001h)
+                {
+                    half paint = PaintedVariation(i.positionWS);
+                    half3 painted = albedo * _PaintTint.rgb * (0.82h + 0.36h * paint);
+                    albedo = lerp(albedo, painted, _PaintStrength);
+                }
 
                 half3 nTS = SampleNormal(i.uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
                 half3 bit = i.tangentWS.w * cross(i.normalWS, i.tangentWS.xyz);
