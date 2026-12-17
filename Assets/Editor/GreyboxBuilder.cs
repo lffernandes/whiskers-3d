@@ -265,6 +265,10 @@ namespace Whiskers.EditorTools
             m.shader = Shader.Find("Whiskers/Toon");
             m.SetColor("_BaseColor", HexColor(hex));
             m.SetFloat("_OutlineWidth", outline);
+            // Textura pintada procedural no cenario (referencias cozy); personagem
+            // (quem tem contorno) fica sem, a textura dele ja vem assada do Blender.
+            m.SetFloat("_PaintStrength", outline > 0f ? 0f : 0.55f);
+            m.SetFloat("_PaintScale", 0.8f);
             EditorUtility.SetDirty(m);
             return m;
         }
