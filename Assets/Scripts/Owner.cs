@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace Whiskers
 {
@@ -48,55 +49,60 @@ namespace Whiskers
             Req.state = Whiskbook.RequestState.Delivered;
             cat.HandOver(transform);
             izzy.Play("Interact");
-            phone.Money += reward;
+            izzy.GetComponent<Inventory>().Money += reward;
             phone.AddPost(ownerName, $"A {catName} voltou pra casa! Obrigada, Izzy. Mandei R$ {reward} pra voce.");
             Debug.Log($"[Owner] {catName} entregue para {ownerName} (+{reward}).");
         }
 
         float FlatDist(Vector3 p) { p.y = transform.position.y; return Vector3.Distance(p, transform.position); }
 
-        void OnGUI()
-        {
-            if (!MissionActive || izzy == null || izzy.Frozen) return;
-            var cam = Camera.main;
-            if (cam == null) return;
+        // Missao no HUD (abaixo do relogio) + marcador na casa da dona, preso na borda quando fora da tela.
+        VisualElement mission, marker;
+        Label missionTitle, missionStep, markerText;
 
-            // Objetivo (canto superior esquerdo) com o passo atual.
+        void LateUpdate()
+        {
+            if (mission == null)
+            {
+                mission = Ui.El("card mission", Ui.Corner("hud-tl"));
+                Ui.Icon("flag", "", mission);
+                var col = Ui.El("grow", mission);
+                missionTitle = Ui.Text("", "strong", col);
+                missionStep = Ui.Text("", "caption", col);
+                marker = Ui.El("tag", Ui.Layer("world"));
+                var chip = Ui.El("chip marker", marker);
+                Ui.Icon("home", "", chip);
+                markerText = Ui.Text("", "", chip);
+            }
+            bool on = MissionActive && izzy != null && !izzy.Frozen && Camera.main != null;
+            Ui.Show(mission, on);
+            Ui.Show(marker, on);
+            if (!on) return;
+
             bool carrying = cat != null && cat.CurrentState == StreetCat.State.Captured;
             float dist = FlatDist(izzy.transform.position);
-            string step = Asleep ? $"A {ownerName} esta dormindo. Entregue de manha ou a tarde."
-                        : carrying ? $"Leve a {catName} ate a casa marcada ({dist:F0} m)"
-                        : $"Pegue a {catName} no colo: agache perto (Ctrl) e aperte E";
-            // Abaixo do HUD do tempo (GameTime ocupa o topo esquerdo).
-            var box = new Rect(16f, 72f, 380f, 56f);
-            GUI.color = new Color(0.24f, 0.21f, 0.25f, 0.85f);
-            GUI.DrawTexture(box, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            GUI.Label(new Rect(box.x + 10f, box.y + 6f, box.width - 20f, 22f), $"<b>Missao: levar a {catName} ate a {ownerName}</b>", new GUIStyle(GUI.skin.label) { richText = true });
-            GUI.Label(new Rect(box.x + 10f, box.y + 28f, box.width - 20f, 22f), step);
+            missionTitle.text = $"Levar a {catName} até a {ownerName}";
+            missionStep.text = Asleep ? $"A {ownerName} está dormindo. Entregue de manhã ou à tarde."
+                             : carrying ? $"Leve a {catName} até a casa marcada ({dist:F0} m)"
+                             : $"Pegue a {catName} no colo: agache perto (Ctrl) e aperte E";
 
-            // Marcador: sobre a dona quando visivel, preso na borda quando fora da tela.
-            Vector3 s = cam.WorldToScreenPoint(transform.position + Vector3.up * 2.4f);
-            bool behind = s.z < 0f;
-            if (behind) s = -s;
-            Vector2 p = new Vector2(s.x, Screen.height - s.y);
-            const float m = 40f;
-            bool offscreen = behind || p.x < m || p.x > Screen.width - m || p.y < m || p.y > Screen.height - m;
+            var cam = Camera.main;
+            var panelSize = Ui.Root.layout.size;
+            Vector3 world = transform.position + Vector3.up * 2.6f;
+            bool behind = cam.WorldToViewportPoint(world).z < 0f;
+            Vector2 p = RuntimePanelUtils.CameraTransformWorldToPanel(marker.panel, world, cam);
+            if (behind) p = panelSize - p;
+            const float mx = 130f, my = 70f;
+            bool offscreen = behind || p.x < mx || p.x > panelSize.x - mx || p.y < my || p.y > panelSize.y - 20f;
             if (offscreen)
             {
-                Vector2 c = new Vector2(Screen.width, Screen.height) / 2f, d = (p - c).normalized;
-                float k = Mathf.Min((Screen.width / 2f - m) / Mathf.Max(Mathf.Abs(d.x), 0.001f), (Screen.height / 2f - m) / Mathf.Max(Mathf.Abs(d.y), 0.001f));
+                Vector2 c = panelSize / 2f, d = (p - c).normalized;
+                float k = Mathf.Min((c.x - mx) / Mathf.Max(Mathf.Abs(d.x), 0.001f), (c.y - my) / Mathf.Max(Mathf.Abs(d.y), 0.001f));
                 p = c + d * k;
             }
-            // Etiqueta tem 180x28: mantem ela inteira dentro da tela.
-            p.x = Mathf.Clamp(p.x, 94f, Screen.width - 94f);
-            p.y = Mathf.Clamp(p.y, 18f, Screen.height - 18f);
-            var tag = new Rect(p.x - 90f, p.y - 14f, 180f, 28f);
-            GUI.color = new Color(0.95f, 0.78f, 0.3f, 0.95f);
-            GUI.DrawTexture(tag, Texture2D.whiteTexture);
-            GUI.color = new Color(0.24f, 0.21f, 0.25f);
-            GUI.Label(tag, (offscreen ? $"{ownerName} {dist:F0} m" : ownerName) + (Asleep ? " (zzz)" : ""), new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, normal = { textColor = new Color(0.24f, 0.21f, 0.25f) } });
-            GUI.color = Color.white;
+            marker.style.left = Mathf.Clamp(p.x, mx, panelSize.x - mx);
+            marker.style.top = Mathf.Clamp(p.y, my, panelSize.y - 20f);
+            markerText.text = (offscreen ? $"{ownerName} · {dist:F0} m" : ownerName) + (Asleep ? " (zzz)" : "");
         }
     }
 }

@@ -1,13 +1,14 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
 
 namespace Whiskers
 {
     // Celular + app Whiskbook (GDD §8.1 passo 5, §8.2 regra 3, §15.1). Q / Y abre e fecha.
     // Feed com pedidos de donos; postar uma foto do album: o dono so reconhece o proprio gato
-    // em foto boa (nota >= PhotoMode.GoodPhoto). Reconhecido = pronto pra Entregar (proximo passo).
-    // shortcut: UI em OnGUI clicavel por mouse/toque, sem navegacao por gamepad; vira UI Toolkit quando a arte do celular existir.
+    // em foto boa (nota >= PhotoMode.GoodPhoto). Reconhecido = pronto pra Entregar.
+    // Tela inicial com apps: Whiskbook (feed), Pedidos, Fotos (publicar) e Mochila.
     public class Whiskbook : MonoBehaviour
     {
         public enum RequestState { Open, Recognized, Delivered }
@@ -24,25 +25,21 @@ namespace Whiskers
 
         public readonly List<Request> Requests = new List<Request>
         {
-            new Request { owner = "Dona Cida", catName = "Mel", text = "Alguem viu a Mel? Gata laranja, mansinha, sumiu perto da rua das casas. To desesperada :(" },
+            new Request { owner = "Dona Cida", catName = "Mel", text = "Alguém viu a Mel? Gata laranja, mansinha, sumiu perto da rua das casas. Tô desesperada :(" },
         };
         public readonly List<Post> Feed = new List<Post>();
         public bool Open { get; private set; }
-        // shortcut: dinheiro mora aqui ate existir PlayerState (GDD §16.5).
-        public int Money { get; set; }
+        public string App { get; private set; } = "home";
 
         public Request Find(string catName) => Requests.Find(r => r.catName == catName);
 
         public void AddPost(string author, string text)
         {
             Feed.Add(new Post { author = author, text = text });
-            Notify($"{author}: {text}");
+            Notify($"{author}: {text}", "chat_bubble");
         }
 
         Izzy izzy;
-        Vector2 scroll;
-        string notice;
-        float noticeUntil;
         readonly HashSet<Texture2D> published = new HashSet<Texture2D>();
         readonly List<(float at, Request req, string reply, bool recognized)> pending = new List<(float, Request, string, bool)>();
 
@@ -59,8 +56,11 @@ namespace Whiskers
             var photo = GetComponent<PhotoMode>();
             bool toggle = (kb != null && kb.qKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame);
             var care = GetComponent<CareMenu>();
-            if (toggle && (photo == null || !photo.Active) && (care == null || !care.IsOpen)) SetOpen(!Open);
-            if (Open && kb != null && kb.escapeKey.wasPressedThisFrame) SetOpen(false);
+            var inv = GetComponent<Inventory>();
+            if (toggle && (photo == null || !photo.Active) && (care == null || !care.IsOpen) && (inv == null || !inv.IsOpen) && !Shop.AnyOpen) SetOpen(!Open);
+            // Esc / B: volta pra tela inicial; na tela inicial, guarda o celular.
+            bool back = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
+            if (Open && back) { if (App != "home") Show("home"); else SetOpen(false); }
 
             // Resposta do dono chega depois de um tempo, como notificacao (GDD §7.1 feedback 2).
             for (int i = pending.Count - 1; i >= 0; i--)
@@ -78,14 +78,18 @@ namespace Whiskers
         {
             Open = on;
             izzy.Frozen = on;
+            if (phone == null) Build();
+            phone.EnableInClassList("phone--in", on);
+            if (on) Show("home");
+            else Ui.Root.focusController?.focusedElement?.Blur();
         }
 
         public void Publish(PhotoMode.Photo photo)
         {
             // Mesma foto duas vezes nao gera pedido/resposta duplicada.
-            if (!published.Add(photo.image)) { Notify("Essa foto ja foi publicada"); return; }
-            Feed.Add(new Post { author = "Izzy", text = photo.catName != null ? "Achei esse gatinho na rua. E de alguem?" : "Olha que foto :)", image = photo.image });
-            Notify("Foto publicada no Whiskbook");
+            if (!published.Add(photo.image)) { Notify("Essa foto já foi publicada", "photo_camera"); return; }
+            Feed.Add(new Post { author = "Izzy", text = photo.catName != null ? "Achei esse gatinho na rua. É de alguém?" : "Olha que foto :)", image = photo.image });
+            Notify("Foto publicada no Whiskbook", "photo_camera");
 
             foreach (var req in Requests)
             {
@@ -93,78 +97,136 @@ namespace Whiskers
                 // Gato sujo/ferido na foto: dona nao tem certeza (GDD §8.1: Tratar vem antes de Fotografar).
                 bool good = photo.score >= PhotoMode.GoodPhoto && photo.catHealthy;
                 string reply = photo.score >= PhotoMode.GoodPhoto && !photo.catHealthy
-                    ? $"Parece a {req.catName}... mas ela ta tao judiada que nem tenho certeza. Cuida dela e manda outra foto?"
+                    ? $"Parece a {req.catName}... mas ela tá tão judiada que nem tenho certeza. Cuida dela e manda outra foto?"
                     : good
-                    ? $"E a {req.catName}!!! Meu Deus, obrigada! Voce pode trazer ela aqui em casa? Te pago o que precisar."
-                    : $"Parece a {req.catName}, mas nao da pra ver direito... consegue uma foto melhor?";
+                    ? $"É a {req.catName}!!! Meu Deus, obrigada! Você pode trazer ela aqui em casa? Te pago o que precisar."
+                    : $"Parece a {req.catName}, mas não dá pra ver direito... consegue uma foto melhor?";
                 pending.Add((Time.time + replyDelay, req, reply, good));
             }
         }
 
-        public void Notify(string text) { notice = text; noticeUntil = Time.time + 4f; }
+        public void Notify(string text, string icon = "notifications") => Ui.Toast(icon, text);
 
-        void OnGUI()
+        // ---------- interface do celular ----------
+        VisualElement phone, homeBtn;
+        Label clock, title, money;
+        ScrollView body;
+        int seenFeed, shownFeed = -1, shownAlbum = -1;
+
+        void Build()
         {
-            if (Time.time < noticeUntil)
-            {
-                var r = new Rect(Screen.width / 2f - 260f, Screen.height - 70f, 520f, 44f);
-                GUI.color = new Color(0.24f, 0.21f, 0.25f, 0.9f);
-                GUI.DrawTexture(r, Texture2D.whiteTexture);
-                GUI.color = Color.white;
-                GUI.Label(new Rect(r.x + 12f, r.y + 4f, r.width - 24f, r.height - 8f), notice, new GUIStyle(GUI.skin.label) { wordWrap = true, alignment = TextAnchor.MiddleLeft });
-            }
+            phone = Ui.El("phone", Ui.Layer("phone"));
+            var screen = Ui.El("phone__screen", phone);
+            var status = Ui.El("phone__status", screen);
+            clock = Ui.Text("", "grow", status);
+            money = Ui.Text("", "", status);
+            Ui.Icon("battery", "", status);
+            var head = Ui.El("phone__head", screen);
+            homeBtn = Ui.Btn("arrow_back", null, () => Show("home"), "btn--round", head);
+            title = Ui.Text("", "title grow", head);
+            Ui.Btn("close", null, () => SetOpen(false), "btn--round", head);
+            body = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden, horizontalScrollerVisibility = ScrollerVisibility.Hidden };
+            body.AddToClassList("phone__body");
+            screen.Add(body);
+            Ui.El("phone__pill", Ui.El("phone__foot", screen));
+        }
 
+        void LateUpdate()
+        {
+            if (phone == null) Build();
             if (!Open) return;
+            var gt = GameTime.Instance;
+            clock.text = gt != null ? $"Dia {gt.Day} · {GameTime.Name(gt.Current)}" : "";
+            var wallet = GetComponent<Inventory>();
+            money.text = $"R$ {(wallet != null ? wallet.Money : 0)}";
+            // Post novo ou foto nova com o app aberto: redesenha a tela atual.
+            if (shownFeed != Feed.Count || shownAlbum != PhotoMode.Album.Count) Show(App);
+        }
 
-            // Celular em pe no lado direito da tela.
-            float h = Screen.height * 0.9f, w = h * 0.5f;
-            var phone = new Rect(Screen.width - w - 30f, (Screen.height - h) / 2f, w, h);
-            GUI.color = new Color(0.24f, 0.21f, 0.25f);
-            GUI.DrawTexture(new Rect(phone.x - 8f, phone.y - 8f, phone.width + 16f, phone.height + 16f), Texture2D.whiteTexture);
-            GUI.color = new Color(0.98f, 0.96f, 0.92f);
-            GUI.DrawTexture(phone, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-
-            var dark = new GUIStyle(GUI.skin.label) { wordWrap = true, normal = { textColor = new Color(0.2f, 0.18f, 0.22f) } };
-            var title = new GUIStyle(dark) { fontStyle = FontStyle.Bold, fontSize = 18 };
-            GUILayout.BeginArea(new Rect(phone.x + 10f, phone.y + 10f, phone.width - 20f, phone.height - 20f));
-            GUILayout.Label($"Whiskbook        R$ {Money}", title);
-            // Largura fixa + so rolagem vertical: sem isso o texto nao quebra linha e sobra barra horizontal.
-            float innerW = phone.width - 44f;
-            var fit = GUILayout.Width(innerW);
-            scroll = GUILayout.BeginScrollView(scroll, false, true, GUIStyle.none, GUI.skin.verticalScrollbar);
-
-            GUILayout.Label("Pedidos", new GUIStyle(dark) { fontStyle = FontStyle.Bold });
-            foreach (var req in Requests)
-                GUILayout.Label($"{req.owner} procura {req.catName}: {(req.state == RequestState.Open ? "aberto" : req.state == RequestState.Recognized ? "reconheceu! levar o gato" : "entregue")}", dark, fit);
-
-            GUILayout.Space(8f);
-            GUILayout.Label("Feed", new GUIStyle(dark) { fontStyle = FontStyle.Bold });
-            for (int i = Feed.Count - 1; i >= 0; i--)
+        public void Show(string app)
+        {
+            App = app;
+            if (app == "feed") seenFeed = Feed.Count;
+            shownFeed = Feed.Count;
+            shownAlbum = PhotoMode.Album.Count;
+            Ui.Show(homeBtn, app != "home");
+            body.Clear();
+            Button focus = null;
+            switch (app)
             {
-                var p = Feed[i];
-                GUILayout.Label($"<b>{p.author}</b>: {p.text}", new GUIStyle(dark) { richText = true }, fit);
-                if (p.image != null) GUI.DrawTexture(GUILayoutUtility.GetRect(innerW, innerW * 9f / 16f, fit), p.image, ScaleMode.ScaleToFit);
-                GUILayout.Space(6f);
-            }
+                case "home":
+                    title.text = "Celular";
+                    var apps = Ui.El("apps", body);
+                    int recognized = Requests.FindAll(r => r.state == RequestState.Recognized).Count;
+                    focus = AppButton(apps, "forum", "Whiskbook", "app--rose", "feed", Feed.Count - seenFeed);
+                    AppButton(apps, "task_alt", "Pedidos", "app--honey", "pedidos", recognized);
+                    AppButton(apps, "photo_camera", "Fotos", "app--sky", "fotos", 0);
+                    AppButton(apps, "backpack", "Mochila", "app--leaf", "mochila", 0);
+                    break;
 
-            GUILayout.Space(8f);
-            GUILayout.Label("Suas fotos (clique pra publicar)", new GUIStyle(dark) { fontStyle = FontStyle.Bold });
-            if (PhotoMode.Album.Count == 0) GUILayout.Label("Nenhuma foto ainda. Aperte F na rua pra fotografar.", dark, fit);
-            for (int i = PhotoMode.Album.Count - 1; i >= 0; i--)
-            {
-                var ph = PhotoMode.Album[i];
-                string caption = ph.catName != null ? $"{ph.catName}, nota {ph.score}" : "sem gato";
-                // Miniatura 16:9 a esquerda, legenda a direita; o retangulo inteiro e' o botao.
-                var row = GUILayoutUtility.GetRect(innerW, innerW * 0.3f, fit);
-                if (GUI.Button(row, GUIContent.none)) Publish(ph);
-                GUI.DrawTexture(new Rect(row.x + 4f, row.y + 4f, (row.height - 8f) * 16f / 9f, row.height - 8f), ph.image, ScaleMode.ScaleToFit);
-                GUI.Label(new Rect(row.x + (row.height - 8f) * 16f / 9f + 12f, row.y, row.width, row.height), caption, new GUIStyle(dark) { alignment = TextAnchor.MiddleLeft });
-            }
+                case "feed":
+                    title.text = "Whiskbook";
+                    for (int i = Feed.Count - 1; i >= 0; i--)
+                    {
+                        var p = Feed[i];
+                        var card = Ui.El("card post", body);
+                        var h = Ui.El("post__head", card);
+                        Ui.Text(p.author.Substring(0, 1), "avatar" + (p.author == "Izzy" ? " avatar--izzy" : ""), h);
+                        Ui.Text(p.author, "strong", h);
+                        Ui.Text(p.text, "body", card);
+                        if (p.image != null) Ui.El("photo", card).style.backgroundImage = p.image;
+                    }
+                    break;
 
-            GUILayout.EndScrollView();
-            GUILayout.Label("[Q] fechar", dark);
-            GUILayout.EndArea();
+                case "pedidos":
+                    title.text = "Pedidos";
+                    foreach (var r in Requests)
+                    {
+                        var card = Ui.El("card post", body);
+                        var h = Ui.El("post__head", card);
+                        Ui.Text(r.owner.Substring(0, 1), "avatar", h);
+                        Ui.Text($"{r.owner} procura a {r.catName}", "strong grow", h);
+                        Ui.Text(r.text, "caption", card);
+                        var chip = r.state == RequestState.Open ? Ui.Chip("schedule", "Procurando", "chip--lilac", card)
+                                 : r.state == RequestState.Recognized ? Ui.Chip("home", $"Levar a {r.catName} até a casa dela", "chip--honey", card)
+                                 : Ui.Chip("check", "Entregue!", "chip--leaf", card);
+                        chip.style.alignSelf = Align.FlexStart;
+                        chip.style.marginTop = 8;
+                    }
+                    break;
+
+                case "fotos":
+                    title.text = "Fotos";
+                    if (PhotoMode.Album.Count == 0) { Ui.Text("Nenhuma foto ainda. Aperte F na rua pra fotografar um gato.", "body", body); break; }
+                    Ui.Text("Toque numa foto pra publicar no Whiskbook.", "caption", body).style.marginBottom = 10;
+                    var album = Ui.El("album", body);
+                    for (int i = PhotoMode.Album.Count - 1; i >= 0; i--)
+                    {
+                        var ph = PhotoMode.Album[i];
+                        bool done = published.Contains(ph.image);
+                        var b = Ui.Btn(null, null, () => Publish(ph), "card card--dim", album);
+                        Ui.El("photo", b).style.backgroundImage = ph.image;
+                        Ui.Text(ph.catName != null ? $"{ph.catName} · nota {ph.score}" : "Sem gato", "strong", b);
+                        Ui.Text(done ? "publicada" : ph.score >= PhotoMode.GoodPhoto ? "foto boa!" : "dá pra melhorar", "caption", b);
+                        focus ??= b;
+                    }
+                    break;
+
+                case "mochila":
+                    SetOpen(false);
+                    GetComponent<Inventory>()?.SetOpen(true);
+                    return;
+            }
+            focus ??= homeBtn.style.display == DisplayStyle.None ? null : (Button)homeBtn;
+            var target = focus;
+            target?.schedule.Execute(() => target.Focus());
+        }
+
+        Button AppButton(VisualElement parent, string icon, string label, string cls, string app, int badge)
+        {
+            var b = Ui.Btn(icon, label, () => Show(app), "card app " + cls, parent);
+            if (badge > 0) Ui.Text(badge.ToString(), "app__badge", b);
+            return b;
         }
     }
 }

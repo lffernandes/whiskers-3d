@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace Whiskers
 {
@@ -137,6 +138,18 @@ namespace Whiskers
 
         void Start() => ApplyLook();
 
+        // Item rapido da Izzy (racao, sache, varinha): confianca sobe na hora e o gato fica atento a ela.
+        public void Offer(float trust, string text)
+        {
+            if (CurrentState == State.Delivered) return;
+            if (CurrentState != State.Captured && trust > 0f)
+            {
+                Trust = Mathf.Clamp(Trust + trust, 0f, 100f);
+                if (CurrentState == State.Idle) CurrentState = State.Alert;
+            }
+            Say(text, 2f);
+        }
+
         public void Clean() { dirty = false; ApplyLook(); Say("*limpinha!*", 2f); }
         public void Heal() { hurt = false; ApplyLook(); Say("*ronrona aliviada*", 2f); }
 
@@ -153,35 +166,42 @@ namespace Whiskers
             }
         }
 
-        // Barra de Confianca + texto flutuante placeholder (GDD §15.3: verde >70, vermelho caindo, amarelo neutro).
-        void OnGUI()
+        // Etiqueta sobre o gato: fala, estado de saude, confianca e o "[E] Pegar no colo".
+        VisualElement tag, health, trustBar, trustFill, grab;
+        Label bubble;
+
+        void LateUpdate()
         {
-            var cam = Camera.main;
-            // No modo foto (Izzy congelada) o visor e' da camera: sem barra nem texto por cima.
-            if (cam == null || izzy == null || izzy.Frozen) return;
-            var s = cam.WorldToScreenPoint(transform.position + Vector3.up * 1.2f);
-            if (s.z < 0f) return;
-            s.y = Screen.height - s.y;
-            var prev = GUI.color;
-
-            if (!Healthy && CurrentState != State.Delivered && CurrentState != State.Idle)
-                GUI.Label(new Rect(s.x - 60f, s.y - 54f, 120f, 20f), HealthLabel, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0.95f, 0.55f, 0.4f) } });
-
-            if (Time.time < floatUntil)
-                GUI.Label(new Rect(s.x - 100f, s.y - 34f, 200f, 22f), floatText, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold });
-
-            if (CurrentState == State.Alert)
+            if (tag == null)
             {
-                const float W = 60f, H = 8f;
-                var bg = new Rect(s.x - W / 2f, s.y - H / 2f, W, H);
-                GUI.color = new Color(0f, 0f, 0f, 0.55f);
-                GUI.DrawTexture(bg, Texture2D.whiteTexture);
-                GUI.color = IsCaptureReady ? new Color(0.45f, 0.8f, 0.4f) : lastRate < 0f ? new Color(0.85f, 0.3f, 0.25f) : new Color(0.92f, 0.78f, 0.35f);
-                GUI.DrawTexture(new Rect(bg.x + 1f, bg.y + 1f, (W - 2f) * Trust / 100f, H - 2f), Texture2D.whiteTexture);
-                if (IsCaptureReady) { GUI.color = Color.white; GUI.Label(new Rect(s.x - 60f, s.y + 6f, 120f, 22f), "[E] Pegar no colo"); }
+                tag = Ui.El("tag", Ui.Layer("world"));
+                bubble = Ui.Text("", "bubble", tag);
+                health = Ui.Chip("healing", "", "chip--rose", tag);
+                trustBar = Ui.Bar("", tag, out trustFill);
+                grab = Ui.El("chip", tag);
+                Ui.Key("E", grab);
+                Ui.Icon("pets", "", grab);
+                Ui.Text("Pegar no colo", "", grab);
             }
-            GUI.color = prev;
+            // No modo foto e nas telas a Izzy fica congelada: nada por cima do gato.
+            if (izzy == null || izzy.Frozen) { Ui.Show(tag, false); return; }
+            bool talk = Time.time < floatUntil;
+            bool sick = !Healthy && CurrentState != State.Delivered && CurrentState != State.Idle;
+            bool alert = CurrentState == State.Alert;
+            Ui.Show(bubble, talk);
+            Ui.Show(health, sick);
+            Ui.Show(trustBar, alert);
+            Ui.Show(grab, alert && IsCaptureReady);
+            if (!(talk || sick || alert)) { Ui.Show(tag, false); return; }
+            if (talk) bubble.text = floatText;
+            if (sick) Ui.SetChip(health, HealthLabel);
+            Ui.Fill(trustFill, Trust / 100f);
+            trustBar.EnableInClassList("bar--leaf", IsCaptureReady);
+            trustBar.EnableInClassList("bar--terracotta", !IsCaptureReady && lastRate < 0f);
+            Ui.Place(tag, transform.position + Vector3.up * 0.9f);
         }
+
+        void OnDestroy() => tag?.RemoveFromHierarchy();
 
 #if UNITY_EDITOR
         void OnDrawGizmosSelected()

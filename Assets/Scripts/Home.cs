@@ -28,7 +28,7 @@ namespace Whiskers
             var needy = CatNeedingCare();
             var care = izzy.GetComponent<CareMenu>();
             if (needy != null && care != null) { care.Open(needy); return; }
-            if (GameTime.Instance.Current == GameTime.Period.Manha) { Say("Ainda e cedo pra dormir."); return; }
+            if (GameTime.Instance.Current == GameTime.Period.Manha) { Say("Ainda é cedo pra dormir."); return; }
             Sleep(false);
         }
 
@@ -45,28 +45,29 @@ namespace Whiskers
                     if (c.CurrentState == StreetCat.State.Captured) c.transform.position = izzy.transform.position + Vector3.right;
             }
             GameTime.Instance.SkipToMorning();
-            Say(exhausted ? $"A Izzy ficou cansada e voltou pra casa. Dia {GameTime.Instance.Day}, manha."
-                          : $"Boa noite! Dia {GameTime.Instance.Day}, manha.");
+            Say(exhausted ? $"A Izzy ficou cansada e voltou pra casa. Dia {GameTime.Instance.Day}, manhã."
+                          : $"Boa noite! Dia {GameTime.Instance.Day}, manhã.");
         }
 
         void Say(string text)
         {
             var phone = izzy.GetComponent<Whiskbook>();
-            if (phone != null) phone.Notify(text);
+            if (phone != null) phone.Notify(text, "bedtime");
         }
 
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
-        void OnGUI()
+        Ui.Prompt prompt;
+
+        void LateUpdate()
         {
-            if (!Near || izzy.Frozen || GameTime.Instance == null) return;
-            var cam = Camera.main;
-            if (cam == null) return;
-            var s = cam.WorldToScreenPoint(transform.position + Vector3.up * 2f);
-            if (s.z < 0f) return;
+            prompt ??= new Ui.Prompt();
+            if (!Near || izzy.Frozen || GameTime.Instance == null) { prompt.Hide(); return; }
             var needy = CatNeedingCare();
-            string label = needy != null ? $"[E] Cuidar da {needy.catName}" : GameTime.Instance.Current == GameTime.Period.Manha ? "Casa" : "[E] Dormir";
-            GUI.Label(new Rect(s.x - 90f, Screen.height - s.y - 11f, 180f, 22f), label, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold });
+            var at = transform.position + Vector3.up * 2.2f;
+            if (needy != null) prompt.Set(at, "pets", $"Cuidar da {needy.catName}");
+            else if (GameTime.Instance.Current == GameTime.Period.Manha) prompt.Set(at, "home", "Casa", false);
+            else prompt.Set(at, "bedtime", "Dormir");
         }
     }
 }

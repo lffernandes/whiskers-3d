@@ -34,7 +34,7 @@ namespace Whiskers
         bool lit = true;
         Transform izzy;
         MaterialPropertyBlock mpb;
-        float roofFade, frontFade, labelUntil;
+        float roofFade, frontFade;
         bool inside;
 
         public bool IzzyInside => inside;
@@ -66,7 +66,7 @@ namespace Whiskers
             var nearArea = area;
             nearArea.Expand(new Vector3(nearMargin * 2f, 0f, nearMargin * 2f));
             bool near = !now && nearArea.Contains(p);
-            if (now && !inside) labelUntil = Time.time + 3.5f;
+            if (now && !inside && !string.IsNullOrEmpty(displayName)) Ui.Banner(displayName.StartsWith("Casa") ? "home" : "storefront", displayName);
             inside = now;
             SetLit(inside || near);
 
@@ -132,12 +132,6 @@ namespace Whiskers
             return Transparent[m] = t;
         }
 
-        void OnGUI()
-        {
-            if (Time.time > labelUntil || string.IsNullOrEmpty(displayName)) return;
-            var style = new GUIStyle(GUI.skin.box) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
-            GUI.Box(new Rect(Screen.width / 2f - 130f, 60f, 260f, 44f), displayName, style);
-        }
 
         void OnDrawGizmosSelected()
         {

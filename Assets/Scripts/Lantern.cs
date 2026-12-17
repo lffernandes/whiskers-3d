@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UIElements;
 using UnityEngine.InputSystem;
 
 namespace Whiskers
@@ -64,28 +65,26 @@ namespace Whiskers
         void Say(string text)
         {
             var phone = GetComponent<Whiskbook>();
-            if (phone != null) phone.Notify(text);
+            if (phone != null) phone.Notify(text, "flashlight_off");
         }
 
-        // Indicador ao lado do relogio: so aparece a noite, com a lanterna ligada ou bateria incompleta.
-        void OnGUI()
+        // Indicador abaixo do dinheiro: so aparece a noite, com a lanterna ligada ou bateria incompleta.
+        VisualElement chip, icon, fill, bar;
+
+        void LateUpdate()
         {
+            if (chip == null)
+            {
+                chip = Ui.El("chip lamp", Ui.Corner("hud-tr"));
+                icon = Ui.Icon("flashlight", "", chip);
+                bar = Ui.Bar("", chip, out fill);
+            }
             bool night = GameTime.Instance != null && GameTime.Instance.LightsOn;
-            if (!night && !On && Battery >= 100f) return;
-
-            var box = new Rect(244f, 16f, 170f, 48f);
-            GUI.color = new Color(0.24f, 0.21f, 0.25f, 0.85f);
-            GUI.DrawTexture(box, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            string hint = On ? "ligada" : Battery > 0f ? "[L] ligar" : "sem bateria";
-            GUI.Label(new Rect(box.x + 10f, box.y + 4f, 150f, 22f), $"<b>Lanterna</b>  {hint}", new GUIStyle(GUI.skin.label) { richText = true });
-
-            var bar = new Rect(box.x + 10f, box.y + 30f, 150f, 6f);
-            GUI.color = new Color(1f, 1f, 1f, 0.2f);
-            GUI.DrawTexture(bar, Texture2D.whiteTexture);
-            GUI.color = Battery < lowBattery ? new Color(0.9f, 0.35f, 0.25f) : new Color(0.95f, 0.82f, 0.45f);
-            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * Battery / 100f, bar.height), Texture2D.whiteTexture);
-            GUI.color = Color.white;
+            Ui.Show(chip, night || On || Battery < 100f);
+            Ui.SetIcon(icon, Battery > 0f ? "flashlight" : "flashlight_off");
+            chip.EnableInClassList("chip--honey", On);
+            bar.EnableInClassList("bar--terracotta", Battery < lowBattery);
+            Ui.Fill(fill, Battery / 100f);
         }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace Whiskers
 {
@@ -129,31 +130,42 @@ namespace Whiskers
 
         static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.magenta;
 
-        public static string Name(Period p) => p == Period.Manha ? "Manha" : p == Period.Tarde ? "Tarde" : "Noite";
+        public static string Name(Period p) => p == Period.Manha ? "Manhã" : p == Period.Tarde ? "Tarde" : "Noite";
 
-        // HUD do tempo, canto superior esquerdo: icone (sol/lua desenhado), dia, periodo e barra.
-        void OnGUI()
+        // Relogio do HUD (GDD §15.3): sol/por do sol/lua, dia, periodo e o que resta dele.
+        VisualElement clockIcon, barFill, bar;
+        Label dayLabel, periodLabel;
+
+        void BuildClock()
         {
-            var box = new Rect(16f, 16f, 220f, 48f);
-            GUI.color = new Color(0.24f, 0.21f, 0.25f, 0.85f);
-            GUI.DrawTexture(box, Texture2D.whiteTexture);
+            var card = Ui.El("card clock");
+            Ui.Corner("hud-tl").Insert(0, card);
+            clockIcon = Ui.Icon("light_mode", "", card);
+            var col = Ui.El("grow", card);
+            var row = Ui.El("row", col);
+            dayLabel = Ui.Text("", "title", row);
+            periodLabel = Ui.Text("", "subtitle sp", row);
+            bar = Ui.Bar("", col, out barFill);
+        }
 
-            // Disco vai do amarelo (dia) ao laranja (por do sol) ao branco-azulado (lua).
-            GUI.color = DayTime < 1.6f ? new Color(1f, 0.8f, 0.3f) : DayTime < 2.1f ? new Color(1f, 0.55f, 0.3f) : new Color(0.85f, 0.88f, 1f);
-            GUI.DrawTexture(new Rect(box.x + 10f, box.y + 10f, 28f, 28f), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, GUI.color, 0f, 14f);
-
-            GUI.color = Color.white;
-            GUI.Label(new Rect(box.x + 48f, box.y + 4f, 160f, 22f), $"<b>Dia {Day}  {Name(Current)}</b>", new GUIStyle(GUI.skin.label) { richText = true });
-
-            // Barra do periodo; pulsa amarelo nos ultimos 15% (GDD §15.3).
-            var bar = new Rect(box.x + 48f, box.y + 30f, 160f, 6f);
-            GUI.color = new Color(1f, 1f, 1f, 0.2f);
-            GUI.DrawTexture(bar, Texture2D.whiteTexture);
+        void LateUpdate()
+        {
+            if (clockIcon == null) BuildClock();
+            float t = DayTime;
+            string icon = t < 1.6f ? "light_mode" : t < 2.1f ? "wb_twilight" : "dark_mode";
+            Ui.SetIcon(clockIcon, icon);
+            clockIcon.EnableInClassList("icon--honey", icon == "light_mode");
+            clockIcon.EnableInClassList("icon--terracotta", icon == "wb_twilight");
+            clockIcon.EnableInClassList("icon--lilac", icon == "dark_mode");
+            dayLabel.text = $"Dia {Day}";
+            periodLabel.text = Name(Current);
+            Ui.Fill(barFill, 1f - Progress);
+            // Fim do periodo: barra fica terracota e pulsa (GDD §15.3).
             bool ending = Progress > 0.85f;
-            float pulse = ending ? 0.6f + 0.4f * Mathf.Sin(Time.time * 8f) : 1f;
-            GUI.color = ending ? new Color(1f, 0.85f, 0.2f, pulse) : new Color(1f, 1f, 1f, 0.8f);
-            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * (1f - Progress), bar.height), Texture2D.whiteTexture);
-            GUI.color = Color.white;
+            bar.EnableInClassList("bar--terracotta", ending);
+            barFill.style.opacity = ending ? 0.6f + 0.4f * Mathf.Sin(Time.time * 8f) : 1f;
+            // A noite os paineis pegam a luz quente das janelas (classe .night no guia).
+            Ui.Root.EnableInClassList("night", LightsOn);
         }
     }
 }

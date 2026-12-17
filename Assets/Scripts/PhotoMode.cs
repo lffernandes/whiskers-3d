@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
 
 namespace Whiskers
 {
@@ -47,7 +48,8 @@ namespace Whiskers
             bool exit = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
             var phone = GetComponent<Whiskbook>();
             var care = GetComponent<CareMenu>();
-            if ((toggle || (Active && exit)) && (phone == null || !phone.Open) && (care == null || !care.IsOpen)) SetActive(!Active);
+            var inv = GetComponent<Inventory>();
+            if ((toggle || (Active && exit)) && (phone == null || !phone.Open) && (care == null || !care.IsOpen) && (inv == null || !inv.IsOpen) && !Shop.AnyOpen) SetActive(!Active);
             if (!Active) return;
 
             Vector2 look = Vector2.zero;
@@ -83,7 +85,7 @@ namespace Whiskers
             Active = on;
             izzy.Frozen = on;
             if (follow != null) follow.enabled = !on;
-            Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None;
+            UnityEngine.Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None;
             // Camera fica na altura dos olhos da Izzy: esconde o corpo dela pra nao aparecer na foto.
             foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = !on;
             if (on)
@@ -169,35 +171,60 @@ namespace Whiskers
             Debug.Log($"[Photo] #{Album.Count} gato={photo.catName ?? "nenhum"} nota={photo.score}");
         }
 
-        void OnGUI()
+        // Visor (cantos do quadro, mira, nota ao vivo; verde = foto boa) e a polaroid da ultima foto.
+        VisualElement finder, info, polaroid, polaroidImage;
+        Label infoText, polaroidText;
+
+        void BuildUi()
         {
+            finder = Ui.El("layer", Ui.Layer("screens"));
+            finder.pickingMode = PickingMode.Ignore;
+            foreach (var (h, v) in new[] { ("left", "top"), ("right", "top"), ("left", "bottom"), ("right", "bottom") })
+            {
+                var c = Ui.El("vf__corner", finder);
+                // Cada canto desenha so os dois lados que formam o "L".
+                if (h == "left") { c.style.left = 40; c.style.borderLeftWidth = 5; } else { c.style.right = 40; c.style.borderRightWidth = 5; }
+                if (v == "top") { c.style.top = 40; c.style.borderTopWidth = 5; } else { c.style.bottom = 40; c.style.borderBottomWidth = 5; }
+            }
+            Ui.El("vf__cross", finder);
+            info = Ui.Chip("photo_camera", "", "vf__info", finder);
+            infoText = info.Q<Label>();
+            var keys = Ui.El("vf__keys", finder);
+            foreach (var (k, label) in new[] { ("E", "Foto"), ("Scroll", "Zoom"), ("F", "Sair") })
+            {
+                var h = Ui.El("chip hint", keys);
+                Ui.Key(k, h);
+                Ui.Text(label, "", h);
+            }
+            Ui.Show(finder, false);
+
+            polaroid = Ui.El("polaroid", Ui.Layer("toasts"));
+            polaroid.pickingMode = PickingMode.Ignore;
+            polaroidImage = Ui.El("photo", polaroid);
+            polaroidText = Ui.Text("", "strong", polaroid);
+            Ui.Show(polaroid, false);
+        }
+
+        void LateUpdate()
+        {
+            if (finder == null) BuildUi();
+            Ui.Show(finder, Active);
+            // HUD e etiquetas somem no visor: so a cena e o quadro.
+            Ui.Show(Ui.Layer("hud"), !Active);
+            Ui.Show(Ui.Layer("world"), !Active);
             if (Active)
             {
-                // Visor: cantos do quadro + nota ao vivo (verde = foto boa).
-                float w = Screen.width, h = Screen.height, m = 40f, l = 40f;
-                GUI.color = LiveScore >= GoodPhoto ? new Color(0.45f, 0.8f, 0.4f) : Color.white;
-                foreach (var (x, y, dx, dy) in new[] { (m, m, 1, 1), (w - m, m, -1, 1), (m, h - m, 1, -1), (w - m, h - m, -1, -1) })
-                {
-                    GUI.DrawTexture(new Rect(dx > 0 ? x : x - l, y - 2f, l, 3f), Texture2D.whiteTexture);
-                    GUI.DrawTexture(new Rect(x - 1f, dy > 0 ? y : y - l, 3f, l), Texture2D.whiteTexture);
-                }
-                GUI.DrawTexture(new Rect(w / 2f - 6f, h / 2f - 1f, 12f, 2f), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(w / 2f - 1f, h / 2f - 6f, 2f, 12f), Texture2D.whiteTexture);
-                string label = LiveCat != null ? $"{LiveCat.catName}  nota {LiveScore}" : "nenhum gato no quadro";
-                GUI.Label(new Rect(m, h - m - 28f, 400f, 24f), label);
-                GUI.Label(new Rect(w - m - 300f, h - m - 28f, 300f, 24f), "[clique/E] foto  [scroll] zoom  [F] sair");
-                GUI.color = Color.white;
+                finder.EnableInClassList("vf--good", LiveScore >= GoodPhoto);
+                info.EnableInClassList("chip--leaf", LiveScore >= GoodPhoto);
+                infoText.text = LiveCat != null ? $"{LiveCat.catName} · nota {LiveScore}" : "Nenhum gato no quadro";
             }
-
-            if (lastShot.HasValue && Time.unscaledTime < lastShotUntil)
+            bool showShot = lastShot.HasValue && Time.unscaledTime < lastShotUntil;
+            Ui.Show(polaroid, showShot);
+            if (showShot)
             {
                 var p = lastShot.Value;
-                var r = new Rect(Screen.width - 260f, 20f, 240f, 135f);
-                GUI.DrawTexture(new Rect(r.x - 4f, r.y - 4f, r.width + 8f, r.height + 30f), Texture2D.whiteTexture);
-                GUI.DrawTexture(r, p.image);
-                GUI.color = Color.black;
-                GUI.Label(new Rect(r.x, r.yMax + 2f, r.width, 22f), p.catName == null ? "sem gato" : $"{p.catName}: {p.score}{(p.score >= GoodPhoto ? "  foto boa!" : "")}");
-                GUI.color = Color.white;
+                polaroidImage.style.backgroundImage = p.image;
+                polaroidText.text = p.catName == null ? "Sem gato" : $"{p.catName} · nota {p.score}{(p.score >= GoodPhoto ? "  foto boa!" : "")}";
             }
         }
     }

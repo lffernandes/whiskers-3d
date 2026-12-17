@@ -1,11 +1,12 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
 
 namespace Whiskers
 {
     // Tela de cuidado (GDD §8.1 passo 3 Tratar, §15.1 "Cuidado do gato", §16.4 mini-games de cuidado).
-    // Aberta pela porta de casa com um gato no colo. Cada cuidado = segurar o botao ate encher (bom pra toque).
-    // shortcut: segurar so com mouse/toque (GUI.RepeatButton), sem gamepad; trocar quando a UI sair do OnGUI.
+    // Aberta pela porta de casa com um gato no colo. Cada cuidado = segurar o botao ate encher:
+    // mouse/toque segurando em cima, ou controle/teclado segurando A/Enter com o botao focado.
     public class CareMenu : MonoBehaviour
     {
         public float holdSeconds = 2f;
@@ -15,85 +16,115 @@ namespace Whiskers
         Izzy izzy;
         StreetCat cat;
         float progress;
-        string doing;
+        string doing, pointerOn;
+        bool released; // o A que abriu a tela nao conta como segurar
 
-        void Awake() => izzy = GetComponent<Izzy>();
+        Inventory inv;
+        Ui.Screen screen;
+        VisualElement health;
+        Button closeBtn;
+
+        void Awake()
+        {
+            izzy = GetComponent<Izzy>();
+            inv = GetComponent<Inventory>();
+        }
+
+        void Start()
+        {
+            screen = Ui.NewScreen("pets", "");
+            screen.card.style.width = 720;
+            health = Ui.Chip("healing", "", "chip--rose");
+            screen.head.Add(health);
+            Ui.Text("Segure o botão até encher. Soltar no meio recomeça.", "caption grow", screen.foot);
+            closeBtn = Ui.Btn("close", "Fechar", Close, "", screen.foot);
+        }
+
+        // Cada cuidado gasta o item certo (GDD §8.1 d: tratar com itens corretos do inventario).
+        static string ItemFor(string action) => action == "banho" ? "shampoo" : "curativo";
 
         public void Open(StreetCat c)
         {
             cat = c;
             progress = 0f;
             doing = null;
+            released = false;
             izzy.Frozen = true;
+            screen.Show(true);
+            Refresh();
         }
 
         public void Close()
         {
             cat = null;
             izzy.Frozen = false;
+            screen.Show(false);
         }
 
         void Update()
         {
             if (!IsOpen) return;
             var kb = Keyboard.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame) Close();
+            var pad = Gamepad.current;
+            if (kb != null && kb.escapeKey.wasPressedThisFrame) { Close(); return; }
+
+            // Qual cuidado esta sendo segurado: ponteiro em cima, ou botao focado + A/Enter/Espaco seguro.
+            string held = pointerOn;
+            bool submitHeld = (pad != null && pad.buttonSouth.isPressed) || (kb != null && (kb.enterKey.isPressed || kb.spaceKey.isPressed));
+            if (!submitHeld) released = true;
+            if (held == null && submitHeld && released && screen.body.focusController?.focusedElement is VisualElement f) held = f.userData as string;
+
+            if (held != null && (doing == null || doing == held))
+            {
+                doing = held;
+                progress += Time.unscaledDeltaTime / holdSeconds;
+                if (progress >= 1f) { progress = 0f; doing = null; pointerOn = null; Apply(held); if (IsOpen) Refresh(); return; }
+            }
+            else if (held == null && doing != null) { doing = null; progress = 0f; }
+
+            foreach (var b in screen.body.Children())
+                Ui.Fill(b.Q(className: "hold__fill"), (string)b.userData == doing ? progress : 0f);
         }
 
         // Aplica o cuidado direto (usado ao completar o segurar; tambem serve pra teste automatico).
         public void Apply(string action)
         {
+            if (inv != null && !inv.Take(ItemFor(action))) { Debug.Log($"[Care] sem {ItemFor(action)}"); return; }
             if (action == "banho") cat.Clean();
             else if (action == "curativo") cat.Heal();
             Debug.Log($"[Care] {cat.catName}: {action} -> {cat.HealthLabel}");
             if (cat.Healthy) Close();
         }
 
-        void OnGUI()
+        void Refresh()
         {
-            if (!IsOpen) return;
-            float w = 420f, h = 260f;
-            var panel = new Rect((Screen.width - w) / 2f, (Screen.height - h) / 2f, w, h);
-            GUI.color = new Color(0.24f, 0.21f, 0.25f);
-            GUI.DrawTexture(new Rect(panel.x - 6f, panel.y - 6f, w + 12f, h + 12f), Texture2D.whiteTexture);
-            GUI.color = new Color(0.98f, 0.96f, 0.92f);
-            GUI.DrawTexture(panel, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-
-            var dark = new GUIStyle(GUI.skin.label) { normal = { textColor = new Color(0.2f, 0.18f, 0.22f) }, wordWrap = true };
-            GUI.Label(new Rect(panel.x + 16f, panel.y + 12f, w - 32f, 26f), $"<b>Cuidar da {cat.catName}</b>  ({cat.HealthLabel})", new GUIStyle(dark) { richText = true, fontSize = 16 });
-            GUI.Label(new Rect(panel.x + 16f, panel.y + 40f, w - 32f, 22f), "Segure o botao ate encher.", dark);
-
-            float y = panel.y + 74f;
-            if (cat.dirty) y = HoldButton(new Rect(panel.x + 16f, y, w - 32f, 56f), "Dar banho", "banho");
-            if (!IsOpen) return; // ultimo cuidado completou e fechou a tela
-            if (cat.hurt) y = HoldButton(new Rect(panel.x + 16f, y, w - 32f, 56f), "Fazer curativo", "curativo");
-            if (!IsOpen) return;
-
-            if (GUI.Button(new Rect(panel.x + w - 116f, panel.y + h - 44f, 100f, 32f), "Fechar")) Close();
+            screen.title.text = $"Cuidar da {cat.catName}";
+            Ui.SetChip(health, cat.HealthLabel);
+            screen.body.Clear();
+            if (cat.dirty) HoldButton("banho", "water_drop", "Dar banho", "pet shop ou no veterinário");
+            if (cat.hurt) HoldButton("curativo", "healing", "Fazer curativo", "veterinário");
+            Button first = null;
+            foreach (var b in screen.body.Children()) if (b.enabledSelf) { first = (Button)b; break; }
+            var target = first ?? closeBtn;
+            target.schedule.Execute(() => target.Focus());
         }
 
-        float HoldButton(Rect r, string label, string action)
+        void HoldButton(string action, string icon, string label, string where)
         {
-            // RepeatButton fica true enquanto pressionado; soltar no meio zera (paciencia, tom cozy).
-            bool held = GUI.RepeatButton(r, label);
-            if (Event.current.type == EventType.Repaint)
-            {
-                if (held && (doing == null || doing == action))
-                {
-                    doing = action;
-                    progress += Time.unscaledDeltaTime / holdSeconds;
-                    if (progress >= 1f) { progress = 0f; doing = null; Apply(action); }
-                }
-                else if (!held && doing == action) { doing = null; progress = 0f; }
-            }
-            if (doing == action)
-            {
-                GUI.color = new Color(0.45f, 0.8f, 0.4f, 0.6f);
-                GUI.DrawTexture(new Rect(r.x, r.yMax - 8f, r.width * progress, 8f), Texture2D.whiteTexture);
-                GUI.color = Color.white;
-            }
-            return r.yMax + 10f;
+            var item = Items.Get(ItemFor(action));
+            int n = inv != null ? inv.Count(item.id) : 1;
+            var b = Ui.Btn(null, null, null, "hold", screen.body);
+            b.userData = action;
+            Ui.El("hold__fill", b);
+            Ui.Icon(icon, "", b);
+            var col = Ui.El("grow", b);
+            Ui.Text(label, "title", col);
+            Ui.Text(n > 0 ? $"Usa 1 {item.name.ToLower()} (tem {n})" : $"Sem {item.name.ToLower()}: compre no {where}", "caption", col);
+            b.SetEnabled(n > 0);
+            // TrickleDown: o Button captura o ponteiro e nao deixaria esses eventos chegarem aqui.
+            b.RegisterCallback<PointerDownEvent>(_ => pointerOn = action, TrickleDown.TrickleDown);
+            b.RegisterCallback<PointerUpEvent>(_ => pointerOn = null, TrickleDown.TrickleDown);
+            b.RegisterCallback<PointerLeaveEvent>(_ => pointerOn = null);
         }
     }
 }

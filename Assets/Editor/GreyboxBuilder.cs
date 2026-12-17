@@ -74,6 +74,11 @@ namespace Whiskers.EditorTools
             izzy.AddComponent<PhotoMode>();
             izzy.AddComponent<Whiskbook>();
             izzy.AddComponent<CareMenu>();
+            izzy.AddComponent<Inventory>();
+
+            // Interface (UI Toolkit): um painel so; cada sistema monta a sua parte nele.
+            var ui = new GameObject("UI").AddComponent<UnityEngine.UIElements.UIDocument>();
+            ui.panelSettings = Whiskers.EditorTools.UiSetup.Ensure();
 
             // Mel tem dona procurando no Whiskbook; Fumaca nao (testa foto do gato errado).
             // Mel chega suja e machucada: precisa de banho e curativo antes da foto valer (GDD §9.1 Dia 2).

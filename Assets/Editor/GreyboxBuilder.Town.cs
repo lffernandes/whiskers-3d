@@ -56,10 +56,10 @@ namespace Whiskers.EditorTools
 
             // Centro comercial: lado norte da rua do comercio (portas pro sul)
             Building("Padaria", new Vector3(-31.5f, 0f, -25f), false, Mat("WallPadaria", "#F2D3A2"), roof, false, Kind.Loja, "Padaria", "#D98C6A");
-            Building("Farmacia", new Vector3(-22.5f, 0f, -25f), false, Mat("WallFarmacia", "#DCEBE4"), Mat("RoofFarmacia", "#6FA88F"), false, Kind.Loja, "Farmacia", "#6FA88F");
+            Building("Farmacia", new Vector3(-22.5f, 0f, -25f), false, Mat("WallFarmacia", "#DCEBE4"), Mat("RoofFarmacia", "#6FA88F"), false, Kind.Loja, "Farmácia", "#6FA88F");
             FurnishMercado(Building("Mercado", new Vector3(-13.5f, 0f, -25f), false, Mat("WallMercado", "#E9C99A"), roof, true, Kind.Loja, "Mercado", "#6FA86A", Mat("FloorTile", "#E9E4D8")));
             Building("Floricultura", new Vector3(-4.5f, 0f, -25f), false, Mat("WallFlores", "#F3C6D3"), Mat("RoofFlores", "#9C6A8A"), false, Kind.Loja, "Flores", "#E58FB0");
-            FurnishVet(Building("Veterinario", new Vector3(4.5f, 0f, -25f), false, Mat("WallVet", "#E4EEF4"), Mat("RoofVet", "#5E7F9E"), true, Kind.Loja, "Veterinario", "#7FA6C9", Mat("FloorTile", "#E9E4D8")));
+            FurnishVet(Building("Veterinario", new Vector3(4.5f, 0f, -25f), false, Mat("WallVet", "#E4EEF4"), Mat("RoofVet", "#5E7F9E"), true, Kind.Loja, "Veterinário", "#7FA6C9", Mat("FloorTile", "#E9E4D8")));
             FurnishPetShop(Building("Pet Shop", new Vector3(13.5f, 0f, -25f), false, Mat("WallPetShop", "#A8D1C8"), Mat("RoofPetShop", "#5E8F9E"), true, Kind.Loja, "Pet Shop", "#5B8FC9", wood));
             Building("Papelaria", new Vector3(31.5f, 0f, -25f), false, Mat("WallPapelaria", "#F0E2B6"), roof, false, Kind.Loja, "Papelaria", "#E0B44C");
 
@@ -67,7 +67,7 @@ namespace Whiskers.EditorTools
             Building("Livraria", new Vector3(-31.5f, 0f, -39f), true, Mat("WallLivraria", "#C9B2D6"), Mat("RoofLivraria", "#6E5A8E"), false, Kind.Loja, "Livraria", "#8E6AB5");
             Building("Lavanderia", new Vector3(-22.5f, 0f, -39f), true, Mat("WallLavanderia", "#CFE3F0"), Mat("RoofLavanderia", "#5E8F9E"), false, Kind.Loja, "Lavanderia", "#7FB6D9");
             Building("Sorveteria", new Vector3(-13.5f, 0f, -39f), true, Mat("WallSorvete", "#FBE0E6"), Mat("RoofSorvete", "#D97A93"), false, Kind.Loja, "Sorvetes", "#F2A5C0");
-            FurnishCafe(Building("Cafe", new Vector3(13.5f, 0f, -39f), true, Mat("WallCafe", "#E6C9A8"), Mat("RoofCafe", "#7A5440"), true, Kind.Cafe, "Cafe", "#A86F4C", wood));
+            FurnishCafe(Building("Cafe", new Vector3(13.5f, 0f, -39f), true, Mat("WallCafe", "#E6C9A8"), Mat("RoofCafe", "#7A5440"), true, Kind.Cafe, "Café", "#A86F4C", wood));
             Building("Loja de roupas", new Vector3(22.5f, 0f, -39f), true, Mat("WallRoupas", "#F0D9A8"), roof, false, Kind.Loja, "Roupas", "#C9746A");
             Building("Barbearia", new Vector3(31.5f, 0f, -39f), true, Mat("WallBarbearia", "#DCE6F0"), Mat("RoofBarbearia", "#4E6A8E"), false, Kind.Loja, "Barbearia", "#D95B5B");
             Praca(leaf, trunk);
@@ -334,12 +334,20 @@ namespace Whiskers.EditorTools
             }
         }
 
+        // Balcao vira ponto de compra (Shop.cs).
+        static void Sell(GameObject counter, string shopName, params string[] stock)
+        {
+            var shop = counter.AddComponent<Shop>();
+            shop.shopName = shopName;
+            shop.stock = stock;
+        }
+
         static void FurnishMercado(Transform p)
         {
             Shelf(p, new Vector3(-1.2f, 0f, 2.0f), 2.6f, 1.5f);
             Shelf(p, new Vector3(1.6f, 0f, 2.0f), 1.8f, 1.5f);
             Shelf(p, new Vector3(-1.75f, 0f, 0.3f), 1.5f, 1.0f);
-            Part(p, "Balcao do caixa", Mat("Counter", "#8C5A3C"), new Vector3(1.85f, 0.5f, -0.9f), new Vector3(1.3f, 1f, 0.7f));
+            Sell(Part(p, "Balcao do caixa", Mat("Counter", "#8C5A3C"), new Vector3(1.85f, 0.5f, -0.9f), new Vector3(1.3f, 1f, 0.7f)), "Mercado", "racao");
             Part(p, "Caixa registradora", Mat("Register", "#5B5F6B"), new Vector3(1.85f, 1.12f, -0.9f), new Vector3(0.45f, 0.25f, 0.35f), false);
             Part(p, "Cesto de frutas", Mat("Produto0", ProductHex[0]), new Vector3(1.6f, 0.35f, 0.6f), new Vector3(0.9f, 0.7f, 0.9f));
         }
@@ -354,7 +362,7 @@ namespace Whiskers.EditorTools
             Part(p, "Arranhador base", felt, new Vector3(1.9f, 0.08f, 1.6f), new Vector3(0.9f, 0.16f, 0.9f));
             Part(p, "Arranhador poste", sisal, new Vector3(1.9f, 0.8f, 1.6f), new Vector3(0.2f, 1.4f, 0.2f));
             Part(p, "Arranhador plataforma", felt, new Vector3(1.9f, 1.55f, 1.6f), new Vector3(0.7f, 0.12f, 0.7f), false);
-            Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.6f), new Vector3(1.3f, 1f, 0.8f));
+            Sell(Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.6f), new Vector3(1.3f, 1f, 0.8f)), "Pet Shop", "racao", "sache", "varinha", "shampoo");
             Part(p, "Aquario", Mat("Aquario", "#8FD0E8"), new Vector3(-1.85f, 1.25f, -0.6f), new Vector3(0.9f, 0.5f, 0.45f), false);
             Part(p, "Potes", Mat("Produto3", ProductHex[3]), new Vector3(1.7f, 0.08f, -0.4f), new Vector3(0.6f, 0.16f, 0.3f), false);
         }
@@ -364,7 +372,7 @@ namespace Whiskers.EditorTools
             var white = Mat("Armario", "#E8EEF0");
             Part(p, "Mesa de exame", Mat("MesaExame", "#BFD3E0"), new Vector3(1.2f, 0.45f, 0.9f), new Vector3(1.4f, 0.9f, 0.7f));
             Part(p, "Armario", white, new Vector3(-1.4f, 0.9f, 2.05f), new Vector3(2.2f, 1.8f, 0.45f));
-            Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.9f), new Vector3(1.3f, 1f, 0.7f));
+            Sell(Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.9f), new Vector3(1.3f, 1f, 0.7f)), "Veterinário", "curativo", "shampoo");
             Part(p, "Computador", Mat("Register", "#5B5F6B"), new Vector3(-1.85f, 1.2f, -0.8f), new Vector3(0.5f, 0.4f, 0.1f), false);
             var chair = Mat("CadeiraVet", "#6FA8C9");
             for (int k = 0; k < 3; k++)
