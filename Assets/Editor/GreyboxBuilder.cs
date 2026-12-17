@@ -67,9 +67,26 @@ namespace Whiskers.EditorTools
             cc.radius = 0.35f;
             izzy.AddComponent<Izzy>();
             izzy.AddComponent<PhotoMode>();
+            izzy.AddComponent<Whiskbook>();
 
-            Cat("Gato calmo", catCalm, new Vector3(-2f, 0f, -6.5f), StreetCat.Temperament.Calm);
-            Cat("Gato curioso", catCurious, new Vector3(10f, 0f, 1.5f), StreetCat.Temperament.Curious);
+            // Mel tem dona procurando no Whiskbook; Fumaca nao (testa foto do gato errado).
+            Cat("Mel", catCalm, new Vector3(-2f, 0f, -6.5f), StreetCat.Temperament.Calm);
+            Cat("Fumaça", catCurious, new Vector3(10f, 0f, 1.5f), StreetCat.Temperament.Curious);
+
+            // Dona Cida na porta da ultima casa da rua, com farol que acende quando a missao de entrega abre.
+            var cida = Character("Dona Cida", Mat("Owner", "#7FA6C9"), new Vector3(13.5f, 0f, 2.8f), 0.35f, 1.6f);
+            cida.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            var owner = cida.AddComponent<Owner>();
+            owner.ownerName = "Dona Cida";
+            owner.catName = "Mel";
+            var farol = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            farol.name = "Farol";
+            Object.DestroyImmediate(farol.GetComponent<Collider>());
+            farol.GetComponent<Renderer>().sharedMaterial = Mat("Beacon", "#F2C74D");
+            farol.transform.SetParent(cida.transform, false);
+            farol.transform.localPosition = new Vector3(0f, 5f, 0f);
+            farol.transform.localScale = new Vector3(0.35f, 3f, 0.35f);
+            farol.SetActive(false);
 
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();

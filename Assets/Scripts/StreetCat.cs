@@ -6,7 +6,7 @@ namespace Whiskers
     // Portado do StreetCat 2D (E:\whiskers): mesma regra de Confianca, distancia agora no plano XZ.
     public class StreetCat : MonoBehaviour
     {
-        public enum State { Idle, Alert, Captured }
+        public enum State { Idle, Alert, Captured, Delivered }
         public enum Temperament { Calm, Curious }
 
         public string catName = "Gato de rua";
@@ -49,7 +49,26 @@ namespace Whiskers
                 case State.Idle: TickIdle(dt, dist); break;
                 case State.Alert: TickAlert(dt, toIzzy, dist); break;
                 case State.Captured: Follow(dt, toIzzy, dist, followDistance, followSpeed); break;
+                case State.Delivered: TickDelivered(dt); break;
             }
+        }
+
+        Transform newHome;
+
+        // Entrega (GDD §8.1 passo 6): vai ate o dono e some "pra dentro de casa".
+        public void HandOver(Transform owner)
+        {
+            newHome = owner;
+            CurrentState = State.Delivered;
+            Say($"*{catName} reconheceu a dona!*", 2.5f);
+        }
+
+        void TickDelivered(float dt)
+        {
+            Vector3 to = newHome.position - transform.position;
+            to.y = 0f;
+            Follow(dt, to, to.magnitude, 0.6f, followSpeed * 0.6f);
+            if (to.magnitude <= 0.65f && Time.time >= floatUntil) gameObject.SetActive(false);
         }
 
         void TickIdle(float dt, float dist)

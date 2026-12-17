@@ -14,6 +14,10 @@ namespace Whiskers
         public static readonly List<Photo> Album = new List<Photo>();
         public const int GoodPhoto = 60;
 
+        // Album e' static: zera a cada Play mesmo com domain reload desligado.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetAlbum() => Album.Clear();
+
         public float eyeHeight = 1.5f;
         public float aimSensitivity = 0.12f;
         public float padSensitivity = 90f;
@@ -41,7 +45,8 @@ namespace Whiskers
 
             bool toggle = (kb != null && kb.fKey.wasPressedThisFrame) || (pad != null && pad.buttonWest.wasPressedThisFrame);
             bool exit = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
-            if (toggle || (Active && exit)) SetActive(!Active);
+            var phone = GetComponent<Whiskbook>();
+            if ((toggle || (Active && exit)) && (phone == null || !phone.Open)) SetActive(!Active);
             if (!Active) return;
 
             Vector2 look = Vector2.zero;
@@ -102,7 +107,7 @@ namespace Whiskers
         {
             StreetCat best = null;
             int bestScore = 0;
-            foreach (var c in FindObjectsByType<StreetCat>(FindObjectsSortMode.None))
+            foreach (var c in FindObjectsByType<StreetCat>())
             {
                 int s = Score(c);
                 if (s > bestScore) { best = c; bestScore = s; }
