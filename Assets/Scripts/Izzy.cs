@@ -16,6 +16,8 @@ namespace Whiskers
         public bool IsCrouching { get; private set; }
         public Vector3 Velocity { get; private set; }
         public bool InteractPressed { get; private set; }
+        // Modo foto congela o andar e o E (que vira disparo da camera); agachar continua valendo.
+        public bool Frozen { get; set; }
 
         CharacterController cc;
         Transform body;
@@ -37,11 +39,11 @@ namespace Whiskers
                                    (kb.wKey.isPressed ? 1 : 0) - (kb.sKey.isPressed ? 1 : 0));
             if (pad != null && pad.leftStick.ReadValue().sqrMagnitude > move.sqrMagnitude)
                 move = pad.leftStick.ReadValue();
-            move = Vector2.ClampMagnitude(move, 1f);
+            move = Frozen ? Vector2.zero : Vector2.ClampMagnitude(move, 1f);
 
             IsCrouching = (kb != null && kb.leftCtrlKey.isPressed) || (pad != null && pad.leftTrigger.isPressed);
             IsRunning = !IsCrouching && ((kb != null && kb.leftShiftKey.isPressed) || (pad != null && pad.rightTrigger.isPressed));
-            InteractPressed = (kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
+            InteractPressed = !Frozen && (kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
 
             float speed = IsCrouching ? crouchSpeed : IsRunning ? runSpeed : walkSpeed;
             Velocity = new Vector3(move.x, 0f, move.y) * speed;

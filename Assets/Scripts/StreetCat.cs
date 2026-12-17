@@ -112,7 +112,8 @@ namespace Whiskers
         void OnGUI()
         {
             var cam = Camera.main;
-            if (cam == null || izzy == null) return;
+            // No modo foto (Izzy congelada) o visor e' da camera: sem barra nem texto por cima.
+            if (cam == null || izzy == null || izzy.Frozen) return;
             var s = cam.WorldToScreenPoint(transform.position + Vector3.up * 1.2f);
             if (s.z < 0f) return;
             s.y = Screen.height - s.y;

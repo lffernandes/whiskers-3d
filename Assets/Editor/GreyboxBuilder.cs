@@ -66,6 +66,7 @@ namespace Whiskers.EditorTools
             cc.height = 1.7f;
             cc.radius = 0.35f;
             izzy.AddComponent<Izzy>();
+            izzy.AddComponent<PhotoMode>();
 
             Cat("Gato calmo", catCalm, new Vector3(-2f, 0f, -6.5f), StreetCat.Temperament.Calm);
             Cat("Gato curioso", catCurious, new Vector3(10f, 0f, 1.5f), StreetCat.Temperament.Curious);
