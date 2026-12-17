@@ -11,7 +11,8 @@ Material:
   m_Shader: {fileID: 4800000, guid: d422846094667aa4f83257a93853f6d1, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _WORLD_DETAIL
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -31,20 +32,33 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _DetailMap:
+        m_Texture: {fileID: 2800000, guid: d04f550063498fd449523b524cbad6c8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailNormal:
+        m_Texture: {fileID: 2800000, guid: 7fdf25efae6d051449ba9da87fc8d1f9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _AmbientStrength: 0.35
     - _BumpScale: 0.6
     - _Cutoff: 0.5
+    - _DetailNormalScale: 1
+    - _DetailScale: 0.5
+    - _DetailStrength: 0.9
+    - _DetailSwap: 0
     - _DstBlend: 0
     - _Fade: 0
     - _OutlineWidth: 0
     - _PaintScale: 0.8
-    - _PaintStrength: 0.55
+    - _PaintStrength: 0.25
     - _RampSmooth: 0.06
     - _RampThreshold: 0.5
     - _RimStrength: 0.25
     - _SrcBlend: 1
+    - _WorldDetail: 1
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 0.43137255, g: 0.3529412, b: 0.5568628, a: 1}
