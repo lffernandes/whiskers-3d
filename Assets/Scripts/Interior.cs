@@ -73,10 +73,10 @@ namespace Whiskers
             float step = fadeSpeed * Time.deltaTime;
             float roofGoal = inside ? 1f : near ? nearFade : 0f;
             float frontGoal = inside ? 1f : 0f;
-            if (!Mathf.Approximately(roofFade, roofGoal)) Apply(roof, roofFade = Mathf.MoveTowards(roofFade, roofGoal, step));
+            if (!Mathf.Approximately(roofFade, roofGoal)) Apply(roof, Eased(roofFade = Mathf.MoveTowards(roofFade, roofGoal, step)));
             if (!Mathf.Approximately(frontFade, frontGoal))
             {
-                Apply(front, frontFade = Mathf.MoveTowards(frontFade, frontGoal, step));
+                Apply(front, Eased(frontFade = Mathf.MoveTowards(frontFade, frontGoal, step)));
                 foreach (var r in noShadowInside)
                     r.shadowCastingMode = frontFade > 0.5f ? ShadowCastingMode.Off : ShadowCastingMode.On;
                 foreach (var g in offInside) g.SetActive(frontFade < 0.5f);
@@ -122,7 +122,9 @@ namespace Whiskers
             }
         }
 
-        static Material TransparentOf(Material m)
+        static float Eased(float f) => f * f * (3f - 2f * f);   // some e volta com ease nas duas pontas, nao em ritmo constante
+
+        internal static Material TransparentOf(Material m)
         {
             if (Transparent.TryGetValue(m, out var t) && t != null) return t;
             t = new Material(m) { name = m.name + " (transparente)", renderQueue = (int)RenderQueue.Transparent };

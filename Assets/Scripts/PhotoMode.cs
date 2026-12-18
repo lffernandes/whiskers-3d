@@ -32,7 +32,10 @@ namespace Whiskers
         Izzy izzy;
         Camera cam;
         TopDownCamera follow;
-        float yaw, pitch, fov = 45f, stillTime, savedFov;
+        float yaw, pitch, fov = 45f, stillTime;
+        float blend = 1f;                     // entrada: da vista de cima pra altura dos olhos com ease (0..1)
+        Vector3 fromPos; Quaternion fromRot; float fromFov;
+        const float BlendSeconds = 0.45f;
         Photo? lastShot;
         float lastShotUntil;
 
@@ -90,20 +93,25 @@ namespace Whiskers
             foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = !on;
             if (on)
             {
-                savedFov = cam.fieldOfView;
                 yaw = transform.eulerAngles.y;
                 pitch = 20f;
                 fov = 45f;
                 stillTime = 0f;
+                fromPos = cam.transform.position; fromRot = cam.transform.rotation; fromFov = cam.fieldOfView;
+                blend = 0f;
                 PlaceCamera();
             }
-            else cam.fieldOfView = savedFov;
+            // saida: a TopDownCamera volta sozinha pro lugar e pro FOV dela com amortecimento (sem corte seco)
         }
 
         void PlaceCamera()
         {
-            cam.transform.SetPositionAndRotation(transform.position + Vector3.up * (izzy.IsCrouching ? eyeHeight * 0.6f : eyeHeight), Quaternion.Euler(pitch, yaw, 0f));
-            cam.fieldOfView = fov;
+            var pos = transform.position + Vector3.up * (izzy.IsCrouching ? eyeHeight * 0.6f : eyeHeight);
+            var rot = Quaternion.Euler(pitch, yaw, 0f);
+            blend = Mathf.MoveTowards(blend, 1f, Time.deltaTime / BlendSeconds);
+            float e = blend * blend * (3f - 2f * blend);
+            cam.transform.SetPositionAndRotation(Vector3.Lerp(fromPos, pos, e), Quaternion.Slerp(fromRot, rot, e));
+            cam.fieldOfView = Mathf.Lerp(fromFov, fov, e);
         }
 
         (StreetCat, int) Evaluate()
