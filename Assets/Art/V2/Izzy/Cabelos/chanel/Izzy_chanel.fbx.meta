@@ -1,0 +1,869 @@
+fileFormatVersion: 2
+guid: b64a6fb1339c55d48b09adee59304abc
+ModelImporter:
+  serializedVersion: 24200
+  internalIDToNameTable: []
+  externalObjects: {}
+  materials:
+    materialImportMode: 2
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    removeConstantScaleCurves: 0
+    motionNodeName: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+    animationCompression: 1
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+    animationWrapMode: 0
+    extraExposedTransformPaths: []
+    extraUserProperties: []
+    clipAnimations: []
+    isReadable: 0
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 1
+    meshCompression: 0
+    addColliders: 0
+    useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    importPhysicalCameras: 1
+    importVisibility: 1
+    importBlendShapes: 1
+    importCameras: 1
+    importLights: 1
+    nodeNameCollisionStrategy: 1
+    fileIdsGeneration: 2
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    keepQuads: 0
+    weldVertices: 1
+    bakeAxisConversion: 0
+    preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    meshOptimizationFlags: -1
+    indexFormat: 0
+    secondaryUVAngleDistortion: 8
+    secondaryUVAreaDistortion: 15.000001
+    secondaryUVHardAngle: 88
+    secondaryUVMarginMethod: 1
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
+    secondaryUVPackMargin: 4
+    useFileScale: 1
+    strictVertexDataChecks: 0
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 3
+    normalCalculationMode: 4
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+  referencedClips: []
+  importAnimation: 0
+  humanDescription:
+    serializedVersion: 3
+    human:
+    - boneName: DEF-hips
+      humanName: Hips
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-thigh.L
+      humanName: LeftUpperLeg
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-thigh.R
+      humanName: RightUpperLeg
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-shin.L
+      humanName: LeftLowerLeg
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-shin.R
+      humanName: RightLowerLeg
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-foot.L
+      humanName: LeftFoot
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-foot.R
+      humanName: RightFoot
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-spine.001
+      humanName: Spine
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-spine.002
+      humanName: Chest
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-neck
+      humanName: Neck
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-head
+      humanName: Head
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-upper_arm.L
+      humanName: LeftUpperArm
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-upper_arm.R
+      humanName: RightUpperArm
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-forearm.L
+      humanName: LeftLowerArm
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-forearm.R
+      humanName: RightLowerArm
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-hand.L
+      humanName: LeftHand
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-hand.R
+      humanName: RightHand
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-toe.L
+      humanName: LeftToes
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-toe.R
+      humanName: RightToes
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: Hair_ch180b_1
+      humanName: LeftEye
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: Hair_ch300_1
+      humanName: RightEye
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: Hair_ch180_2
+      humanName: Jaw
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    - boneName: DEF-spine.003
+      humanName: UpperChest
+      limit:
+        min: {x: 0, y: 0, z: 0}
+        max: {x: 0, y: 0, z: 0}
+        value: {x: 0, y: 0, z: 0}
+        length: 0
+        modified: 0
+    skeleton:
+    - name: Izzy_chanel(Clone)
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Izzy_Malha
+      parentName: Izzy_chanel(Clone)
+      position: {x: -0, y: 0, z: 0}
+      rotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Rig
+      parentName: Izzy_chanel(Clone)
+      position: {x: -0, y: 0, z: 0}
+      rotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
+      scale: {x: 1, y: 1, z: 1}
+    - name: root
+      parentName: Rig
+      position: {x: -0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 1, w: 0.00000004371139}
+      scale: {x: 1, y: 1, z: 1}
+    - name: DEF-hips
+      parentName: root
+      position: {x: -0.000000067790005, y: 0.04366686, z: 0.59011793}
+      rotation: {x: -0.0000000014726318, y: -0.7949832, z: -0.60663146, w: -0.0000000042859707}
+      scale: {x: 1, y: 0.9999999, z: 1}
+    - name: DEF-spine.001
+      parentName: DEF-hips
+      position: {x: -2.0565771e-12, y: 0.114296734, z: -0.00010768231}
+      rotation: {x: -0.0697793, y: 0.0000000052257687, z: 9.634226e-10, w: 0.99756247}
+      scale: {x: 1, y: 1.0000001, z: 1.0000001}
+    - name: DEF-spine.002
+      parentName: DEF-spine.001
+      position: {x: -4.229256e-15, y: 0.10419699, z: -0.00000000119325}
+      rotation: {x: -0.08019599, y: 0.00000009400256, z: -0.000000006875861, w: 0.99677914}
+      scale: {x: 1, y: 1.0000001, z: 1}
+    - name: DEF-spine.003
+      parentName: DEF-spine.002
+      position: {x: -8.326673e-17, y: 0.11861249, z: 0.0000000032596226}
+      rotation: {x: -0.0002788511, y: 2.587456e-11, z: -5.0205014e-11, w: 1}
+      scale: {x: 1, y: 1, z: 0.9999998}
+    - name: DEF-neck
+      parentName: DEF-spine.003
+      position: {x: 9.880985e-15, y: 0.14516018, z: 0.0000000046566067}
+      rotation: {x: 0.10477814, y: -0.00000009570264, z: 0.000000008787146, w: 0.99449563}
+      scale: {x: 1, y: 1, z: 1}
+    - name: DEF-head
+      parentName: DEF-neck
+      position: {x: -1.3433699e-14, y: 0.07751956, z: -0.000000028405331}
+      rotation: {x: -0.080506906, y: 0.00000009372195, z: -0.0000000065741625, w: 0.99675405}
+      scale: {x: 1, y: 0.99999994, z: 0.9999998}
+    - name: Hair_ch60_1
+      parentName: DEF-head
+      position: {x: -0.15988691, y: 0.3871281, z: -0.17106973}
+      rotation: {x: -0.1951657, y: 0.09881508, z: 0.95665616, w: 0.19223669}
+      scale: {x: 1.0000007, y: 1.0000001, z: 1.0000001}
+    - name: Hair_ch60_2
+      parentName: Hair_ch60_1
+      position: {x: 0.000000074505806, y: 0.19497247, z: 0.000000029802322}
+      rotation: {x: -0.036548298, y: -0.25784886, z: 0.29604208, w: 0.9189871}
+      scale: {x: 1, y: 0.99999994, z: 0.9999999}
+    - name: Hair_ch60b_1
+      parentName: DEF-head
+      position: {x: -0.15509032, y: 0.3825308, z: -0.16670273}
+      rotation: {x: -0.19516595, y: 0.098815046, z: 0.9566561, w: 0.19223669}
+      scale: {x: 1.0000002, y: 1.0000001, z: 1}
+    - name: Hair_ch60b_2
+      parentName: Hair_ch60b_1
+      position: {x: 0.000000007450581, y: 0.18912339, z: 0.000000029802322}
+      rotation: {x: -0.036548268, y: -0.25784892, z: 0.29604232, w: 0.918987}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Hair_ch80_1
+      parentName: DEF-head
+      position: {x: -0.19582066, y: 0.3877625, z: -0.12912282}
+      rotation: {x: -0.16763899, y: 0.18786614, z: 0.9535921, w: 0.16512291}
+      scale: {x: 1, y: 1.0000001, z: 0.99999994}
+    - name: Hair_ch80_2
+      parentName: Hair_ch80_1
+      position: {x: 0.000000059604645, y: 0.20136234, z: -0.000000022351742}
+      rotation: {x: -0.15290992, y: -0.23894736, z: 0.28472582, w: 0.91567135}
+      scale: {x: 1, y: 0.9999998, z: 0.99999994}
+    - name: Hair_ch80b_1
+      parentName: DEF-head
+      position: {x: -0.18994606, y: 0.38314614, z: -0.12601426}
+      rotation: {x: -0.16763896, y: 0.18786609, z: 0.9535922, w: 0.16512279}
+      scale: {x: 0.9999998, y: 1.0000001, z: 0.9999999}
+    - name: Hair_ch80b_2
+      parentName: Hair_ch80b_1
+      position: {x: 0.00000009313226, y: 0.1953215, z: 0.000000059604645}
+      rotation: {x: -0.15290995, y: -0.23894724, z: 0.28472587, w: 0.91567135}
+      scale: {x: 1, y: 0.99999994, z: 0.99999994}
+    - name: Hair_ch100_1
+      parentName: DEF-head
+      position: {x: -0.21840957, y: 0.38850123, z: -0.08027465}
+      rotation: {x: -0.107252754, y: 0.25874504, z: 0.95414233, w: 0.105642736}
+      scale: {x: 0.99999964, y: 0.9999997, z: 0.9999991}
+    - name: Hair_ch100_2
+      parentName: Hair_ch100_1
+      position: {x: 0.00000003306195, y: 0.20812032, z: 0.00000006146729}
+      rotation: {x: -0.2538206, y: -0.17996149, z: 0.23175365, w: 0.921672}
+      scale: {x: 1, y: 0.9999999, z: 0.99999994}
+    - name: Hair_ch100b_1
+      parentName: DEF-head
+      position: {x: -0.21185729, y: 0.38386273, z: -0.07863152}
+      rotation: {x: -0.10725236, y: 0.25874507, z: 0.95414233, w: 0.10564265}
+      scale: {x: 1, y: 1, z: 1.0000002}
+    - name: Hair_ch100b_2
+      parentName: Hair_ch100b_1
+      position: {x: -0.0000000041909516, y: 0.2018769, z: 0.00000010430813}
+      rotation: {x: -0.25382045, y: -0.17996135, z: 0.23175406, w: 0.9216719}
+      scale: {x: 1.0000001, y: 0.99999994, z: 1.0000001}
+    - name: Hair_ch120_1
+      parentName: DEF-head
+      position: {x: -0.22611423, y: 0.389294, z: -0.027854057}
+      rotation: {x: -0.0241535, y: 0.30761892, z: 0.95090544, w: 0.023791004}
+      scale: {x: 0.9999999, y: 1.0000002, z: 1.0000004}
+    - name: Hair_ch120_2
+      parentName: Hair_ch120_1
+      position: {x: -0.000000026077032, y: 0.21637599, z: 0.00000005029142}
+      rotation: {x: -0.3374253, y: -0.09926412, z: 0.16584626, w: 0.92129576}
+      scale: {x: 0.99999994, y: 0.99999994, z: 0.9999998}
+    - name: Hair_ch120b_1
+      parentName: DEF-head
+      position: {x: -0.21933082, y: 0.38463172, z: -0.02778355}
+      rotation: {x: -0.02415347, y: 0.30761886, z: 0.9509055, w: 0.023790991}
+      scale: {x: 0.99999994, y: 0.9999999, z: 0.9999999}
+    - name: Hair_ch120b_2
+      parentName: Hair_ch120b_1
+      position: {x: 0.000000011641532, y: 0.20988496, z: -0.000000059138983}
+      rotation: {x: -0.3374254, y: -0.09926421, z: 0.16584629, w: 0.9212957}
+      scale: {x: 1, y: 0.99999994, z: 1}
+    - name: Hair_ch140_1
+      parentName: DEF-head
+      position: {x: -0.21840957, y: 0.39008677, z: 0.024566524}
+      rotation: {x: 0.07156285, y: 0.33267957, z: 0.937675, w: -0.07048888}
+      scale: {x: 1, y: 1.0000002, z: 1}
+    - name: Hair_ch140_2
+      parentName: Hair_ch140_1
+      position: {x: -0.000000039115548, y: 0.22762473, z: 0.000000011175871}
+      rotation: {x: -0.39802012, y: 0.01979485, z: 0.051231027, w: 0.9157312}
+      scale: {x: 1, y: 1, z: 0.99999994}
+    - name: Hair_ch140b_1
+      parentName: DEF-head
+      position: {x: -0.21185729, y: 0.3854007, z: 0.023064414}
+      rotation: {x: 0.071562946, y: 0.33267942, z: 0.93767506, w: -0.07048877}
+      scale: {x: 0.99999994, y: 1.0000002, z: 1.0000004}
+    - name: Hair_ch140b_2
+      parentName: Hair_ch140b_1
+      position: {x: -0.000000024214387, y: 0.22079624, z: -0.000000034458935}
+      rotation: {x: -0.39802, y: 0.019794984, z: 0.051230982, w: 0.9157312}
+      scale: {x: 1, y: 1.0000001, z: 1}
+    - name: Hair_ch160_1
+      parentName: DEF-head
+      position: {x: -0.19582066, y: 0.3908255, z: 0.07341472}
+      rotation: {x: 0.16963978, y: 0.33346894, z: 0.91219544, w: -0.16709389}
+      scale: {x: 1, y: 1, z: 1.0000001}
+    - name: Hair_ch160_2
+      parentName: Hair_ch160_1
+      position: {x: 0.000000007450581, y: 0.24255708, z: 0.000000052154064}
+      rotation: {x: -0.42487484, y: 0.15502164, z: -0.0839059, w: 0.88792425}
+      scale: {x: 1, y: 1.0000001, z: 1.0000001}
+    - name: Hair_ch160b_1
+      parentName: DEF-head
+      position: {x: -0.18994606, y: 0.3861173, z: 0.07044717}
+      rotation: {x: 0.16964005, y: 0.33346888, z: 0.9121954, w: -0.16709383}
+      scale: {x: 0.9999998, y: 1, z: 1}
+    - name: Hair_ch160b_2
+      parentName: Hair_ch160b_1
+      position: {x: -0.000000014901161, y: 0.23528025, z: -0.000000037252903}
+      rotation: {x: -0.42487472, y: 0.15502177, z: -0.08390573, w: 0.8879243}
+      scale: {x: 0.99999994, y: 1, z: 1}
+    - name: Hair_ch180_1
+      parentName: DEF-head
+      position: {x: -0.15988691, y: 0.39145988, z: 0.115361616}
+      rotation: {x: 0.26151612, y: 0.310786, z: 0.87673724, w: -0.25759116}
+      scale: {x: 1, y: 1.0000001, z: 1.0000001}
+    - name: Hair_ch180_2
+      parentName: Hair_ch180_1
+      position: {x: 0.000000036672116, y: 0.26030442, z: -0.0000000088945225}
+      rotation: {x: -0.4092758, y: 0.28933045, z: -0.22590241, w: 0.8353139}
+      scale: {x: 0.9999999, y: 1, z: 0.99999994}
+    - name: Hair_ch180b_1
+      parentName: DEF-head
+      position: {x: -0.15509032, y: 0.38673264, z: 0.11113565}
+      rotation: {x: 0.2615162, y: 0.31078586, z: 0.8767373, w: -0.2575911}
+      scale: {x: 1, y: 0.99999994, z: 1.0000001}
+    - name: Hair_ch180b_2
+      parentName: Hair_ch180b_1
+      position: {x: -0.000000012047046, y: 0.25249535, z: 0.000000076065184}
+      rotation: {x: -0.40927565, y: 0.28933042, z: -0.22590238, w: 0.835314}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Hair_ch200_1
+      parentName: DEF-head
+      position: {x: -0.113057114, y: 0.39194667, z: 0.14754862}
+      rotation: {x: 0.34176132, y: 0.265625, z: 0.8362545, w: -0.3366319}
+      scale: {x: 0.9999997, y: 0.99999994, z: 1}
+    - name: Hair_ch200_2
+      parentName: Hair_ch200_1
+      position: {x: -0.000000011175871, y: 0.27867097, z: 0.00000009685755}
+      rotation: {x: -0.34974334, y: 0.4037482, z: -0.35557252, w: 0.7669649}
+      scale: {x: 1.0000001, y: 1, z: 1.0000001}
+    - name: Hair_ch200b_1
+      parentName: DEF-head
+      position: {x: -0.1096654, y: 0.38720468, z: 0.14235704}
+      rotation: {x: 0.34176126, y: 0.26562497, z: 0.83625454, w: -0.3366318}
+      scale: {x: 0.9999999, y: 0.9999999, z: 1}
+    - name: Hair_ch200b_2
+      parentName: Hair_ch200b_1
+      position: {x: 0.000000022351742, y: 0.27031076, z: 0.000000067055225}
+      rotation: {x: -0.34974337, y: 0.4037481, z: -0.35557246, w: 0.76696503}
+      scale: {x: 0.99999994, y: 0.9999998, z: 0.9999999}
+    - name: Hair_ch220_1
+      parentName: DEF-head
+      position: {x: -0.058522664, y: 0.39225265, z: 0.16778217}
+      rotation: {x: 0.40715298, y: 0.19756912, z: 0.79646605, w: -0.40104222}
+      scale: {x: 1.0000002, y: 1.0000001, z: 0.99999994}
+    - name: Hair_ch220_2
+      parentName: Hair_ch220_1
+      position: {x: -0.000000026077032, y: 0.29511, z: 0.000000007450581}
+      rotation: {x: -0.25401527, y: 0.4875669, z: -0.45702353, w: 0.6992026}
+      scale: {x: 1.0000001, y: 1, z: 1}
+    - name: Hair_ch220b_1
+      parentName: DEF-head
+      position: {x: -0.05676699, y: 0.38750163, z: 0.16198362}
+      rotation: {x: 0.40715316, y: 0.19756907, z: 0.7964659, w: -0.40104225}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Hair_ch220b_2
+      parentName: Hair_ch220b_1
+      position: {x: -0.000000029802322, y: 0.28625673, z: 0.00000008195639}
+      rotation: {x: -0.25401518, y: 0.48756686, z: -0.4570235, w: 0.69920266}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Hair_ch240_1
+      parentName: DEF-head
+      position: {x: 0.0000000024669666, y: 0.39235702, z: 0.1746835}
+      rotation: {x: 0.4537693, y: 0.10346967, z: 0.76394725, w: -0.4469587}
+      scale: {x: 1.0000001, y: 0.99999994, z: 1}
+    - name: Hair_ch240_2
+      parentName: Hair_ch240_1
+      position: {x: 0.00000008195639, y: 0.3078234, z: -0.00000009313226}
+      rotation: {x: -0.12939747, y: 0.53973323, z: -0.52308947, w: 0.646778}
+      scale: {x: 1.0000001, y: 1, z: 1.0000001}
+    - name: Hair_ch240b_1
+      parentName: DEF-head
+      position: {x: 0.0000000024462867, y: 0.38760275, z: 0.16867788}
+      rotation: {x: 0.4537693, y: 0.10346967, z: 0.76394725, w: -0.4469587}
+      scale: {x: 1.0000001, y: 1, z: 1}
+    - name: Hair_ch240b_2
+      parentName: Hair_ch240b_1
+      position: {x: -0, y: 0.29858854, z: -0.00000014156103}
+      rotation: {x: -0.12939748, y: 0.5397333, z: -0.5230895, w: 0.64677787}
+      scale: {x: 1.0000001, y: 1.0000001, z: 1}
+    - name: Hair_ch260_1
+      parentName: DEF-head
+      position: {x: 0.058522675, y: 0.39225265, z: 0.16778216}
+      rotation: {x: 0.47201458, y: -0.023356512, z: 0.74866307, w: -0.46493044}
+      scale: {x: 0.99999994, y: 0.99999994, z: 1}
+    - name: Hair_ch260_2
+      parentName: Hair_ch260_1
+      position: {x: -0.000000048428774, y: 0.3165603, z: 0.00000006891787}
+      rotation: {x: 0.024700139, y: 0.5475664, z: -0.53646195, w: 0.6416927}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Hair_ch260b_1
+      parentName: DEF-head
+      position: {x: 0.056766994, y: 0.38750163, z: 0.16198362}
+      rotation: {x: 0.47201458, y: -0.023356529, z: 0.7486631, w: -0.4649304}
+      scale: {x: 1, y: 1, z: 0.99999994}
+    - name: Hair_ch260b_2
+      parentName: Hair_ch260b_1
+      position: {x: -0.000000018626451, y: 0.30706355, z: -0.00000008288771}
+      rotation: {x: 0.024699997, y: 0.54756635, z: -0.53646183, w: 0.6416929}
+      scale: {x: 0.99999994, y: 0.9999999, z: 0.99999994}
+    - name: Hair_ch280_1
+      parentName: DEF-head
+      position: {x: 0.113057114, y: 0.39194667, z: 0.14754862}
+      rotation: {x: 0.4355526, y: -0.19155653, z: 0.76781875, w: -0.42901564}
+      scale: {x: 1, y: 0.99999994, z: 0.9999998}
+    - name: Hair_ch280_2
+      parentName: Hair_ch280_1
+      position: {x: -0.00000008009374, y: 0.3229209, z: 0.000000022351742}
+      rotation: {x: 0.21592323, y: 0.5140905, z: -0.49724674, w: 0.6647058}
+      scale: {x: 1, y: 0.9999999, z: 1}
+    - name: Hair_ch280b_1
+      parentName: DEF-head
+      position: {x: 0.10966541, y: 0.38720468, z: 0.14235704}
+      rotation: {x: 0.43555263, y: -0.19155657, z: 0.7678188, w: -0.42901552}
+      scale: {x: 1, y: 0.9999999, z: 0.9999998}
+    - name: Hair_ch280b_2
+      parentName: Hair_ch280b_1
+      position: {x: 0.00000009685755, y: 0.31323326, z: -0.000000026077032}
+      rotation: {x: 0.21592306, y: 0.5140905, z: -0.49724683, w: 0.6647058}
+      scale: {x: 1.0000001, y: 1, z: 1}
+    - name: Hair_ch300_1
+      parentName: DEF-head
+      position: {x: 0.15988691, y: 0.39145988, z: 0.115361616}
+      rotation: {x: 0.27673596, y: -0.38895935, z: 0.83536017, w: -0.27258256}
+      scale: {x: 1.0000001, y: 1.0000004, z: 1.0000002}
+    - name: Hair_ch300_2
+      parentName: Hair_ch300_1
+      position: {x: 0.00000016391277, y: 0.32995638, z: -0.000000052154064}
+      rotation: {x: 0.4385785, y: 0.36561725, z: -0.32643333, w: 0.753269}
+      scale: {x: 1.0000001, y: 1.0000002, z: 1}
+    - name: Hair_ch300b_1
+      parentName: DEF-head
+      position: {x: 0.15509032, y: 0.38673264, z: 0.111135654}
+      rotation: {x: 0.27673593, y: -0.3889593, z: 0.8353603, w: -0.2725825}
+      scale: {x: 1, y: 1.0000002, z: 1.0000001}
+    - name: Hair_ch300b_2
+      parentName: Hair_ch300b_1
+      position: {x: 0.000000029802322, y: 0.3200576, z: -0.000000014901161}
+      rotation: {x: 0.4385785, y: 0.36561745, z: -0.32643324, w: 0.75326896}
+      scale: {x: 1, y: 1, z: 1.0000001}
+    - name: Hair_fio0_1
+      parentName: DEF-head
+      position: {x: 0.011517151, y: 0.50440973, z: -0.06176273}
+      rotation: {x: -0.12580189, y: 0.972643, z: 0.15094647, w: 0.12391375}
+      scale: {x: 0.99999994, y: 1.0000001, z: 1.0000001}
+    - name: Hair_fio0_2
+      parentName: Hair_fio0_1
+      position: {x: -0.000000015599653, y: 0.02739441, z: -0.00000006495975}
+      rotation: {x: -0.12681754, y: -0.063070275, z: -0.0486804, w: 0.98872125}
+      scale: {x: 1.0000001, y: 1, z: 0.9999999}
+    - name: Hair_fio1_1
+      parentName: DEF-head
+      position: {x: -0.02085497, y: 0.50279576, z: -0.06901795}
+      rotation: {x: 0.044975325, y: 0.989731, z: 0.12824672, w: -0.044300295}
+      scale: {x: 1, y: 1.0000001, z: 1.0000001}
+    - name: Hair_fio1_2
+      parentName: Hair_fio1_1
+      position: {x: -0.000000014901161, y: 0.026083577, z: -0.000000022584572}
+      rotation: {x: -0.125401, y: 0.037428554, z: 0.036214594, w: 0.9907382}
+      scale: {x: 1, y: 1.0000001, z: 1.0000001}
+    - name: DEF-shoulder.L
+      parentName: DEF-spine.003
+      position: {x: -0.014553308, y: 0.11519804, z: 0.06652413}
+      rotation: {x: -0.608682, y: 0.33584085, z: 0.34758162, w: 0.6292092}
+      scale: {x: 1.0000001, y: 0.99999994, z: 1}
+    - name: DEF-upper_arm.L
+      parentName: DEF-shoulder.L
+      position: {x: 0.02329926, y: 0.17279997, z: -0.0114622265}
+      rotation: {x: 0.18919638, y: -0.68140674, z: 0.18880782, w: 0.6813525}
+      scale: {x: 0.99999994, y: 0.9999999, z: 0.9999998}
+    - name: DEF-forearm.L
+      parentName: DEF-upper_arm.L
+      position: {x: -0.00000009870922, y: 0.18539263, z: -6.548362e-10}
+      rotation: {x: 0.020783482, y: 0.000020705556, z: -0.00000016979034, w: 0.999784}
+      scale: {x: 1, y: 0.9999999, z: 0.99999994}
+    - name: DEF-hand.L
+      parentName: DEF-forearm.L
+      position: {x: -0.000000050150746, y: 0.1841771, z: -0.00000001020652}
+      rotation: {x: -0.010426494, y: 0.00000031295394, z: -0.0000005728583, w: 0.99994564}
+      scale: {x: 1, y: 1.0000001, z: 1}
+    - name: DEF-f_index.01.L
+      parentName: DEF-hand.L
+      position: {x: -0.001351226, y: 0.08099074, z: 0.025248934}
+      rotation: {x: 0.00000023742743, y: -0.70710456, z: 0.00000023742594, w: 0.707109}
+      scale: {x: 1.0000001, y: 1.0000002, z: 1}
+    - name: DEF-f_index.02.L
+      parentName: DEF-f_index.01.L
+      position: {x: 6.039045e-10, y: 0.027492262, z: 0.000000013576319}
+      rotation: {x: 0.0000025356196, y: 0.0000014547397, z: 0.00000019269294, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: DEF-f_index.03.L
+      parentName: DEF-f_index.02.L
+      position: {x: 0.0000000019526851, y: 0.023506965, z: -0.000000022274435}
+      rotation: {x: -0.0000025356196, y: -0.000001360544, z: -0.0000001980807, w: 1}
+      scale: {x: 1, y: 1.0000001, z: 1}
+    - name: DEF-f_middle.01.L
+      parentName: DEF-hand.L
+      position: {x: 0.0002701639, y: 0.08213904, z: 0.004248996}
+      rotation: {x: -0.020196537, y: -0.7068214, z: 0.020197125, w: 0.7068152}
+      scale: {x: 1.0000004, y: 1.0000002, z: 1}
+    - name: DEF-f_middle.02.L
+      parentName: DEF-f_middle.01.L
+      position: {x: -1.6098056e-10, y: 0.028619673, z: -0.0000000032542147}
+      rotation: {x: -0.000000009062408, y: 0.0000014715101, z: -0.0018289997, w: 0.99999833}
+      scale: {x: 0.9999999, y: 0.9999999, z: 1}
+    - name: DEF-f_middle.03.L
+      parentName: DEF-f_middle.02.L
+      position: {x: 0.0000000027912392, y: 0.022931771, z: 0.00000008477538}
+      rotation: {x: 0.0000026029188, y: 0.0000012790911, z: 0.0013647429, w: 0.9999991}
+      scale: {x: 1, y: 0.9999999, z: 1}
+    - name: DEF-f_pinky.01.L
+      parentName: DEF-hand.L
+      position: {x: -0.0010806626, y: 0.07274977, z: -0.03333843}
+      rotation: {x: -0.028654184, y: -0.7065289, z: 0.028654858, w: 0.706523}
+      scale: {x: 1.0000001, y: 1.0000001, z: 1}
+    - name: DEF-f_pinky.02.L
+      parentName: DEF-f_pinky.01.L
+      position: {x: -0.0000000032673597, y: 0.027243998, z: 0.000000012650645}
+      rotation: {x: 0.0000063731563, y: 0.000004859326, z: 0.0010073197, w: 0.9999995}
+      scale: {x: 0.99999976, y: 0.99999976, z: 1}
+    - name: DEF-f_pinky.03.L
+      parentName: DEF-f_pinky.02.L
+      position: {x: 0.0000000036084202, y: 0.018707877, z: 0.00000004986032}
+      rotation: {x: 0.0000000046302904, y: 0.0000032670544, z: -0.0007359073, w: 0.99999976}
+      scale: {x: 1.0000001, y: 1.0000001, z: 1.0000001}
+    - name: DEF-f_ring.01.L
+      parentName: DEF-hand.L
+      position: {x: 0.00006753148, y: 0.08045029, z: -0.013972732}
+      rotation: {x: -0.015224694, y: -0.7069458, z: 0.015225284, w: 0.70693994}
+      scale: {x: 1.0000001, y: 1.0000004, z: 1}
+    - name: DEF-f_ring.02.L
+      parentName: DEF-f_ring.01.L
+      position: {x: 0.000000010024905, y: 0.02657133, z: 0.00000014701936}
+      rotation: {x: 4.3277207e-10, y: 0.00000010163193, z: -0.000014782885, w: 1}
+      scale: {x: 0.9999998, y: 0.99999994, z: 1}
+    - name: DEF-f_ring.03.L
+      parentName: DEF-f_ring.02.L
+      position: {x: 0.000000008532879, y: 0.020891797, z: 0.00000014100993}
+      rotation: {x: 0.0000000087958, y: -1.4381642e-10, z: 0.0012897217, w: 0.99999917}
+      scale: {x: 1, y: 1, z: 1}
+    - name: DEF-thumb.01.L
+      parentName: DEF-hand.L
+      position: {x: -0.015401184, y: 0.018440867, z: 0.027455172}
+      rotation: {x: -0.24523173, y: 0.9374029, z: 0.23912238, w: -0.062910095}
+      scale: {x: 0.9999999, y: 0.9999999, z: 1}
+    - name: DEF-thumb.02.L
+      parentName: DEF-thumb.01.L
+      position: {x: 0.000000093822564, y: 0.030183641, z: -0.000000067055225}
+      rotation: {x: -0.00015226007, y: 0.00007844636, z: -0.000047032358, w: 1}
+      scale: {x: 1.0000001, y: 1.0000001, z: 1}
+    - name: DEF-thumb.03.L
+      parentName: DEF-thumb.02.L
+      position: {x: 0.00000007992571, y: 0.034427926, z: 0.00000004377216}
+      rotation: {x: 0.00027802223, y: -0.000121328514, z: 0.0005156927, w: 0.9999998}
+      scale: {x: 1.0000002, y: 1.0000001, z: 1.0000002}
+    - name: DEF-shoulder.R
+      parentName: DEF-spine.003
+      position: {x: 0.014553284, y: 0.11519804, z: 0.066524126}
+      rotation: {x: -0.6086819, y: -0.3358409, z: -0.3475818, w: 0.6292092}
+      scale: {x: 1, y: 1, z: 1}
+    - name: DEF-upper_arm.R
+      parentName: DEF-shoulder.R
+      position: {x: -0.023299284, y: 0.17279997, z: -0.011462224}
+      rotation: {x: 0.18919532, y: 0.68140703, z: -0.18880676, w: 0.6813528}
+      scale: {x: 1.0000001, y: 0.9999999, z: 0.99999976}
+    - name: DEF-forearm.R
+      parentName: DEF-upper_arm.R
+      position: {x: 0.000000092097864, y: 0.18539263, z: 2.5465852e-11}
+      rotation: {x: 0.020783458, y: -0.000020805901, z: 0.00000023648118, w: 0.999784}
+      scale: {x: 1, y: 1, z: 1}
+    - name: DEF-hand.R
+      parentName: DEF-forearm.R
+      position: {x: -0.00000013456045, y: 0.18417701, z: -0.0000000035506105}
+      rotation: {x: -0.01042646, y: 0.0000013178567, z: 0.0000013905413, w: 0.99994564}
+      scale: {x: 1, y: 1, z: 1}
+    - name: DEF-f_index.01.R
+      parentName: DEF-hand.R
+      position: {x: 0.0013509608, y: 0.08099063, z: 0.025248947}
+      rotation: {x: 0.0000008679414, y: 0.70710355, z: -0.0000008679335, w: 0.70711}
+      scale: {x: 1, y: 1, z: 1}
+    - name: DEF-f_index.02.R
+      parentName: DEF-f_index.01.R
+      position: {x: 1.8962965e-10, y: 0.027492465, z: 0.000000031038923}
+      rotation: {x: 4.190902e-10, y: -0.00000015733437, z: -0.00000028940934, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: DEF-f_index.03.R
+      parentName: DEF-f_index.02.R
+      position: {x: -8.5128704e-10, y: 0.023506956, z: 0.000000026078382}
+      rotation: {x: -2.224566e-12, y: -2.9577306e-14, z: 0.00000031695353, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: DEF-f_middle.01.R
+      parentName: DEF-hand.R
+      position: {x: -0.00027012802, y: 0.08213888, z: 0.004249009}
+      rotation: {x: -0.020195778, y: 0.70682037, z: -0.0201978, w: 0.7068162}
+      scale: {x: 1.0000004, y: 1.0000004, z: 1.0000001}
+    - name: DEF-f_middle.02.R
+      parentName: DEF-f_middle.01.R
+      position: {x: -0.0000000013942554, y: 0.028619785, z: 0.000000047559084}
+      rotation: {x: -0.000000014263079, y: -0.00000012971573, z: 0.0018291413, w: 0.99999833}
+      scale: {x: 0.9999998, y: 1, z: 1}
+    - name: DEF-f_middle.03.R
+      parentName: DEF-f_middle.02.R
+      position: {x: -0.0000000053228177, y: 0.02293163, z: 0.0000001827423}
+      rotation: {x: 0.0000026048833, y: -0.0000026425728, z: -0.0013650049, w: 0.9999991}
+      scale: {x: 0.99999994, y: 0.9999998, z: 1}
+    - name: DEF-f_pinky.01.R
+      parentName: DEF-hand.R
+      position: {x: 0.001080909, y: 0.07274965, z: -0.033338424}
+      rotation: {x: -0.028653426, y: 0.7065279, z: -0.028655449, w: 0.706524}
+      scale: {x: 1, y: 1, z: 1}
+    - name: DEF-f_pinky.02.R
+      parentName: DEF-f_pinky.01.R
+      position: {x: -0.00000001085391, y: 0.027244078, z: 0.000000027077704}
+      rotation: {x: 0.0000063776756, y: -0.000004987798, z: -0.0010070476, w: 0.9999995}
+      scale: {x: 0.9999999, y: 0.9999999, z: 1}
+    - name: DEF-f_pinky.03.R
+      parentName: DEF-f_pinky.02.R
+      position: {x: 0.000000001425633, y: 0.018708114, z: 0.000000049187776}
+      rotation: {x: -0.000009562058, y: 0.000008011735, z: 0.00073564844, w: 0.99999976}
+      scale: {x: 1, y: 1, z: 1}
+    - name: DEF-f_ring.01.R
+      parentName: DEF-hand.R
+      position: {x: -0.00006744612, y: 0.080450155, z: -0.013972721}
+      rotation: {x: -0.015224189, y: 0.70694476, z: -0.015226127, w: 0.70694095}
+      scale: {x: 1, y: 1.0000002, z: 1}
+    - name: DEF-f_ring.02.R
+      parentName: DEF-f_ring.01.R
+      position: {x: 0.000000006337359, y: 0.02657124, z: 0.000000038060257}
+      rotation: {x: -0.0000057056445, y: 0.000004294132, z: 0.000014860165, w: 1}
+      scale: {x: 0.9999998, y: 0.9999999, z: 1}
+    - name: DEF-f_ring.03.R
+      parentName: DEF-f_ring.02.R
+      position: {x: 3.583409e-10, y: 0.020891799, z: 0.000000045916636}
+      rotation: {x: 0.000011420701, y: -0.000008883397, z: -0.0012898399, w: 0.99999917}
+      scale: {x: 1, y: 1.0000001, z: 1}
+    - name: DEF-thumb.01.R
+      parentName: DEF-hand.R
+      position: {x: 0.015401037, y: 0.018440563, z: 0.027455207}
+      rotation: {x: 0.24523224, y: 0.9374026, z: 0.23912244, w: 0.06291255}
+      scale: {x: 1, y: 1.0000001, z: 1}
+    - name: DEF-thumb.02.R
+      parentName: DEF-thumb.01.R
+      position: {x: -0.000000016957529, y: 0.030183703, z: -0.000000054948032}
+      rotation: {x: -0.00015245007, y: -0.00007813761, z: 0.00004721563, w: 1}
+      scale: {x: 0.9999999, y: 0.99999994, z: 0.99999994}
+    - name: DEF-thumb.03.R
+      parentName: DEF-thumb.02.R
+      position: {x: -0.00000007332824, y: 0.034427863, z: -0.00000008242205}
+      rotation: {x: 0.00027821783, y: 0.00012015105, z: -0.000514968, w: 0.9999998}
+      scale: {x: 1, y: 0.9999999, z: 1}
+    - name: Hair_cachecol_1
+      parentName: DEF-spine.003
+      position: {x: -0.076264344, y: 0.11621587, z: -0.11172867}
+      rotation: {x: -0.06940942, y: -0.16191135, z: 0.9817404, w: 0.071783766}
+      scale: {x: 0.9999999, y: 1, z: 1}
+    - name: Hair_cachecol_2
+      parentName: Hair_cachecol_1
+      position: {x: -0.000000022351742, y: 0.09196367, z: -0.00000004284084}
+      rotation: {x: 0.06451872, y: -0.042257946, z: 0.039446447, w: 0.99624074}
+      scale: {x: 0.99999994, y: 1.0000001, z: 1}
+    - name: Hair_lanterna_1
+      parentName: DEF-spine.002
+      position: {x: 0.10894907, y: 0.084988676, z: -0.13310018}
+      rotation: {x: 0.042883407, y: -0.16291693, z: 0.9847103, w: -0.044325918}
+      scale: {x: 0.9999998, y: 0.9999998, z: 0.99999875}
+    - name: DEF-thigh.L
+      parentName: DEF-hips
+      position: {x: -0.07951104, y: 0.022329539, z: 0.04042635}
+      rotation: {x: 0.99167377, y: -0.0000000013260434, z: -0.0000000102119015, w: 0.12877579}
+      scale: {x: 1, y: 0.99999994, z: 1}
+    - name: DEF-shin.L
+      parentName: DEF-thigh.L
+      position: {x: 0.000000005761179, y: 0.27426127, z: -0.0000000012467254}
+      rotation: {x: 0.056348316, y: 0.00013095405, z: 0.0000073886945, w: 0.9984112}
+      scale: {x: 0.9999999, y: 1, z: 0.99999994}
+    - name: DEF-foot.L
+      parentName: DEF-shin.L
+      position: {x: 1.7053026e-10, y: 0.24708271, z: -0.000000003972673}
+      rotation: {x: -0.56499976, y: 0.00031917111, z: -0.0003668197, w: 0.82509094}
+      scale: {x: 1.0000001, y: 0.9999999, z: 0.9999999}
+    - name: DEF-toe.L
+      parentName: DEF-foot.L
+      position: {x: 0.000000002505658, y: 0.14731076, z: 0.000000017869752}
+      rotation: {x: 0.00012608388, y: 0.9699452, z: -0.24332301, w: 0.00050258497}
+      scale: {x: 1, y: 0.9999998, z: 1}
+    - name: DEF-thigh.R
+      parentName: DEF-hips
+      position: {x: 0.07951104, y: 0.022329539, z: 0.040426347}
+      rotation: {x: 0.99167377, y: -0.000000010554585, z: -0.00000000901355, w: 0.12877579}
+      scale: {x: 1, y: 0.99999994, z: 1}
+    - name: DEF-shin.R
+      parentName: DEF-thigh.R
+      position: {x: 0.0000000071310446, y: 0.2742612, z: -0.0000000067859505}
+      rotation: {x: 0.056348324, y: 0.00013095367, z: 0.00000738837, w: 0.9984112}
+      scale: {x: 0.9999999, y: 1, z: 0.99999994}
+    - name: DEF-foot.R
+      parentName: DEF-shin.R
+      position: {x: -0.0000000012573764, y: 0.24708258, z: 3.1468517e-10}
+      rotation: {x: -0.56499994, y: 0.00031886194, z: -0.0003664905, w: 0.8250908}
+      scale: {x: 1.0000001, y: 0.9999999, z: 0.99999994}
+    - name: DEF-toe.R
+      parentName: DEF-foot.R
+      position: {x: -0.0000000024165274, y: 0.14731076, z: -0.000000005689799}
+      rotation: {x: 0.00012606691, y: 0.9699452, z: -0.24332298, w: 0.0005020976}
+      scale: {x: 1, y: 1.0000001, z: 1.0000001}
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+    feetSpacing: 0
+    globalScale: 1
+    rootMotionBoneName: 
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 1
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
+  animationType: 3
+  humanoidOversampling: 1
+  avatarSetup: 1
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 1
+  importBlendShapeDeformPercent: 1
+  remapMaterialsIfMaterialImportModeIsNone: 0
+  additionalBone: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

@@ -35,6 +35,11 @@ Shader "Whiskers/Toon"
         _DetailNormalScale ("Forca do relevo", Range(0, 2)) = 1
         _DetailSwap ("Girar no chao", Float) = 0
         _DetailParallax ("Profundidade no chao (m)", Range(0, 0.08)) = 0
+        [Header(Cabelo (mascara na cor por vertice R))]
+        [Toggle(_HAIR)] _Hair ("Brilho de cabelo", Float) = 0
+        _HairSpecColor ("Cor do brilho", Color) = (1, 0.86, 0.72, 1)
+        _HairSpecCut ("Tamanho do brilho (corte)", Range(0.5, 0.99)) = 0.88
+        _HairShadow ("Sombra do cabelo", Color) = (0.62, 0.42, 0.62, 1)
         [Toggle(_VERTEX_COLOR)] _VertexColor ("Cor por vertice (arvores)", Float) = 0
         _Wind ("Vento (arvores, com cor por vertice)", Range(0, 2)) = 0
         [Header(Chao que vira areia)]
@@ -74,6 +79,7 @@ Shader "Whiskers/Toon"
             #pragma shader_feature_local_fragment _WORLD_DETAIL
             #pragma shader_feature_local_fragment _SAND_BLEND
             #pragma shader_feature_local _VERTEX_COLOR
+            #pragma shader_feature_local _HAIR
             #pragma shader_feature_local_fragment _ALPHATEST_ON
 
             #include "ToonInput.hlsl"
@@ -132,7 +138,7 @@ Shader "Whiskers/Toon"
                 float3 normalOS : NORMAL;
                 float4 tangentOS : TANGENT;
                 float2 uv : TEXCOORD0;
-                #if defined(_VERTEX_COLOR)
+                #if defined(_VERTEX_COLOR) || defined(_HAIR)
                 half4 color : COLOR;
                 #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
@@ -146,7 +152,7 @@ Shader "Whiskers/Toon"
                 half3 normalWS : TEXCOORD2;
                 half4 tangentWS : TEXCOORD3;
                 half fog : TEXCOORD4;
-                #if defined(_VERTEX_COLOR)
+                #if defined(_VERTEX_COLOR) || defined(_HAIR)
                 half3 color : TEXCOORD5;   // copa: sombra interna e luz no topo, assadas no Blender
                 #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
@@ -194,7 +200,7 @@ Shader "Whiskers/Toon"
                 o.positionCS = p.positionCS;
                 o.positionWS = p.positionWS;
                 o.normalWS = n.normalWS;
-                #if defined(_VERTEX_COLOR)
+                #if defined(_VERTEX_COLOR) || defined(_HAIR)
                 o.color = v.color.rgb;
                 #endif
                 o.tangentWS = half4(n.tangentWS, v.tangentOS.w * GetOddNegativeScale());
@@ -302,6 +308,20 @@ Shader "Whiskers/Toon"
                 // Borda de luz suave no lado iluminado (silhueta legivel de cima).
                 half rim = pow(1.0h - saturate(dot(N, V)), 4.0h) * _RimStrength;
                 color += rim * mainLight.color * lit;
+
+                #if defined(_HAIR)
+                {
+                    // Cabelo toon: sombra puxada pro roxo + brilho em faixa que acompanha a luz,
+                    // quebrado pelo relevo dos fios (normal map) = anel de brilho pintado.
+                    half hair = i.color.r;
+                    half3 hs = albedo * mainLight.color * lerp(_HairShadow.rgb, 1.0h, lit) + albedo * SampleSH(N) * ambient;
+                    half nh = dot(N, normalize(mainLight.direction + V));
+                    half spec = smoothstep(_HairSpecCut - 0.015h, _HairSpecCut + 0.015h, nh) * lit;
+                    hs += _HairSpecColor.rgb * mainLight.color * spec * 0.55h;
+                    hs += rim * mainLight.color * lit * 0.8h;   // borda clara contra o fundo
+                    color = lerp(color, hs, hair);
+                }
+                #endif
 
                 #if defined(_ADDITIONAL_LIGHTS)
                 uint count = GetAdditionalLightsCount();

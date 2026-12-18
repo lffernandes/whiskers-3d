@@ -15,6 +15,9 @@ CBUFFER_START(UnityPerMaterial)
     half _RampSmooth;
     half _BumpScale;
     half _RimStrength;
+    half4 _HairSpecColor;
+    half4 _HairShadow;
+    half _HairSpecCut;
     half _AmbientStrength;
     half _PaintStrength;
     half _PaintScale;

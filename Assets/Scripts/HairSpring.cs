@@ -19,6 +19,9 @@ namespace Whiskers
         public Transform head;
         [Tooltip("Ossos tambem animados pelo Animator (rabo do gato): a pose animada vira o repouso a cada frame.")]
         public bool followAnimation;
+        [Tooltip("Brisa: empurrao que oscila devagar com rajadas; cabelo mexe mesmo parada (0 = sem vento).")]
+        public float wind = 1.2f;
+        public Vector3 windDir = new(1f, 0f, 0.35f);
 
         class Node
         {
@@ -27,6 +30,7 @@ namespace Whiskers
             public Vector3 localTipRest;   // ponta (filho) em espaco local do osso, pose de repouso
             public float length;
             public Vector3 tip, prevTip;
+            public float phase;
         }
 
         readonly List<Node> nodes = new();
@@ -39,6 +43,7 @@ namespace Whiskers
                 var child = t.GetChild(0);
                 var n = new Node { bone = t, restLocal = t.localRotation, localTipRest = child.localPosition, length = child.localPosition.magnitude };
                 n.tip = n.prevTip = child.position;
+                n.phase = nodes.Count * 0.9f;   // cada mecha num tempo: nao balancam em bloco
                 nodes.Add(n);
             }
             // Pais antes dos filhos (ordem da hierarquia ja garante isso em GetComponentsInChildren).
@@ -47,6 +52,8 @@ namespace Whiskers
         void LateUpdate()
         {
             float dt = Mathf.Min(Time.deltaTime, 1f / 30f);
+            float tm = Time.time;
+            float gust = Mathf.PerlinNoise(tm * 0.35f, 0.5f);   // rajada lenta comum a todas
             foreach (var n in nodes)
             {
                 if (n.length < 1e-4f) continue;
@@ -56,7 +63,8 @@ namespace Whiskers
 
                 var vel = (n.tip - n.prevTip) * (1f - damping);
                 n.prevTip = n.tip;
-                n.tip += vel + Vector3.down * gravity * dt * dt;
+                float w = wind * (0.4f + gust) * (0.6f + 0.4f * Mathf.Sin(tm * 2.1f + n.phase));
+                n.tip += vel + (Vector3.down * gravity + windDir.normalized * w) * dt * dt;
                 n.tip = Vector3.Lerp(n.tip, restTip, stiffness);
 
                 if (head != null && headRadius > 0f)

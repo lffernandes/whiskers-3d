@@ -75,6 +75,7 @@ namespace Whiskers.EditorTools
             cc.radius = 0.35f;
             izzy.AddComponent<Izzy>();
             izzy.AddComponent<PhotoMode>();
+            izzy.AddComponent<ViewMode>();
             izzy.AddComponent<Whiskbook>();
             izzy.AddComponent<CareMenu>();
             var inv = izzy.AddComponent<Inventory>();
@@ -239,10 +240,11 @@ namespace Whiskers.EditorTools
             tail.bonePrefix = "Tail";
             tail.followAnimation = true;
             tail.headRadius = 0f;
-            tail.stiffness = 0.25f;
+            tail.stiffness = 0.25f; tail.wind = 0f;
             root.AddComponent<CatAnimator>();
             var hc = root.AddComponent<HouseCat>();
             hc.yard = yard;
+            root.AddComponent<Viewable>().title = name;
             return hc;
         }
 
@@ -267,11 +269,12 @@ namespace Whiskers.EditorTools
                 tail.bonePrefix = "Tail";
                 tail.followAnimation = true;
                 tail.headRadius = 0f;
-                tail.stiffness = 0.25f;
+                tail.stiffness = 0.25f; tail.wind = 0f;
                 root.AddComponent<CatAnimator>();
                 var c = root.AddComponent<StreetCat>();
                 c.catName = name;
                 c.temperament = t;
+                root.AddComponent<Viewable>();
                 return root;
             }
             var body = Box("Corpo", m, pos + new Vector3(0f, 0.2f, 0f), new Vector3(0.3f, 0.3f, 0.6f));
@@ -609,7 +612,7 @@ namespace Whiskers.EditorTools
             if (name is "Ground" or "Grama") return ("Grama", 0.25f, 1f);
             if (name.StartsWith("Road")) return ("Paralelepipedo", 0.3f, 0.75f);
             if (name == "Calcada") return ("Calcada", 0.45f, 0.6f);
-            if (name == "MeioFio") return ("Calcada", 0.9f, 0.5f);
+            if (name == "MeioFio") return ("Caminho", 0.6f, 0.9f);   // mesma pedra do caminho das casas
             if (name is "Caminho" or "Pedra") return ("Caminho", 0.6f, 0.9f);
             if (name == "Areia") return ("Areia", 0.5f, 1f);
             if (name == "Rocha") return ("Reboco", 0.9f, 0.6f);

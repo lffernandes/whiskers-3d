@@ -201,9 +201,10 @@ namespace Whiskers
                 Ui.Show(tag, false);
             }
 
-            public void Set(Vector3 world, string iconName, string label, bool withKey = true)
+            public void Set(Vector3 world, string iconName, string label, bool withKey = true, string keyName = "E")
             {
                 Ui.Show(key, withKey);
+                key.text = keyName;
                 SetIcon(icon, iconName);
                 text.text = label;
                 Place(tag, world);

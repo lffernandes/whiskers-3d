@@ -57,7 +57,7 @@ namespace Whiskers
             bool toggle = (kb != null && kb.qKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame);
             var care = GetComponent<CareMenu>();
             var inv = GetComponent<Inventory>();
-            if (toggle && (photo == null || !photo.Active) && (care == null || !care.IsOpen) && (inv == null || !inv.IsOpen) && !Shop.AnyOpen) SetOpen(!Open);
+            if (toggle && !ViewMode.Active && (photo == null || !photo.Active) && (care == null || !care.IsOpen) && (inv == null || !inv.IsOpen) && !Shop.AnyOpen) SetOpen(!Open);
             // Esc / B: volta pra tela inicial; na tela inicial, guarda o celular.
             bool back = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
             if (Open && back) { if (App != "home") Show("home"); else SetOpen(false); }

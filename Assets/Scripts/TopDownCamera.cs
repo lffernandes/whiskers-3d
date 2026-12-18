@@ -39,6 +39,20 @@ namespace Whiskers
             CollectOccluders();
         }
 
+        // Desligada (Ver, modo foto): devolve na hora o que estava translucido, senao fica congelado assim.
+        void OnDisable()
+        {
+            foreach (var kv in fading)
+            {
+                kv.Key.sharedMaterials = kv.Value.opaque;
+                kv.Key.GetPropertyBlock(mpb);
+                mpb.SetFloat(FadeId, 0f);
+                kv.Key.SetPropertyBlock(mpb);
+                kv.Key.shadowCastingMode = kv.Value.shadow;
+            }
+            fading.Clear();
+        }
+
         void LateUpdate()
         {
             if (target == null) return;

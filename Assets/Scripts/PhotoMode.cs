@@ -11,7 +11,7 @@ namespace Whiskers
     // Nota 0-100 = enquadramento + tamanho do gato na foto + estabilidade; obstruido corta a nota.
     public class PhotoMode : MonoBehaviour
     {
-        public struct Photo { public Texture2D image; public string catName; public int score; public StreetCat cat; public bool catHealthy; }
+        public struct Photo { public Texture2D image; public string subject; public string catName; public int score; public StreetCat cat; public bool catHealthy; }
         public static readonly List<Photo> Album = new List<Photo>();
         public const int GoodPhoto = 60;
 
@@ -151,6 +151,19 @@ namespace Whiskers
             return Mathf.RoundToInt(score);
         }
 
+        // Foto do enquadramento atual da camera principal (acao Ver): mesma nota e album do modo foto.
+        public Photo Snap(StreetCat cat, string subject = null)
+        {
+            pendingSubject = subject;
+            cam = Camera.main;
+            LiveCat = cat;
+            LiveScore = cat != null ? Score(cat) : 0;
+            Shoot();
+            return lastShot.Value;
+        }
+
+        string pendingSubject;
+
         public void Shoot()
         {
             const int W = 640, H = 360;
@@ -167,7 +180,8 @@ namespace Whiskers
             RenderTexture.active = prevActive;
             RenderTexture.ReleaseTemporary(rt);
 
-            var photo = new Photo { image = tex, catName = LiveCat != null ? LiveCat.catName : null, score = LiveCat != null ? LiveScore : 0, cat = LiveCat, catHealthy = LiveCat != null && LiveCat.Healthy };
+            var photo = new Photo { subject = pendingSubject, image = tex, catName = LiveCat != null ? LiveCat.catName : null, score = LiveCat != null ? LiveScore : 0, cat = LiveCat, catHealthy = LiveCat != null && LiveCat.Healthy };
+            pendingSubject = null;
             Album.Add(photo);
             lastShot = photo;
             lastShotUntil = Time.unscaledTime + 3f;
@@ -232,7 +246,7 @@ namespace Whiskers
             {
                 var p = lastShot.Value;
                 polaroidImage.style.backgroundImage = p.image;
-                polaroidText.text = p.catName == null ? "Sem gato" : $"{p.catName} · nota {p.score}{(p.score >= GoodPhoto ? "  foto boa!" : "")}";
+                polaroidText.text = p.catName == null ? (p.subject ?? "Sem gato") : $"{p.catName} · nota {p.score}{(p.score >= GoodPhoto ? "  foto boa!" : "")}";
             }
         }
     }

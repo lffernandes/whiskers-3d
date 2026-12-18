@@ -55,10 +55,11 @@ namespace Whiskers.EditorTools
             bool Beach(Vector3 q) => !InIsland(q, 3.6f);   // rua termina onde comeca a areia
             bool Cut(Vector3 q) => Beach(q);
             Ribbon("Via Rua", road, rua, -rua.half, rua.half, 0.01f, Beach, sandFloor: true);   // nas pontas a areia da praia cobre a rua
-            Ribbon("Via Calcada", calcada, rua, rua.half, rua.half + 1.5f, 0.16f, Cut, sandFloor: true);
-            Ribbon("Via Calcada", calcada, rua, -rua.half - 1.5f, -rua.half, 0.16f, Cut, sandFloor: true);
+            // calcada comeca depois do meio-fio: as duas faixas sobrepostas tinham parede no mesmo plano e piscavam
+            Ribbon("Via Calcada", calcada, rua, rua.half + 0.22f, rua.half + 1.5f, 0.16f, Cut, sandFloor: true);
+            Ribbon("Via Calcada", calcada, rua, -rua.half - 1.5f, -rua.half - 0.22f, 0.16f, Cut, sandFloor: true);
             // meio-fio: pedra clara na beira da calcada, um dedo mais alta, marca o degrau da rua
-            var meioFio = Mat("MeioFio", "#B9B2A8");
+            var meioFio = Mat("MeioFio", "#D2C3A8");
             Ribbon("Via Meio-fio", meioFio, rua, rua.half, rua.half + 0.22f, 0.18f, Cut, sandFloor: true);
             Ribbon("Via Meio-fio", meioFio, rua, -rua.half - 0.22f, -rua.half, 0.18f, Cut, sandFloor: true);
             // trilha de areia: mesmo chao da ilha (areia no meio, grama nas bordas, misturando por manchas)
@@ -273,6 +274,9 @@ namespace Whiskers.EditorTools
         {
             var root = new GameObject("Estatua do Rei").transform;
             root.SetPositionAndRotation(c, Quaternion.LookRotation(face));
+            var ver = root.gameObject.AddComponent<Viewable>();
+            ver.title = "Sr. Theodoro I";
+            ver.radius = 4.2f; ver.focusHeight = 2.7f; ver.viewDistance = 7f; ver.viewPitch = 10f;
             var stone = Mat("PedraFonte", "#B8B2AA");
             const float topY = 1.17f;
             Cyl(root, "Pedestal", stone, new Vector3(0f, 0.55f, 0f), new Vector3(1.5f, 0.55f, 1.5f), true);
