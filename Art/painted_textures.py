@@ -111,25 +111,29 @@ def warm(v, amt):
 
 
 # contraste extra por textura: a camera fica a ~20 m, detalhe fraco some na tela
-CONTRAST = {"Grama": 1.9, "Calcada": 1.6, "Reboco": 1.5}
+CONTRAST = {"Patina": 1.0, "Folhagem": 1.5, "Areia": 1.6, "Grama": 1.9, "Calcada": 1.6, "Reboco": 1.5, "Asfalto": 2.2}
 
 
-def save(name, rgb, height, strength):
-    def write(path, data):
-        img = bpy.data.images.new(os.path.basename(path), N, N, alpha=False)
+def save(name, rgb, height, strength, keep_hue=False):
+    def write(path, data, alpha=None):
+        img = bpy.data.images.new(os.path.basename(path), N, N, alpha=alpha is not None)
         img.colorspace_settings.name = "Non-Color"
         px = np.ones((N, N, 4), np.float32)
         px[..., :3] = np.clip(data, 0, 1)
+        if alpha is not None:
+            px[..., 3] = alpha
         img.pixels.foreach_set(px.ravel())
         img.filepath_raw = path
         img.file_format = "PNG"
         img.save()
 
     lum = rgb.mean(axis=2, keepdims=True)
-    rgb = lum + (rgb - lum) * 0.5          # matiz contido: a cor de verdade vem da paleta do material
+    if not keep_hue:
+        rgb = lum + (rgb - lum) * 0.5      # matiz contido: a cor de verdade vem da paleta do material
     rgb = rgb * (0.5 / rgb.mean())         # media no neutro: a paleta nao clareia nem escurece
     rgb = 0.5 + (rgb - 0.5) * CONTRAST.get(name, 1.3)
-    write(os.path.join(OUT, f"{name}_Detail.png"), rgb)
+    hn = (height - height.min()) / max(height.max() - height.min(), 1e-6)
+    write(os.path.join(OUT, f"{name}_Detail.png"), rgb, hn)   # alfa = altura (nivel/parallax no shader)
     k = strength * N / 256.0
     dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 0.5 * k
     dy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 0.5 * k
@@ -142,7 +146,7 @@ def save(name, rgb, height, strength):
 # ---------------------------------------------------------------- pintor de pecas (pedra, tijolo, telha...)
 def paint_pieces(name, cid, inside, joint_w, rng_seed, base_spread=0.16, stroke_angle=0.0, stroke_jitter=0.6,
                  stroke_len=34, stroke_w=7, strokes=2600, bevel=1.0, joint_tone=0.22, warm_spread=1.0,
-                 extra=None, normal=0.8):
+                 extra=None, normal=0.8, height_override=None):
     """cid: id da peca por pixel. inside: 0 na junta -> 1 no miolo da peca (distancia a borda)."""
     rng = np.random.default_rng(rng_seed)
     ids = cid.max() + 1
@@ -166,7 +170,7 @@ def paint_pieces(name, cid, inside, joint_w, rng_seed, base_spread=0.16, stroke_
     canvas = canvas * (1 - joint[..., None]) + np.array([joint_tone + 0.02, joint_tone, joint_tone + 0.03]) * joint[..., None]
     if extra:
         canvas = extra(canvas, joint)
-    save(name, canvas, height, normal)
+    save(name, canvas, height if height_override is None else height_override, normal)
 
 
 # ---------------------------------------------------------------- paralelepipedo irregular (rua) 2 m
@@ -230,14 +234,96 @@ def calcada():
 # ---------------------------------------------------------------- caminho de pedras (portas, praca) 2 m
 def caminho():
     warp = (fbm(6, 2, 41) - 0.5) * 0.02
-    f1, f2, cid = worley(8, 42, 0.9, (X + warp) % 1.0, (Y - warp) % 1.0)
+    f1, f2, cid = worley(7, 42, 0.9, (X + warp) % 1.0, (Y - warp) % 1.0)
     inside = (f2 - f1) * 0.5
+    dome = smooth(0.0, 0.09, inside)                     # pedra abaulada: sobe devagar ate o miolo
+    rng = np.random.default_rng(45)
+    lift = rng.uniform(0.6, 1.0, cid.max() + 1)[cid]     # cada pedra numa altura
 
-    def grass(canvas, joint):
-        gr = joint * (fbm(6, 2, 43) > 0.45)
-        return canvas * (1 - gr[..., None]) + np.array([0.40, 0.56, 0.30]) * gr[..., None]
-    paint_pieces("Caminho", cid, inside, 0.03, 44, base_spread=0.15, stroke_angle=0.0, stroke_jitter=3.1,
-                 stroke_len=28, stroke_w=8, strokes=2600, extra=grass)
+    def life(canvas, joint):
+        ao = (1 - smooth(0.0, 0.05, inside))[..., None]   # sombra na base de cada pedra
+        canvas = canvas * (1 - ao * 0.28)
+        mo = joint * smooth(0.45, 0.6, fbm(6, 3, 43))     # musgo/grama nas juntas
+        canvas = canvas * (1 - mo[..., None]) + np.array([0.38, 0.55, 0.28]) * mo[..., None]
+        edge = smooth(0.02, 0.06, inside) * (1 - smooth(0.06, 0.1, inside)) * smooth(0.55, 0.7, fbm(9, 2, 46))
+        canvas = canvas + np.dstack([-edge * 0.06, edge * 0.05, -edge * 0.06])   # musgo subindo na borda
+        pf1, pf2, _ = worley(48, 47, 1.0)
+        peb = (pf1 < 0.18) * joint * (1 - mo)             # pedrisco claro no fundo da junta
+        return canvas * (1 - peb[..., None] * 0.6) + 0.62 * peb[..., None] * 0.6
+    height_cb = dome * lift
+    paint_pieces("Caminho", cid, inside, 0.035, 44, base_spread=0.17, stroke_angle=0.0, stroke_jitter=3.1,
+                 stroke_len=28, stroke_w=8, strokes=2600, bevel=1.4, joint_tone=0.2, extra=life, normal=1.4,
+                 height_override=height_cb)
+
+
+# ---------------------------------------------------------------- asfalto do estacionamento 4 m
+def asfalto():
+    big = fbm(3, 3, 201)
+    v = 0.52 + (posterize(big, 4, 0.3) - 0.5) * 0.10
+    canvas = warm(v, (big - 0.5) * -1.5)
+    # agregado: pedrinhas claras e escuras
+    f1, _, gid = worley(90, 202, 1.0)
+    rng = np.random.default_rng(203)
+    gt = rng.uniform(-1, 1, gid.max() + 1)[gid]
+    agg = (f1 < 0.33)
+    canvas = canvas + (agg * gt * 0.09)[..., None]
+    # remendo mais escuro e liso, com borda
+    patch = smooth(0.70, 0.72, fbm(2, 2, 204))
+    canvas = canvas * (1 - patch[..., None] * 0.16)
+    # manchas de oleo bem suaves
+    oil = smooth(0.62, 0.8, fbm(4, 2, 205)) * (1 - patch)
+    canvas = canvas * (1 - oil[..., None] * 0.12)
+    # rachaduras com grama brotando
+    c1, c2, _ = worley(4, 206, 1.0)
+    crack = (1 - smooth(0.0, 0.01, c2 - c1)) * (fbm(3, 2, 207) > 0.6)
+    canvas = canvas * (1 - crack[..., None] * 0.5)
+    sprout = crack * (fbm(12, 2, 208) > 0.55)
+    canvas = canvas * (1 - sprout[..., None]) + np.array([0.42, 0.56, 0.3]) * sprout[..., None]
+    def tone(cx, cy, r):
+        t = v[cy, cx] + r.choice([-1, 1]) * r.uniform(0.02, 0.04)
+        return (t, t, t + 0.01)
+    brush(canvas, 1600, 60, 14, 0.0, 3.1, tone, 209, opacity=0.35)
+    height = 0.5 + agg * 0.25 - crack * 0.5 - patch * 0.08
+    save("Asfalto", canvas, height, 0.7)
+
+
+# ---------------------------------------------------------------- tabuas do pier (gastas, pregos, sal) 2 m
+def deck():
+    boards = 6
+    fx = X * boards
+    b = np.floor(fx).astype(int) % boards
+    lx = fx - np.floor(fx)
+    rng = np.random.default_rng(301)
+    seam = rng.random(boards)
+    sy = np.abs(((Y - seam[b]) % 1.0) - 0.5)
+    seg = (((Y - seam[b]) % 1.0) < 0.5).astype(int)
+    cid = b * 2 + seg
+    inside = np.minimum(np.minimum(lx, 1 - lx), (0.5 - sy) * boards) / boards * 6
+    tone = rng.uniform(-1, 1, boards * 2)
+    base = 0.56 + posterize(tone * 0.5 + 0.5, 4, 0.2)[cid] * 0.26 - 0.13
+    wav = (X * boards * 6 + (fbm(3, 3, 302) - 0.5) * 2.5 + cid * 0.41) % 1.0
+    grain = (1 - smooth(0.0, 0.12, np.abs(wav - 0.5))) * 0.08
+    worn = smooth(0.5, 0.75, fbm(4, 3, 303))          # madeira lavada pelo sal: mais clara e fria
+    v = base - grain + worn * 0.07
+    height = smooth(0.0, 0.06, inside) - grain * 0.6
+    v = v + lit_from(height, 6.0) * 0.08
+    canvas = warm(v, 0.5 - worn * 1.2)
+    def stroke_tone(cx, cy, r):
+        t = v[cy, cx] + r.choice([-1, 1]) * r.uniform(0.02, 0.05)
+        return (t + 0.02, t, t - 0.02)
+    brush(canvas, 1800, 80, 5, np.pi / 2, 0.05, stroke_tone, 304, region=cid, opacity=0.45)
+    # pregos: dois por ponta de tabua, escuros com brilho
+    nails = np.zeros((N, N))
+    for k in range(boards):
+        for dy in (-0.035, 0.035):
+            for nx in (0.22, 0.78):
+                cx, cy = (k + nx) / boards, (seam[k] + dy) % 1.0
+                d = np.hypot(((X - cx + 0.5) % 1 - 0.5) * N, ((Y - cy + 0.5) % 1 - 0.5) * N)
+                nails = np.maximum(nails, d < 5)
+    canvas = canvas * (1 - nails[..., None] * 0.55)
+    joint = 1 - smooth(0.02, 0.05, inside)
+    canvas = canvas * (1 - joint[..., None]) + 0.18 * joint[..., None]
+    save("Deck", canvas, height - joint * 0.4, 0.8)
 
 
 # ---------------------------------------------------------------- tijolo 2 m
@@ -382,6 +468,99 @@ def grama():
     save("Grama", canvas, patch * 0.3 + (1 - dirt) * 0.2, 0.4)
 
 
-for fn in (paralelepipedo, calcada, caminho, tijolo, telha, madeira, reboco, grama):
-    fn()
+# ---------------------------------------------------------------- cobre com patina (estatua) 1 m
+def patina():
+    # cobre escovado com manchas; verdete (patina verde) nos cantos e escorrendo pra baixo. Cor propria (keep_hue).
+    big = fbm(3, 4, 401)
+    copper = np.array([0.62, 0.40, 0.27])
+    dark = np.array([0.36, 0.22, 0.15])
+    verd = np.array([0.45, 0.62, 0.55])
+    t = posterize(big, 4, 0.25)
+    canvas = dark[None, None, :] * (1 - t[..., None]) + copper[None, None, :] * t[..., None]
+    # verdete: manchas grandes + alguns escorridos curtos, irregular
+    blot = smooth(0.58, 0.68, fbm(4, 4, 402))
+    streak = smooth(0.8, 0.9, np.sin(X * 23 + fbm(2, 3, 403) * 9) * 0.5 + 0.5) * smooth(0.45, 0.6, fbm(3, 2, 405))
+    v = np.clip(blot + streak * 0.7, 0, 1) * 0.85
+    canvas = canvas * (1 - v[..., None]) + verd[None, None, :] * v[..., None]
+    def tone(cx, cy, r):
+        c = canvas[cy, cx] * r.uniform(0.9, 1.12)
+        return tuple(c)
+    brush(canvas, 1800, 40, 8, np.pi / 2, 0.4, tone, 404, opacity=0.4)
+    save("Patina", canvas, big * 0.4 + v * 0.2, 0.5, keep_hue=True)
+
+
+# ---------------------------------------------------------------- areia da praia e da trilha 2 m
+def areia():
+    # grao fino em dois tons, ondinhas do vento, manchas umidas/secas, conchinhas e pedrinhas
+    big = fbm(3, 3, 501)
+    v = 0.52 + (posterize(big, 4, 0.3) - 0.5) * 0.10
+    canvas = warm(v, (big - 0.5) * 2.0)
+    ripple = np.sin((Y * 1.0 + (fbm(2, 3, 502) - 0.5) * 0.25) * 2 * np.pi * 18)   # ondulacao do vento
+    rip = smooth(0.55, 0.95, ripple) * 0.05 - smooth(0.55, 0.95, -ripple) * 0.03
+    canvas = canvas + (rip * smooth(0.35, 0.6, fbm(3, 2, 503)))[..., None]
+    f1, _, gid = worley(160, 504, 1.0)                                       # graos
+    rng = np.random.default_rng(505)
+    gt = rng.uniform(-1, 1, gid.max() + 1)[gid]
+    canvas = canvas + ((f1 < 0.4) * gt * 0.05)[..., None]
+    # conchinhas (claras, com sombrinha) e pedrinhas escuras, raras
+    s1, _, sid = worley(22, 506, 1.0)
+    pick = rng.random(sid.max() + 1)[sid]
+    shell = (s1 < 0.17) * (pick < 0.15)
+    pebble = (s1 < 0.13) * (pick > 0.92)
+    canvas = canvas * (1 - shell[..., None]) + np.array([0.80, 0.74, 0.70]) * shell[..., None]
+    canvas = canvas * (1 - pebble[..., None] * 0.45)
+    def tone(cx, cy, r):
+        t = v[cy, cx] + r.choice([-1, 1]) * r.uniform(0.02, 0.04)
+        return (t + 0.02, t, t - 0.02)
+    brush(canvas, 1500, 50, 10, 0.0, 3.1, tone, 507, opacity=0.35)
+    save("Areia", canvas, 0.5 + rip * 2 + shell * 0.3 + pebble * 0.3, 0.6)
+
+
+# ---------------------------------------------------------------- folhagem das copas e moitas 2 m
+def folhagem():
+    # centenas de folhas sobrepostas (as de cima por ultimo), cada uma com nervura, lado claro e escuro,
+    # frestas escuras entre elas: a copa le como folhas de verdade, nao massa pintada
+    rng = np.random.default_rng(601)
+    V = np.full((N, N), 0.22)            # fundo = sombra dentro da copa
+    H = np.zeros((N, N))
+    hue = np.zeros((N, N))
+    big = fbm(3, 3, 602)
+    r = 40
+    off = np.arange(-r, r + 1)
+    dx, dy = np.meshgrid(off, off)
+    for i in range(3600):
+        cx, cy = rng.integers(0, N), rng.integers(0, N)
+        a = rng.uniform(0, 2 * np.pi)
+        L = rng.uniform(34, 56)
+        W = L * rng.uniform(0.42, 0.55)
+        u = dx * np.cos(a) + dy * np.sin(a)
+        v = -dx * np.sin(a) + dy * np.cos(a)
+        t = np.clip((u + L / 2) / L, 0, 1)                      # 0 no cabo, 1 na ponta
+        prof = np.sin(np.pi * t) ** 0.8 * (np.abs(u) < L / 2)   # largura ao longo da folha
+        half = W / 2 * prof
+        inside = np.abs(v) < half
+        if not inside.any():
+            continue
+        across = np.where(inside, np.abs(v) / np.maximum(half, 1e-3), 1)
+        side = np.sign(v) * np.sign(np.sin(a) + 0.3)            # metade virada pra luz (cima/esquerda)
+        layer = i / 3600                                        # as de cima ficam mais claras e mais altas
+        tone = 0.44 + 0.2 * layer + rng.uniform(-0.06, 0.06)
+        val = tone + 0.07 * side - 0.1 * across ** 2            # bordas e metade de costas mais escuras
+        val = val - 0.08 * (np.abs(v) < 1.2) * (t > 0.08)       # nervura
+        h = 0.35 + 0.65 * layer + 0.25 * (1 - across ** 2)
+        ys, xs = (cy + off) % N, (cx + off) % N
+        win = np.ix_(ys, xs)
+        V[win] = np.where(inside, val, V[win])
+        H[win] = np.where(inside, h, H[win])
+        hue[win] = np.where(inside, rng.uniform(-1, 1), hue[win])
+    V = V + (big - 0.5) * 0.08
+    canvas = warm(V, hue * 0.6 + (big - 0.5) * 1.5)
+    save("Folhagem", canvas, H, 1.0)
+
+
+ALL = (paralelepipedo, calcada, caminho, tijolo, telha, madeira, reboco, grama, asfalto, deck, patina, areia, folhagem)
+only = sys.argv[sys.argv.index("--") + 2:]   # opcional: so estas (ex.: caminho asfalto deck)
+for fn in ALL:
+    if not only or fn.__name__ in only:
+        fn()
 print("[pint] pronto")

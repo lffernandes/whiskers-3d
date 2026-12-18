@@ -51,6 +51,7 @@ namespace Whiskers
             izzy.Play("Interact");
             izzy.GetComponent<Inventory>().Money += reward;
             phone.AddPost(ownerName, $"A {catName} voltou pra casa! Obrigada, Izzy. Mandei R$ {reward} pra voce.");
+            if (HomeUpgrades.Instance != null) HomeUpgrades.Instance.Grow();
             Debug.Log($"[Owner] {catName} entregue para {ownerName} (+{reward}).");
         }
 

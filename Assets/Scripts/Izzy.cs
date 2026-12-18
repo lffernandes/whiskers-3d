@@ -50,7 +50,9 @@ namespace Whiskers
             InteractPressed = !Frozen && ((kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame));
 
             float speed = IsCrouching ? crouchSpeed : IsRunning ? runSpeed : walkSpeed;
-            Velocity = new Vector3(move.x, 0f, move.y) * speed;
+            // "frente" e pra onde a camera olha (no pier ela vira pro mar)
+            float yaw = Camera.main != null ? Camera.main.transform.eulerAngles.y : 0f;
+            Velocity = Quaternion.Euler(0f, yaw, 0f) * new Vector3(move.x, 0f, move.y) * speed;
             cc.SimpleMove(Velocity);
 
             if (Velocity.sqrMagnitude > 0.01f)

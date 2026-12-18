@@ -15,8 +15,15 @@ namespace Whiskers
         public float pushRadius = 0.7f;
         public Vector4 area = new(-46f, -50f, 46f, 34f);   // xMin, zMin, xMax, zMax
         public Vector4[] exclude;                // retangulos sem grama (rua, calcada, casa...), mesmo formato
+        public Vector2[] inside;                 // contorno (x, z) onde pode ter grama; vazio = area toda
+        public float edgeFade = 3.2f;            // metros pra dentro do contorno em que a grama vai rareando ate sumir
+        public Vector2[] sandPath;               // trilha de areia (pontos em sequencia): grama rareia chegando nela
+        public float sandHalf = 0.9f;
+        public Vector3[] shade;                  // (x, z, raio) embaixo das copas: grama rala, folhas caidas aparecem
         public float density = 16f;               // tufos por m2 antes das clareiras
         public float chunk = 8f;
+        public float fullRange = 14f;            // blocos ate aqui (do alvo da camera) com todos os tufos; depois metade, depois 1/4
+        public float halfRange = 24f;
         public int seed = 1234;
 
         struct Chunk { public Bounds bounds; public Matrix4x4[] tufts; }
@@ -25,11 +32,17 @@ namespace Whiskers
         readonly Plane[] planes = new Plane[6];
         Mesh mesh;
         RenderParams rp;
-        static readonly int PusherId = Shader.PropertyToID("_GrassPusher");
+        static readonly int PushersId = Shader.PropertyToID("_Pushers"), PusherCountId = Shader.PropertyToID("_PusherCount");
+        public float catRadius = 0.45f;
+        readonly Vector4[] pushers = new Vector4[8];
+        readonly List<Transform> cats = new();
+        float catScan;
 
         void Awake()
         {
             mesh = TuftMesh();
+            // Switch/celular (qualidade Mobile): campo menos denso; os tufos maiores seguram o visual
+            if (QualitySettings.names[QualitySettings.GetQualityLevel()] == "Mobile") density *= 0.6f;
             rp = new RenderParams(material) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true, layer = gameObject.layer };
             var rng = new System.Random(seed);
             float R() => (float)rng.NextDouble();
@@ -45,10 +58,14 @@ namespace Whiskers
                     {
                         float x = cx + R() * chunk, z = cz + R() * chunk;
                         if (x > area.z || z > area.w || Inside(near, x, z)) continue;
+                        if (inside != null && inside.Length > 2 && !InPolygon(inside, x, z)) continue;
+                        // chegando na areia (beira da ilha, trilha): cada vez menos tufos e mais baixos
+                        float keep = Thin(x, z);
+                        if (keep <= 0f || R() > keep) continue;
                         // clareiras: menos tufos onde o ruido e baixo (campo natural, nao tapete)
                         if (R() > Mathf.PerlinNoise(x * 0.09f + 31f, z * 0.09f + 17f) * 1.9f) continue;
                         float patch = Mathf.PerlinNoise(x * 0.13f + 100f, z * 0.13f + 100f);
-                        float s = Mathf.Lerp(0.55f, 1.6f, patch * patch) * (0.75f + 0.5f * R());
+                        float s = Mathf.Lerp(0.55f, 1.6f, patch * patch) * (0.75f + 0.5f * R()) * Mathf.Lerp(0.45f, 1f, keep);
                         list.Add(Matrix4x4.TRS(new Vector3(x, 0f, z), Quaternion.Euler(0f, R() * 360f, 0f), new Vector3(s, s * (0.8f + 0.4f * R()), s)));
                     }
                     // RenderMeshInstanced: ate 1023 por chamada
@@ -59,6 +76,69 @@ namespace Whiskers
                             tufts = list.GetRange(k, Mathf.Min(1023, list.Count - k)).ToArray(),
                         });
                 }
+        }
+
+        // Quem abre grama, moita e flor ao passar: a Izzy e os gatos mais perto dela (ate 8 no total).
+        void UpdatePushers(Camera cam)
+        {
+            if (Time.time >= catScan)   // gato nasce e some (resgate, entrega): relista de vez em quando, nao todo quadro
+            {
+                catScan = Time.time + 1f;
+                cats.Clear();
+                foreach (var c in FindObjectsByType<HouseCat>()) cats.Add(c.transform);
+                foreach (var c in FindObjectsByType<StreetCat>()) cats.Add(c.transform);
+            }
+            var focus = pusher != null ? pusher.position : cam.transform.position;
+            int n = 0;
+            if (pusher != null) pushers[n++] = new Vector4(focus.x, focus.y, focus.z, pushRadius);
+            cats.RemoveAll(c => c == null);
+            cats.Sort((a, b) => (a.position - focus).sqrMagnitude.CompareTo((b.position - focus).sqrMagnitude));
+            foreach (var c in cats)
+            {
+                if (n == pushers.Length) break;
+                if (!c.gameObject.activeInHierarchy) continue;
+                var p = c.position;
+                pushers[n++] = new Vector4(p.x, p.y, p.z, catRadius);
+            }
+            Shader.SetGlobalVectorArray(PushersId, pushers);
+            Shader.SetGlobalFloat(PusherCountId, n);
+        }
+
+        // 0 = areia (sem grama), 1 = grama cheia
+        float Thin(float x, float z)
+        {
+            float k = 1f;
+            if (inside != null && inside.Length > 2) k = Mathf.SmoothStep(0f, 1f, EdgeDist(x, z) / edgeFade);
+            if (sandPath != null && sandPath.Length > 1 && k > 0f)
+            {
+                float m = float.MaxValue;
+                foreach (var p in sandPath) m = Mathf.Min(m, (p.x - x) * (p.x - x) + (p.y - z) * (p.y - z));
+                k = Mathf.Min(k, Mathf.SmoothStep(0f, 1f, (Mathf.Sqrt(m) - sandHalf * 0.45f) / 1.8f));
+            }
+            if (shade != null)
+                foreach (var s in shade)
+                {
+                    float d = Vector2.Distance(new Vector2(x, z), new Vector2(s.x, s.y));
+                    if (d < s.z) k = Mathf.Min(k, Mathf.Lerp(0.12f, 1f, Mathf.SmoothStep(0f, 1f, d / s.z)));
+                }
+            return k;
+        }
+
+        // distancia ate a borda do contorno, em grade de 1 m (o contorno tem centenas de lados)
+        readonly Dictionary<(int, int), float> edgeCache = new();
+        float EdgeDist(float x, float z)
+        {
+            var key = (Mathf.FloorToInt(x), Mathf.FloorToInt(z));
+            if (edgeCache.TryGetValue(key, out var d)) return d;
+            var q = new Vector2(key.Item1 + 0.5f, key.Item2 + 0.5f);
+            d = float.MaxValue;
+            for (int i = 0, j = inside.Length - 1; i < inside.Length; j = i++)
+            {
+                var a = inside[j]; var ab = inside[i] - a;
+                float t = Mathf.Clamp01(Vector2.Dot(q - a, ab) / ab.sqrMagnitude);
+                d = Mathf.Min(d, Vector2.Distance(q, a + ab * t));
+            }
+            return edgeCache[key] = d;
         }
 
         static bool Inside(List<Vector4> rects, float x, float z)
@@ -72,13 +152,18 @@ namespace Whiskers
         {
             var cam = Camera.main;
             if (cam == null || material == null) return;
-            if (pusher != null) Shader.SetGlobalVector(PusherId, new Vector4(pusher.position.x, pusher.position.y, pusher.position.z, pushRadius));
+            UpdatePushers(cam);
             GeometryUtility.CalculateFrustumPlanes(cam, planes);
+            var focus = pusher != null ? pusher.position : cam.transform.position;
             foreach (var c in chunks)
                 if (GeometryUtility.TestPlanesAABB(planes, c.bounds))
                 {
+                    // tufos sorteados em ordem aleatoria: desenhar so o comeco da lista rareia por igual
+                    float d = Vector2.Distance(new Vector2(focus.x, focus.z), new Vector2(c.bounds.center.x, c.bounds.center.z));
+                    int n = d < fullRange ? c.tufts.Length : d < halfRange ? c.tufts.Length / 2 : c.tufts.Length / 4;
+                    if (n == 0) continue;
                     rp.worldBounds = c.bounds;
-                    Graphics.RenderMeshInstanced(rp, mesh, 0, c.tufts);
+                    Graphics.RenderMeshInstanced(rp, mesh, 0, c.tufts, n);
                 }
         }
 
@@ -114,6 +199,14 @@ namespace Whiskers
             m.SetNormals(v.ConvertAll(_ => Vector3.up));
             m.bounds = new Bounds(new Vector3(0f, 0.3f, 0f), new Vector3(1.2f, 1f, 1.2f));   // folga pro vento
             return m;
+        }
+
+        static bool InPolygon(Vector2[] poly, float x, float z)
+        {
+            bool c = false;
+            for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
+                if ((poly[i].y > z) != (poly[j].y > z) && x < (poly[j].x - poly[i].x) * (z - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x) c = !c;
+            return c;
         }
     }
 }

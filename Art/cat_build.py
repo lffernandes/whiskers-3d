@@ -20,6 +20,22 @@ CATS = {
     # Gato de rua curioso, noturno: cinza esfumacado, mais peludo, peito cinza claro.
     "Fumaça": dict(base="#868A96", stripe="#6A6E79", stripes=0.18, white="#C8CBD4",
                    white_parts={"peito", "focinho"}, fluff=1.35, build=1.05),
+    # Gatos da Izzy (GDD 13.2), cores da paleta do projeto 2D. Moram no quintal da casa dela.
+    # Theo: laranja gordinho, focinho e peito claros.
+    "Theo": dict(base="#D88A4A", stripe="#B06A30", stripes=0.4, white="#F6E6CF",
+                 white_parts={"peito", "focinho"}, fluff=1.15, build=1.3),
+    # Gael: ruivo claro, patas e peito brancos.
+    "Gael": dict(base="#E8A87C", stripe="#C9844F", stripes=0.5, white="#FBF3E6",
+                 white_parts={"peito", "patas"}, fluff=1.0, build=1.0),
+    # Heitor: cinza liso, ranzinza, peito cinza claro.
+    "Heitor": dict(base="#9CA0A8", stripe="#7E828C", stripes=0.25, white="#D6D8DD",
+                   white_parts={"peito"}, fluff=1.2, build=1.1),
+    # Rei: estatua da Praca dos Gatos (vira cobre na Unity). Bem gordo e peludao; cor so serve de base.
+    "Rei": dict(base="#B87333", stripe="#9A5E28", stripes=0.3, white="#C98A4A",
+                white_parts={"peito", "bochecha"}, fluff=1.7, build=1.75, coon=True),   # maine coon
+    # Graveto: bicolor laranja e branco, magro e energetico.
+    "Graveto": dict(base="#C97A3D", stripe="#A35E2B", stripes=0.55, white="#FBF3E6",
+                    white_parts={"peito", "focinho", "patas", "barriga"}, fluff=0.9, build=0.85),
 }
 
 def lin(h):
@@ -184,8 +200,18 @@ def build_cat(name, cfg):
         tube([bu[0], bl[0], bl[1]], [0.04, 0.03, 0.028], [f"back_upper.{s}", f"back_lower.{s}"], "perna")
         sphere(bp[0].lerp(bp[1], 0.5) + Vector((0, 0, 0.004)), (0.034, 0.044, 0.024), "patas", {f"back_paw.{s}": 1.0})
 
+    coon = cfg.get("coon", False)
+    if coon:
+        # juba de maine coon: gola de pelo em volta do pescoco, descendo no peito
+        for a in range(-3, 4):
+            ang = math.radians(a * 26)
+            sphere((math.sin(ang) * 0.09, -0.17 - math.cos(ang) * 0.03, 0.27 - abs(a) * 0.012),
+                   (0.05, 0.045, 0.07), "peito", {"neck": 0.6, "chest": 0.4})
+        sphere((0, -0.19, 0.16), (0.07, 0.05, 0.06), "peito", {"chest": 1.0})   # babador felpudo
+
     # ---- rabo ----
-    tube(TAIL, [0.03 * fluff, 0.028 * fluff, 0.026 * fluff, 0.024 * fluff, 0.024 * fluff], ["Tail_1", "Tail_2", "Tail_3", "Tail_4"], "rabo", steps=6)
+    tr = 1.6 if coon else 1.0   # coon: rabo bem armado
+    tube(TAIL, [0.03 * fluff * tr, 0.03 * fluff * tr, 0.03 * fluff * tr, 0.028 * fluff * tr, 0.022 * fluff * tr], ["Tail_1", "Tail_2", "Tail_3", "Tail_4"], "rabo", steps=6)
 
     # ---- cabeca grande e rosto ----
     HC = Vector((0, -0.205, 0.35))
@@ -219,6 +245,11 @@ def build_cat(name, cfg):
         o = bpy.context.object; o.scale = (1, 0.5, 1); finish(o, "orelha", {f"ear.{s}": 1.0})
         bpy.ops.mesh.primitive_cone_add(vertices=20, radius1=0.036, radius2=0.006, depth=0.062, location=mid + Vector((0, -0.016, -0.008)), rotation=(0, math.radians(x * -14), 0))
         o = bpy.context.object; o.scale = (1, 0.32, 1); finish(o, "orelha_dentro", {f"ear.{s}": 1.0})
+        if cfg.get("coon"):
+            # tufo de lince na ponta da orelha
+            tip = e0.lerp(e1, 0.95)
+            bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.012, radius2=0.0, depth=0.05, location=tip + Vector((0, 0, 0.02)), rotation=(0, math.radians(x * -10), 0))
+            finish(bpy.context.object, "orelha", {f"ear.{s}": 1.0})
 
     # ---- junta + cor por vertice (pelagem) ----
     WHITE = cfg["white_parts"]

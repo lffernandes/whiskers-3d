@@ -35,7 +35,8 @@ Shader "Whiskers/Grass"
             float _WindSpeed;
         CBUFFER_END
 
-        float4 _GrassPusher;   // global: xyz = pes da Izzy, w = raio (GrassField)
+        float4 _Pushers[8];    // global (GrassField): xyz = pes de quem passa (Izzy, gatos), w = raio
+        float _PusherCount;
 
         struct Attributes
         {
@@ -53,11 +54,16 @@ Shader "Whiskers/Grass"
             float wave = sin(t * 0.8 - dot(origin.xz, dir) * 0.35) * 0.5 + 0.5;
             float flutter = sin(t * 3.1 + origin.x * 1.7 + origin.z * 1.3) * 0.3;
             float2 disp = dir * (wave * 0.9 + flutter) * _WindStrength * bend;
-            // Izzy abre a grama ao passar
-            float2 d = ws.xz - _GrassPusher.xz;
-            float dist = max(length(d), 1e-3);
-            float push = saturate(1.0 - dist / max(_GrassPusher.w, 1e-3)) * step(abs(ws.y - _GrassPusher.y), 1.5);
-            disp += d / dist * push * 0.4 * bend;
+            // Izzy e os gatos abrem a grama ao passar
+            for (int k = 0; k < 8; k++)
+            {
+                if (k >= (int)_PusherCount) break;
+                float4 P = _Pushers[k];
+                float2 d = ws.xz - P.xz;
+                float dist = max(length(d), 1e-3);
+                float push = saturate(1.0 - dist / max(P.w, 1e-3)) * step(abs(ws.y - P.y), 1.5);
+                disp += d / dist * push * 0.4 * bend;
+            }
             ws.xz += disp;
             ws.y -= length(disp) * 0.5 * h;   // fio dobra, nao estica
             return ws;

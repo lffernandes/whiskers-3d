@@ -45,8 +45,9 @@ namespace Whiskers
                     if (c.CurrentState == StreetCat.State.Captured) c.transform.position = izzy.transform.position + Vector3.right;
             }
             GameTime.Instance.SkipToMorning();
-            Say(exhausted ? $"A Izzy ficou cansada e voltou pra casa. Dia {GameTime.Instance.Day}, manhã."
-                          : $"Boa noite! Dia {GameTime.Instance.Day}, manhã.");
+            var dia = $"{GameTime.WeekDay(GameTime.Instance.Day)}, dia {GameTime.Instance.Day}";
+            Say(exhausted ? $"A Izzy ficou cansada e voltou pra casa. {dia}, manhã."
+                          : $"Boa noite! {dia}, manhã.");
         }
 
         void Say(string text)

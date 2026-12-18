@@ -23,6 +23,8 @@ Shader "Whiskers/Toon"
         _OutlineColor ("Cor do contorno", Color) = (0.18, 0.11, 0.1, 1)
         _OutlineWidth ("Largura do contorno (m)", Range(0, 0.03)) = 0.006
         _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
+        [Toggle(_ALPHATEST_ON)] _AlphaClip ("Recortar pelo alfa (raminhos de folha)", Float) = 0
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Lados", Float) = 2
         _Fade ("Sumir (interiores)", Range(0, 1)) = 0
         [Header(Detalhe no mundo (ambiente))]
         [Toggle(_WORLD_DETAIL)] _WorldDetail ("Textura pelo mundo", Float) = 0
@@ -32,6 +34,14 @@ Shader "Whiskers/Toon"
         _DetailStrength ("Forca na cor", Range(0, 1)) = 1
         _DetailNormalScale ("Forca do relevo", Range(0, 2)) = 1
         _DetailSwap ("Girar no chao", Float) = 0
+        _DetailParallax ("Profundidade no chao (m)", Range(0, 0.08)) = 0
+        [Toggle(_VERTEX_COLOR)] _VertexColor ("Cor por vertice (arvores)", Float) = 0
+        _Wind ("Vento (arvores, com cor por vertice)", Range(0, 2)) = 0
+        [Header(Chao que vira areia)]
+        [Toggle(_SAND_BLEND)] _SandBlend ("Misturar areia", Float) = 0
+        [NoScaleOffset] _SandMap ("Areia (detalhe)", 2D) = "grey" {}
+        _SandColor ("Cor da areia", Color) = (0.92, 0.85, 0.69, 1)
+        _SandScale ("Areia: repeticoes por metro", Float) = 0.5
         [HideInInspector] _SrcBlend ("", Float) = 1
         [HideInInspector] _DstBlend ("", Float) = 0
         [HideInInspector] _ZWrite ("", Float) = 1
@@ -47,6 +57,7 @@ Shader "Whiskers/Toon"
             Tags { "LightMode" = "UniversalForward" }
             Blend [_SrcBlend] [_DstBlend]
             ZWrite [_ZWrite]
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma target 3.0
@@ -61,12 +72,16 @@ Shader "Whiskers/Toon"
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #pragma shader_feature_local_fragment _WORLD_DETAIL
+            #pragma shader_feature_local_fragment _SAND_BLEND
+            #pragma shader_feature_local _VERTEX_COLOR
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
 
             #include "ToonInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             TEXTURE2D(_DetailMap); SAMPLER(sampler_DetailMap);
             TEXTURE2D(_DetailNormal);
+            TEXTURE2D(_SandMap); SAMPLER(sampler_SandMap);
 
             // Textura de ambiente pelo mundo (telha, tabua, paralelepipedo...): escala real em qualquer caixa,
             // sem UV. Barato: so a projecao da face dominante (2 leituras), nao as 3 de um triplanar completo.
@@ -79,6 +94,16 @@ Shader "Whiskers/Toon"
                 {
                     uv = _DetailSwap > 0.5h ? posWS.zx : posWS.xz;
                     uv *= _DetailScale;
+                    if (_DetailParallax > 0.0001h)
+                    {
+                        // nivel: pedra/tabua alta "sobe", junta afunda (altura no alfa do detalhe, 2 passos)
+                        float3 V = GetWorldSpaceNormalizeViewDir(posWS);
+                        float2 dir = (_DetailSwap > 0.5h ? V.zx : V.xz) / (V.y + 0.42) * _DetailParallax * _DetailScale;
+                        half h = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).a;
+                        uv += dir * (h - 0.5h) * 0.5;
+                        h = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).a;
+                        uv += dir * (h - 0.5h) * 0.5;
+                    }
                     tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), _DetailNormalScale);
                     N = normalize((_DetailSwap > 0.5h ? half3(tn.y, 0, tn.x) : half3(tn.x, 0, tn.y)) + N);
                 }
@@ -104,6 +129,9 @@ Shader "Whiskers/Toon"
                 float3 normalOS : NORMAL;
                 float4 tangentOS : TANGENT;
                 float2 uv : TEXCOORD0;
+                #if defined(_VERTEX_COLOR)
+                half4 color : COLOR;
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -115,19 +143,57 @@ Shader "Whiskers/Toon"
                 half3 normalWS : TEXCOORD2;
                 half4 tangentWS : TEXCOORD3;
                 half fog : TEXCOORD4;
+                #if defined(_VERTEX_COLOR)
+                half3 color : TEXCOORD5;   // copa: sombra interna e luz no topo, assadas no Blender
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
+
+            float4 _Pushers[8];      // global (GrassField): xyz = pes de quem passa (Izzy, gatos), w = raio
+            float _PusherCount;
 
             Varyings vert(Attributes v)
             {
                 Varyings o = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_TRANSFER_INSTANCE_ID(v, o);
+                #if defined(_VERTEX_COLOR)
+                if (_Wind > 0.001h)
+                {
+                    // vento: a arvore inteira balanca devagar (mais no alto), cada uma no seu tempo;
+                    // as folhas (alfa 1 no vertice) ainda tremem. Fase pela posicao no mundo: rajada passando pelo campo
+                    // (e funciona com lote estatico, que junta as arvores e perde a origem de cada uma). Chao da ilha em y = 0.
+                    // shortcut: sombra e profundidade usam a posicao parada (balanco de poucos cm), animar la se aparecer descolado
+                    float3 ws = TransformObjectToWorld(v.positionOS.xyz);
+                    float hgt = max(0.0, ws.y);
+                    float ph = dot(ws.xz, float2(0.13, 0.19));
+                    float t = _Time.y;
+                    float bend = hgt * hgt / 16.0;
+                    float3 off = float3(sin(t * 0.9 + ph) + 0.4 * sin(t * 2.1 + ph * 1.7), 0, 0.6 * cos(t * 0.7 + ph * 1.3)) * 0.07 * bend;
+                    off += sin(t * 4.5 + dot(ws, float3(3.1, 2.3, 2.7))) * 0.018 * v.color.a * saturate(hgt / 0.6) * float3(1, 0.5, 1);
+                    // moita e flor abrem quando a Izzy ou um gato passa (igual a grama); so perto do chao e so folha (alfa 1)
+                    float low = saturate((1.6 - ws.y) / 0.6) * v.color.a * saturate(hgt / 0.35);
+                    for (int k = 0; k < 8; k++)
+                    {
+                        if (k >= (int)_PusherCount) break;
+                        float4 P = _Pushers[k];
+                        float2 d = ws.xz - P.xz;
+                        float dist = max(length(d), 1e-3);
+                        float pk = saturate(1.0 - dist / (P.w + 0.35)) * low;
+                        off.xz += d / dist * pk * 0.28;
+                        off.y -= pk * 0.1;
+                    }
+                    v.positionOS.xyz += mul((float3x3)GetWorldToObjectMatrix(), off * _Wind);
+                }
+                #endif
                 VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
                 VertexNormalInputs n = GetVertexNormalInputs(v.normalOS, v.tangentOS);
                 o.positionCS = p.positionCS;
                 o.positionWS = p.positionWS;
                 o.normalWS = n.normalWS;
+                #if defined(_VERTEX_COLOR)
+                o.color = v.color.rgb;
+                #endif
                 o.tangentWS = half4(n.tangentWS, v.tangentOS.w * GetOddNegativeScale());
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
                 o.fog = ComputeFogFactor(p.positionCS.z);
@@ -175,7 +241,13 @@ Shader "Whiskers/Toon"
                 UNITY_SETUP_INSTANCE_ID(i);
                 clip(0.999h - _Fade);
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
+                #if defined(_ALPHATEST_ON)
+                clip(tex.a - _Cutoff);
+                #endif
                 half3 albedo = tex.rgb * _BaseColor.rgb;
+                #if defined(_VERTEX_COLOR)
+                albedo *= i.color * 2.0h;   // 0.5 = neutro (cinza no Blender)
+                #endif
 
                 // Pincelada procedural: varia brilho e puxa pro tom quente nas manchas,
                 // mantendo a cor base (paleta nao muda). Forca 0 = desligado.
@@ -189,8 +261,22 @@ Shader "Whiskers/Toon"
                 half3 nTS = SampleNormal(i.uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
                 half3 bit = i.tangentWS.w * cross(i.normalWS, i.tangentWS.xyz);
                 half3 N = normalize(TransformTangentToWorld(nTS, half3x3(i.tangentWS.xyz, bit, i.normalWS)));
+                #if defined(_SAND_BLEND)
+                half3 sandAlb = _SandColor.rgb * SAMPLE_TEXTURE2D(_SandMap, sampler_SandMap, i.positionWS.xz * _SandScale).rgb * 2.0h;
+                #endif
                 #if defined(_WORLD_DETAIL)
                 WorldDetail(i.positionWS, albedo, N);
+                #endif
+                #if defined(_SAND_BLEND)
+                {
+                    // grama -> areia por manchas: areia salpicada no comeco, vai juntando ate cobrir tudo
+                    float2 q = i.positionWS.xz;
+                    half n = (half)(0.55 * PaintNoise(float3(q.x * 1.1, 0.5, q.y * 1.1)) + 0.3 * PaintNoise(float3(q.x * 3.7, 2.5, q.y * 3.7)) + 0.15 * PaintNoise(float3(q.x * 11.0, 4.5, q.y * 11.0)));
+                    half w = saturate(i.uv.x);
+                    half s = smoothstep(n - 0.04h, n + 0.04h, w * 1.25h - 0.12h);
+                    albedo = lerp(albedo, sandAlb, s);
+                    N = normalize(lerp(N, i.normalWS, s));   // areia sem o relevo da grama
+                }
                 #endif
                 half3 V = GetWorldSpaceNormalizeViewDir(i.positionWS);
 
@@ -272,12 +358,13 @@ Shader "Whiskers/Toon"
         {
             Name "ShadowCaster"
             Tags { "LightMode" = "ShadowCaster" }
-            ZWrite On ZTest LEqual ColorMask 0 Cull Back
+            ZWrite On ZTest LEqual ColorMask 0 Cull [_Cull]
             HLSLPROGRAM
             #pragma vertex ShadowPassVertex
             #pragma fragment ShadowPassFragment
             #pragma multi_compile_instancing
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #pragma shader_feature_local _ALPHATEST_ON
             #include "ToonInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
             ENDHLSL
@@ -287,11 +374,12 @@ Shader "Whiskers/Toon"
         {
             Name "DepthOnly"
             Tags { "LightMode" = "DepthOnly" }
-            ZWrite On ColorMask R Cull Back
+            ZWrite On ColorMask R Cull [_Cull]
             HLSLPROGRAM
             #pragma vertex DepthOnlyVertex
             #pragma fragment DepthOnlyFragment
             #pragma multi_compile_instancing
+            #pragma shader_feature_local _ALPHATEST_ON
             #include "ToonInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
             ENDHLSL
@@ -301,11 +389,12 @@ Shader "Whiskers/Toon"
         {
             Name "DepthNormals"
             Tags { "LightMode" = "DepthNormals" }
-            ZWrite On Cull Back
+            ZWrite On Cull [_Cull]
             HLSLPROGRAM
             #pragma vertex DepthNormalsVertex
             #pragma fragment DepthNormalsFragment
             #pragma multi_compile_instancing
+            #pragma shader_feature_local _ALPHATEST_ON
             #include "ToonInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthNormalsPass.hlsl"
             ENDHLSL

@@ -136,7 +136,7 @@ namespace Whiskers
             if (phone == null) Build();
             if (!Open) return;
             var gt = GameTime.Instance;
-            clock.text = gt != null ? $"Dia {gt.Day} · {GameTime.Name(gt.Current)}" : "";
+            clock.text = gt != null ? $"{GameTime.WeekDay(gt.Day)} · {gt.Day} · {GameTime.Name(gt.Current)}" : "";
             var wallet = GetComponent<Inventory>();
             money.text = $"R$ {(wallet != null ? wallet.Money : 0)}";
             // Post novo ou foto nova com o app aberto: redesenha a tela atual.

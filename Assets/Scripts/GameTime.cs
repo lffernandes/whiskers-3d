@@ -63,12 +63,7 @@ namespace Whiskers
             UpdateLight();
             elapsed += Time.deltaTime;
             if (elapsed < periodSeconds) return;
-            if (Current == Period.Noite)
-            {
-                if (home != null) home.Sleep(true);
-                else Advance();
-            }
-            else Advance();
+            Advance();   // shortcut: fim da noite so vira o dia (sem levar a Izzy pra casa); voltar ao fail-soft do GDD §10.2 quando decidir
         }
 
         public void Advance()
@@ -106,6 +101,8 @@ namespace Whiskers
             }
             RenderSettings.ambientLight = Color.Lerp(Hex(a.ambient), Hex(b.ambient), k);
             if (Camera.main != null) Camera.main.backgroundColor = Color.Lerp(Hex(a.sky), Hex(b.sky), k);
+            // neblina um pouco mais clara que o ceu: o mar some num horizonte visivel, em qualquer periodo
+            if (Camera.main != null) RenderSettings.fogColor = Color.Lerp(Camera.main.backgroundColor, Color.white, 0.3f);
 
             bool on = t >= lightsOnAt || t < lightsOffAt;
             if (on != LightsOn)
@@ -136,6 +133,10 @@ namespace Whiskers
         VisualElement clockIcon, barFill, bar;
         Label dayLabel, periodLabel;
 
+        static readonly string[] Week = { "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo" };
+        /// <summary>Dia 1 do jogo e' uma segunda-feira.</summary>
+        public static string WeekDay(int day) => Week[(day - 1) % 7];
+
         void BuildClock()
         {
             var card = Ui.El("card clock");
@@ -157,8 +158,8 @@ namespace Whiskers
             clockIcon.EnableInClassList("icon--honey", icon == "light_mode");
             clockIcon.EnableInClassList("icon--terracotta", icon == "wb_twilight");
             clockIcon.EnableInClassList("icon--lilac", icon == "dark_mode");
-            dayLabel.text = $"Dia {Day}";
-            periodLabel.text = Name(Current);
+            dayLabel.text = WeekDay(Day);   // o periodo ja aparece no simbolo
+            periodLabel.text = Day.ToString();
             Ui.Fill(barFill, 1f - Progress);
             // Fim do periodo: barra fica terracota e pulsa (GDD §15.3).
             bool ending = Progress > 0.85f;
