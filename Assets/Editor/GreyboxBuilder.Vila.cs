@@ -64,6 +64,11 @@ namespace Whiskers.EditorTools
             void Tri(Vector3 p, Vector3 q, Vector3 r, Vector3 n, float up, float uq, float ur)
             {
                 if (Vector3.Dot(Vector3.Cross(q - p, r - p), n) < 0f) { (q, r) = (r, q); (uq, ur) = (ur, uq); }
+                if (sandFloor)   // calcada afunda na areia ate ficar rente: areia por cima, sem degrau na praia
+                {
+                    Vector3 Sink(Vector3 x) { if (x.y > 0.03f) x.y = Mathf.Lerp(x.y, 0.025f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.2f, 0.9f, SandAt(x)))); return x; }
+                    p = Sink(p); q = Sink(q); r = Sink(r);
+                }
                 tris.Add(verts.Count); tris.Add(verts.Count + 1); tris.Add(verts.Count + 2);
                 verts.Add(p); verts.Add(q); verts.Add(r);
                 norms.Add(n); norms.Add(n); norms.Add(n);
@@ -460,7 +465,7 @@ namespace Whiskers.EditorTools
             vaivem.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             vaivem.GetComponent<Renderer>().receiveShadows = false;
             // mar aberto: um quadrado grande em volta (o raso cobre o meio)
-            var sea = MeshObject("Mar", WaterMat(), new List<Vector3> { new(-900f, -0.22f, -900f), new(-900f, -0.22f, 900f), new(900f, -0.22f, 900f), new(900f, -0.22f, -900f) },
+            var sea = MeshObject("Mar", WaterMat(), new List<Vector3> { new(-900f, -0.3f, -900f), new(-900f, -0.3f, 900f), new(900f, -0.3f, 900f), new(900f, -0.3f, -900f) },
                                  new List<int> { 0, 1, 2, 0, 2, 3 }, new List<Vector2> { Vector2.up, Vector2.up, Vector2.up, Vector2.up });
             sea.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             raso.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -468,18 +473,40 @@ namespace Whiskers.EditorTools
             // parede invisivel um pouco antes da agua, dos dois lados (colisao nao depende da face)
             var wv = new List<Vector3>();
             var wt = new List<int>();
-            for (int i = 0; i < N; i++)
+            void Wall(Vector3 a, Vector3 b)
             {
-                Vector3 a = Toward(islandRim[i], -0.4f), b = Toward(islandRim[(i + 1) % N], -0.4f);
-                if (Vector3.Distance((a + b) / 2f, pierStart + pierDir * 1.2f) < 2f) continue;   // passagem do pier
                 int o = wv.Count;
                 wv.Add(a); wv.Add(b); wv.Add(a + Vector3.up * 3f); wv.Add(b + Vector3.up * 3f);
                 wt.AddRange(new[] { o, o + 2, o + 1, o + 1, o + 2, o + 3, o, o + 1, o + 2, o + 1, o + 3, o + 2 });
+            }
+            // passagem do pier: corta so a largura do pier (as bordas dele comecam exatamente onde a parede para)
+            var across = Vector3.Cross(Vector3.up, pierDir).normalized;
+            const float gap = PierHalf + 0.1f;
+            pierWallZ = new[] { float.MaxValue, float.MaxValue };
+            for (int i = 0; i < N; i++)
+            {
+                Vector3 a = Toward(islandRim[i], -0.4f), b = Toward(islandRim[(i + 1) % N], -0.4f);
+                float la = Vector3.Dot(a - pierStart, across), lb = Vector3.Dot(b - pierStart, across);
+                bool near = Mathf.Abs(Vector3.Dot((a + b) / 2f - pierStart, pierDir)) < 6f;
+                if (!near || Mathf.Max(la, lb) <= -gap || Mathf.Min(la, lb) >= gap) { Wall(a, b); continue; }
+                foreach (float edgeL in new[] { -gap, gap })
+                {
+                    if (!(Mathf.Min(la, lb) < edgeL && Mathf.Max(la, lb) > edgeL)) continue;   // este segmento nao cruza esta borda
+                    float tt = Mathf.Clamp01((edgeL - la) / (lb - la));
+                    var cut = Vector3.Lerp(a, b, tt);
+                    int sideI = edgeL < 0f ? 0 : 1;
+                    pierWallZ[sideI] = Mathf.Min(pierWallZ[sideI], Vector3.Dot(cut - pierStart, pierDir));
+                    // pedaco que fica do lado de fora deste corte
+                    if ((la < edgeL) == (edgeL < 0f)) Wall(a, cut); else Wall(cut, b);
+                }
             }
             var wall = MeshObject("Limite", grass, wv, wt, null);
             wall.AddComponent<MeshCollider>().sharedMesh = wall.GetComponent<MeshFilter>().sharedMesh;
             wall.GetComponent<Renderer>().enabled = false;
         }
+
+        const float PierHalf = 1.2f;
+        static float[] pierWallZ = { 1.2f, 1.2f };   // onde a parede da praia cruza cada lado do pier (esquerdo, direito): a borda daquele lado comeca ai
 
         static Vector3 Toward(Vector3 rimPoint, float outward)
         {
@@ -555,31 +582,42 @@ namespace Whiskers.EditorTools
             start = Vector3.zero;   // daqui pra baixo, coordenadas locais do pier
             var deck = Mat("PisoPier", "#B88A5C");
             var post = Mat("Trunk", "#8A6A4F");
-            const float len = 14f, half = 1.2f, ramp = 4f, top = 0.75f;
+            const float len = 14f, half = PierHalf, r0 = -2.5f, ramp = 8f, top = 0.6f;   // rampa comeca na areia (z<0) e sobe devagar
             // altura do piso: rente a areia no comeco, sobe em rampa ate ficar acima da agua
-            float Y(float z) => Mathf.Lerp(0.05f, top, Mathf.Clamp01(z / ramp));
-            float slope = Mathf.Atan2(top - 0.05f, ramp) * Mathf.Rad2Deg;
+            // sai da areia subindo devagar (curva): na linha da agua a lateral da rampa ainda e um degrau que a Izzy sobe (< 0.3 m)
+            float Y(float z) { float u = Mathf.Clamp01((z - r0) / ramp); return Mathf.Lerp(0.05f, top, u * u); }
+            float Ang(float z) => z >= r0 + ramp ? 0f : -Mathf.Atan(2f * (top - 0.05f) * Mathf.Clamp01((z - r0) / ramp) / ramp) * Mathf.Rad2Deg;
             // tabuas soltas uma a uma: altura, largura e giro um pouco diferentes (pier velho, com vida)
-            for (float z = 0f; z < len; z += 0.6f)
+            for (float z = r0; z < len; z += 0.6f)
             {
                 int k = Hash(z, 7f);
                 float zc = z + 0.3f;
                 var t = Part(root, "Tabua", deck, new Vector3((k % 5 - 2) * 0.02f, Y(zc) - 0.05f + (k % 7 - 3) * 0.006f, zc),
                              new Vector3(2 * half + (k % 3) * 0.06f, 0.1f, 0.5f + (k % 4) * 0.015f), false);
-                t.transform.localRotation = Quaternion.Euler((zc < ramp ? -slope : 0f) + (k % 5 - 2) * 0.6f, (k % 7 - 3) * 0.5f, (k % 3 - 1) * 0.5f);
+                t.transform.localRotation = Quaternion.Euler(Ang(zc) + (k % 5 - 2) * 0.6f, (k % 7 - 3) * 0.5f, (k % 3 - 1) * 0.5f);
             }
             // chao de andar (invisivel): rampa + parte reta
-            var walkRamp = Part(root, "Pier rampa", deck, new Vector3(0f, (0.05f + top) / 2f - 0.06f, ramp / 2f), new Vector3(2 * half, 0.12f, ramp / Mathf.Cos(slope * Mathf.Deg2Rad)));
-            walkRamp.transform.localRotation = Quaternion.Euler(-slope, 0f, 0f);
-            walkRamp.GetComponent<Renderer>().enabled = false;
-            var walk = Part(root, "Pier piso", deck, new Vector3(0f, top - 0.06f, (ramp + len) / 2f), new Vector3(2 * half, 0.12f, len - ramp));
+            // rampa em 4 trechos retos seguindo a curva (piso invisivel e vigas)
+            const int segs = 8;
+            void Seg(string name, Material m, float x, float w, float dy, float h, bool col)
+            {
+                for (int k = 0; k < segs; k++)
+                {
+                    float za = r0 + ramp * k / segs, zb = r0 + ramp * (k + 1) / segs;
+                    var a = new Vector3(x, Y(za) + dy, za); var b = new Vector3(x, Y(zb) + dy, zb);
+                    var g = Part(root, name, m, (a + b) / 2f, new Vector3(w, h, (b - a).magnitude + 0.02f), col);
+                    g.transform.localRotation = Quaternion.LookRotation(b - a);
+                    if (col) g.GetComponent<Renderer>().enabled = false;
+                }
+            }
+            Seg("Pier rampa", deck, 0f, 2 * half, -0.06f, 0.12f, true);
+            var walk = Part(root, "Pier piso", deck, new Vector3(0f, top - 0.06f, (r0 + ramp + len) / 2f), new Vector3(2 * half, 0.12f, len - ramp - r0));
             walk.GetComponent<Renderer>().enabled = false;
             // vigas embaixo das tabuas (aparecem nas frestas e nas pontas)
             foreach (float x in new[] { -half + 0.15f, half - 0.15f })
             {
-                var vr = Part(root, "Viga", post, new Vector3(x, (0.05f + top) / 2f - 0.15f, ramp / 2f), new Vector3(0.16f, 0.12f, ramp / Mathf.Cos(slope * Mathf.Deg2Rad)), false);
-                vr.transform.localRotation = Quaternion.Euler(-slope, 0f, 0f);
-                Part(root, "Viga", post, new Vector3(x, top - 0.15f, (ramp + len) / 2f), new Vector3(0.16f, 0.12f, len - ramp), false);
+                Seg("Viga", post, x, 0.16f, -0.15f, 0.12f, false);
+                Part(root, "Viga", post, new Vector3(x, top - 0.15f, (r0 + ramp + len) / 2f), new Vector3(0.16f, 0.12f, len - ramp - r0), false);
             }
             // estacas do fundo ate um pouco acima do piso
             for (float z = 2f; z <= len; z += 3f)
@@ -600,18 +638,17 @@ namespace Whiskers.EditorTools
             aro.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
             Part(root, "Caixote", Mat("Caixote", "#B88A5C"), new Vector3(-half + 0.4f, top + 0.25f, len - 1.2f), new Vector3(0.5f, 0.5f, 0.5f), false);
             // paredes invisiveis dos lados e na ponta (so a partir da areia: pela frente se entra)
+            // a borda comeca bem na linha da parede da praia: fecha o vao sem avancar na areia
             foreach (float x in new[] { -half - 0.1f, half + 0.1f })
-                Part(root, "Pier borda", deck, new Vector3(x, 0.9f, (1.5f + len) / 2f), new Vector3(0.2f, 1.8f, len - 1.5f)).GetComponent<Renderer>().enabled = false;
+            {
+                // a borda e local do pier (x+ = direita); o corte da parede usou o mesmo "across" = Cross(up, pierDir) = direita
+                float z0 = pierWallZ[x < 0f ? 0 : 1];   // nada para dentro da areia: um toco aqui prende a Izzy no canto
+                if (z0 > 50f) z0 = 1.2f;   // parede nao cruzou esse lado: valor padrao
+                Part(root, "Pier borda", deck, new Vector3(x, 0.9f, (z0 + len) / 2f), new Vector3(0.2f, 1.8f, len - z0)).GetComponent<Renderer>().enabled = false;
+            }
             Part(root, "Pier fim", deck, new Vector3(0f, 0.9f, len + 0.1f), new Vector3(2 * half + 0.4f, 1.8f, 0.2f)).GetComponent<Renderer>().enabled = false;
             // barquinho amarrado no fim: a viagem pra floresta e outras cidades sai daqui (ainda nao navega)
-            var boat = new GameObject("Barco").transform;
-            boat.SetParent(root, false);
-            boat.localPosition = new Vector3(half + 1.6f, -0.05f, len - 2.5f);
-            boat.localRotation = Quaternion.Euler(0f, 8f, 0f);
-            var hull = Mat("Barco", "#E3D9C8");
-            Part(boat, "Casco", hull, new Vector3(0f, 0.1f, 0f), new Vector3(1.3f, 0.45f, 3.2f), false);
-            Part(boat, "Faixa", Mat("Correio", "#D95B5B"), new Vector3(0f, 0.3f, 0f), new Vector3(1.32f, 0.1f, 3.22f), false);
-            Part(boat, "Banco", Mat("Banco", "#A9714B"), new Vector3(0f, 0.35f, 0.3f), new Vector3(1.1f, 0.08f, 0.35f), false);
+            Boat(root, new Vector3(half + 1.7f, 0f, len - 3f), top);
             StreetLight(root.TransformPoint(new Vector3(-half + 0.15f, top, len - 0.4f)), 2000);
             foreach (var g in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
                 if (g.name == "Poste_2001") g.transform.SetParent(root, true);

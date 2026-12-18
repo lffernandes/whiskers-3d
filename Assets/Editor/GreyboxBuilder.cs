@@ -144,8 +144,12 @@ namespace Whiskers.EditorTools
 
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
-            cam.fieldOfView = 34f;
-            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.fieldOfView = 45f;   // perspectiva de verdade: fundo encolhe, frente ganha presenca (34 achatava a cena)
+            cam.clearFlags = CameraClearFlags.Skybox;
+            var skyPath = $"{MatDir}/Ceu.mat";
+            var sky = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
+            if (sky == null) { sky = new Material(Shader.Find("Whiskers/Sky")); AssetDatabase.CreateAsset(sky, skyPath); }
+            RenderSettings.skybox = sky;
             cam.backgroundColor = HexColor("#BFE3E8");
             camGo.AddComponent<AudioListener>();
             var follow = camGo.AddComponent<TopDownCamera>();
@@ -214,10 +218,11 @@ namespace Whiskers.EditorTools
         }
 
         // Gato da casa: mesmo modelo/animacao dos gatos de rua, mas so passeia no quintal (HouseCat), nao e' resgatavel.
-        static void HouseCatAt(string name, Bounds yard)
+        static HouseCat HouseCatAt(string name, Bounds yard, string modelName = null)
         {
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{CatSetup.Dir}/{name}.fbx");
-            if (model == null) { Debug.LogWarning($"[Greybox] sem modelo do {name} (rodar Art/cat_build.py)"); return; }
+            modelName ??= name;
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{CatSetup.Dir}/{modelName}.fbx");
+            if (model == null) { Debug.LogWarning($"[Greybox] sem modelo do {modelName} (rodar Art/cat_build.py)"); return null; }
             int k = name.Length;
             var root = new GameObject(name);
             root.transform.SetPositionAndRotation(yard.center + new Vector3((k % 3 - 1) * 1.2f, 0f, (k % 2 - 0.5f) * 1.4f), Quaternion.Euler(0f, k * 70f, 0f));
@@ -227,7 +232,7 @@ namespace Whiskers.EditorTools
             var anim = art.GetComponent<Animator>(); if (anim == null) anim = art.AddComponent<Animator>();
             anim.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(CatSetup.ControllerPath);
             anim.applyRootMotion = false;
-            var toon = AssetDatabase.LoadAssetAtPath<Material>(CatSetup.MaterialPath(name));
+            var toon = AssetDatabase.LoadAssetAtPath<Material>(CatSetup.MaterialPath(modelName));
             if (toon != null)
                 foreach (var r in art.GetComponentsInChildren<Renderer>()) r.sharedMaterial = toon;
             var tail = art.AddComponent<HairSpring>();
@@ -236,7 +241,9 @@ namespace Whiskers.EditorTools
             tail.headRadius = 0f;
             tail.stiffness = 0.25f;
             root.AddComponent<CatAnimator>();
-            root.AddComponent<HouseCat>().yard = yard;
+            var hc = root.AddComponent<HouseCat>();
+            hc.yard = yard;
+            return hc;
         }
 
         static GameObject Cat(string name, Material m, Vector3 pos, StreetCat.Temperament t)
@@ -567,7 +574,7 @@ namespace Whiskers.EditorTools
                 m.SetFloat("_DetailStrength", strength);
                 m.SetFloat("_DetailSwap", name == "RoadAv" ? 1f : 0f);
                 // nivel aparente no chao (parallax): pedra e tabua "saltam", junta afunda
-                m.SetFloat("_DetailParallax", name switch { "Caminho" => 0.035f, "PisoPier" => 0.02f, "Estacionamento" => 0.01f, _ => name.StartsWith("Road") ? 0.025f : 0f });
+                m.SetFloat("_DetailParallax", name switch { "Caminho" => 0.035f, "PisoPier" => 0.02f, "Estacionamento" => 0.01f, "Calcada" => 0.03f, "MeioFio" => 0.015f, _ => name.StartsWith("Road") ? 0.05f : 0f });
                 m.SetFloat("_WorldDetail", 1f);
                 m.EnableKeyword("_WORLD_DETAIL");
             }
@@ -577,7 +584,7 @@ namespace Whiskers.EditorTools
                 m.DisableKeyword("_WORLD_DETAIL");
             }
             // Chao da ilha: grama que vira areia (uv.x = quanto de areia) na beira da praia e na trilha
-            if (name == "Ground")
+            if (name is "Ground" or "Road" or "Calcada" or "MeioFio")   // rua e calcada: areia por cima nas pontas da praia
             {
                 m.EnableKeyword("_SAND_BLEND");
                 m.SetFloat("_SandBlend", 1f);
@@ -610,6 +617,11 @@ namespace Whiskers.EditorTools
             if (name == "PedraFonte") return ("Reboco", 0.8f, 0.7f);
             if (name == "Estacionamento") return ("Asfalto", 0.35f, 1f);
             if (name == "PisoPier") return ("Deck", 0.28f, 0.85f);
+            if (name is "FarolBranco" or "FarolVermelho") return ("Reboco", 0.7f, 0.8f);
+            if (name == "FarolTelhado") return ("Telha", 0.8f, 0.9f);
+            if (name == "FarolFerro") return ("Patina", 1.2f, 0.6f);
+            if (name == "Morro") return ("Folhagem", 0.06f, 0.9f);   // de longe: mata
+            if (name is "Casco0" or "Casco1" or "Casco2") return ("Madeira", 0.6f, 0.6f);   // veleiros; o casco do barco da viagem e pintado
             if (name is "Cerca" or "Caixote") return ("Madeira", 0.8f, 0.7f);
             if (name == "FloorWood") return ("Madeira", 0.5f, 0.8f);
             if (name == "FloorTile") return ("Ceramica", 0.55f, 0.7f);

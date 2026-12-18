@@ -90,6 +90,7 @@ Shader "Whiskers/Toon"
                 half3 a = abs(N);
                 float2 uv;
                 half3 tn;
+                half depthShade = 1.0h;
                 if (a.y >= a.x && a.y >= a.z)
                 {
                     uv = _DetailSwap > 0.5h ? posWS.zx : posWS.xz;
@@ -103,6 +104,8 @@ Shader "Whiskers/Toon"
                         uv += dir * (h - 0.5h) * 0.5;
                         h = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).a;
                         uv += dir * (h - 0.5h) * 0.5;
+                        h = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).a;
+                        depthShade = lerp(0.78h, 1.08h, h);   // o que esta mais baixo (junta, pedra afundada) fica na penumbra
                     }
                     tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), _DetailNormalScale);
                     N = normalize((_DetailSwap > 0.5h ? half3(tn.y, 0, tn.x) : half3(tn.x, 0, tn.y)) + N);
@@ -120,7 +123,7 @@ Shader "Whiskers/Toon"
                     N = normalize(half3(-tn.x * sign(N.z), tn.y, 0) + N);
                 }
                 half3 d = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).rgb;
-                albedo *= lerp(1.0h, d * 2.0h, _DetailStrength);
+                albedo *= lerp(1.0h, d * 2.0h, _DetailStrength) * depthShade;
             }
 
             struct Attributes
@@ -267,6 +270,7 @@ Shader "Whiskers/Toon"
                 #if defined(_WORLD_DETAIL)
                 WorldDetail(i.positionWS, albedo, N);
                 #endif
+                half ambient = _AmbientStrength;
                 #if defined(_SAND_BLEND)
                 {
                     // grama -> areia por manchas: areia salpicada no comeco, vai juntando ate cobrir tudo
@@ -276,6 +280,7 @@ Shader "Whiskers/Toon"
                     half s = smoothstep(n - 0.04h, n + 0.04h, w * 1.25h - 0.12h);
                     albedo = lerp(albedo, sandAlb, s);
                     N = normalize(lerp(N, i.normalWS, s));   // areia sem o relevo da grama
+                    ambient = lerp(ambient, 0.8h, s);          // areia em cima da calcada com a mesma luz do chao da praia
                 }
                 #endif
                 half3 V = GetWorldSpaceNormalizeViewDir(i.positionWS);
@@ -292,7 +297,7 @@ Shader "Whiskers/Toon"
                 half3 color = albedo * mainLight.color * lerp(_ShadowColor.rgb, 1.0h, lit);
 
                 // Luz ambiente do ceu (acompanha o ciclo do dia).
-                color += albedo * SampleSH(N) * _AmbientStrength;
+                color += albedo * SampleSH(N) * ambient;
 
                 // Borda de luz suave no lado iluminado (silhueta legivel de cima).
                 half rim = pow(1.0h - saturate(dot(N, V)), 4.0h) * _RimStrength;

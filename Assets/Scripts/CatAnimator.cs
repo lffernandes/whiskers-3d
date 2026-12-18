@@ -10,6 +10,8 @@ namespace Whiskers
         public float lieAfter = 14f;
         [Tooltip("Abaixo desta Confianca, com a Izzy perto, o gato fica agachado em alerta.")]
         public float alertBelowTrust = 30f;
+        [Tooltip("Pose pedida por quem controla o gato (HouseCat): -1 = automatico. 0 em pe, 1 sentado, 2 deitado, 3 agachado.")]
+        public int poseOverride = -1;
 
         StreetCat cat;
         Animator anim;
@@ -40,6 +42,7 @@ namespace Whiskers
                 else if (stillFor > lieAfter && (cat == null || cat.CurrentState == StreetCat.State.Idle)) pose = 2;
                 else if (stillFor > sitAfter) pose = 1;
             }
+            if (poseOverride >= 0) pose = poseOverride;
             anim.SetFloat("Speed", speed, 0.1f, dt);
             anim.SetInteger("Pose", pose);
         }

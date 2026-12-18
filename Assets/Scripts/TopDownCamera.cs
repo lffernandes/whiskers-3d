@@ -8,11 +8,11 @@ namespace Whiskers
     {
         public Transform target;
         public float pitch = 42f;
-        public float distance = 15f;
+        public float distance = 11f;      // com FOV 45: Izzy do mesmo tamanho que a 15 m com FOV 34
         public float lookHeight = 0.9f;   // mira no peito da Izzy, nao no pe
         [Header("Horizonte: no pier a camera abaixa e vira pro mar aberto (de onde sai o barco)")]
         public Bounds horizonZone = new(Vector3.one * 9999f, Vector3.zero);
-        public float horizonYaw = 90f, horizonPitch = 14f, horizonDistance = 11f;
+        public float horizonYaw = 90f, horizonPitch = 6f, horizonDistance = 8f;   // pitch baixo: farol e ceu cabem na tela
         float k;
         public float smooth = 6f;
 

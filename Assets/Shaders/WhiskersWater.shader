@@ -23,7 +23,7 @@ Shader "Whiskers/Water"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_fog
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Shallow, _Deep, _Foam;
@@ -49,6 +49,21 @@ Shader "Whiskers/Water"
                 return d;
             }
 
+            // F2 - F1 do ruido celular: perto de 0 nas bordas entre celulas (linhas da superficie)
+            float CellEdge(float2 q)
+            {
+                float2 c = floor(q), f = frac(q);
+                float d1 = 8.0, d2 = 8.0;
+                for (int y = -1; y <= 1; y++)
+                    for (int x = -1; x <= 1; x++)
+                    {
+                        float2 o = float2(x, y);
+                        float d = length(o + Hash2(c + o) - f);
+                        if (d < d1) { d2 = d1; d1 = d; } else d2 = min(d2, d);
+                    }
+                return d2 - d1;
+            }
+
             Varyings vert(Attributes v)
             {
                 Varyings o;
@@ -61,33 +76,96 @@ Shader "Whiskers/Water"
                 return o;
             }
 
+            // ondas de verdade: soma de ondas em direcoes diferentes, so a inclinacao (vira normal pra luz)
+            float2 WaveSlope(float2 q, float t)
+            {
+                float2 g = 0;
+                const float4 W[6] = {   // dir.xy, freq, amp*freq
+                    float4(0.80, 0.60, 1.30, 0.13), float4(-0.45, 0.89, 1.70, 0.12), float4(0.20, -0.98, 2.30, 0.11),
+                    float4(0.96, -0.28, 3.10, 0.10), float4(-0.70, -0.71, 4.20, 0.09), float4(0.31, 0.95, 5.50, 0.08) };   // marola de 1 a 5 m
+                [unroll] for (int k = 0; k < 6; k++)
+                {
+                    float ph = dot(W[k].xy, q) * W[k].z + t * (0.9 + 0.35 * k);
+                    g += W[k].xy * cos(ph) * W[k].w;
+                }
+                return g;
+            }
+
             half4 frag(Varyings i) : SV_Target
             {
                 float t = _Time.y * _Speed;
                 float3 p = i.positionWS;
-                half depth = smoothstep(0.0, 0.85, i.uv.y);
-                half3 col = lerp(_Shallow.rgb, _Deep.rgb, depth);
-                // faixas de brilho (toon: liga/desliga, nada de gradiente)
-                float n = sin(p.x * 0.33 + t * 0.7 + sin(p.z * 0.21 + t * 0.4) * 2.2) * sin(p.z * 0.29 - t * 0.55 + sin(p.x * 0.17) * 1.7);
-                col += step(0.86, n) * _Sparkle;
-                // distancia da praia em metros (o mar aberto, uv.y = 1, fica longe de tudo isso)
-                float dm = i.uv.y * _Width;
+                float dm = i.uv.y * _Width;                  // metros ate a praia (mar aberto fica bem longe)
                 float along = sin(p.x * 0.11 + p.z * 0.07) + sin(p.x * 0.05 - p.z * 0.13) * 0.7;
-                // cristas chegando: linhas que andam pra praia, quebradas aos pedacos, mais fortes perto da areia
-                float c = frac(dm * 0.42 + t * 0.55 + along * 0.35);
-                float near = 1.0 - smoothstep(1.5, 6.5, dm);
-                float crest = smoothstep(0.93, 0.985, c) * near;
-                float holes = Cells(p.xz * 2.2 + float2(t * 0.3, 0));
-                crest *= step(0.35 - 0.25 * near, holes);                    // perto da praia a crista e cheia, longe some em pedacos
-                col = lerp(col, lerp(_Shallow.rgb, half3(1, 1, 1), 0.35), smoothstep(0.75, 0.93, c) * near * 0.5);   // face da onda mais clara
-                // beira: espuma grossa de bolhas que respira com as ondas
+
+                // cor por fundura, com manchas largas de fundo (pedra/alga) pra o mar nao ser um bloco so
+                half depth = smoothstep(0.0, 0.85, i.uv.y);
+                half patches = 0.5 + 0.5 * sin(p.x * 0.045 + sin(p.z * 0.06) * 2.0) * sin(p.z * 0.05 + sin(p.x * 0.03) * 1.5);
+                half3 col = lerp(_Shallow.rgb, _Deep.rgb, saturate(depth + (patches - 0.5) * 0.25));
+                // bem na beira da pra ver a areia por baixo
+                col = lerp(half3(0.93, 0.86, 0.66), col, smoothstep(0.0, 2.2, dm) * 0.55 + 0.45);
+
+                // relevo das ondas: perto da praia elas viram frentes que andam pra areia
+                float2 slope = WaveSlope(p.xz, t);
+                // marolinha fina por cima (some de longe: vira chiado)
+                float fine = 1.0 - smoothstep(25.0, 70.0, distance(p, GetCameraPositionWS()));
+                slope += (float2(cos(dot(p.xz, float2(6.1, 2.3)) + t * 2.6), cos(dot(p.xz, float2(-2.7, 5.9)) + t * 2.2)) * float2(0.05, 0.05)
+                       + float2(sin(dot(p.xz, float2(3.3, -7.7)) - t * 3.1), sin(dot(p.xz, float2(8.9, 1.7)) + t * 2.9)) * 0.035) * fine;
+                float front = dm * 0.42 + t * 0.55 + along * 0.35;      // mesmo ritmo das cristas
+                float c = frac(front);
+                float near = 1.0 - smoothstep(1.0, 7.0, dm);
+                // perfil da frente: sobe devagar e cai de uma vez (lado da praia mais inclinado)
+                slope *= 1.0 - near * 0.5;
+                half3 N = normalize(half3(-slope.x, 1.0, -slope.y));
+
+                Light L = GetMainLight();
+                half3 V = GetWorldSpaceNormalizeViewDir(p);
+                half ndl = saturate(dot(N, L.direction));
+                // luz da marola relativa ao mar liso: a hora do sol nao vira manchas grandes
+                half band = saturate(0.5 + (ndl - saturate(L.direction.y)) * 5.0);
+                half face = smoothstep(0.55, 0.85, c) * (1.0 - smoothstep(0.85, 0.9, c)) * near;   // face da onda que vem
+                half3 lit = col * (L.color * (0.86 + 0.2 * band) + SampleSH(half3(0, 1, 0)) * 0.3);
+                lit = lerp(lit, lit * 1.18 + 0.04, face * 0.6);
+                lit *= 1.0 - near * smoothstep(0.88, 1.0, c) * 0.12;  // vale logo atras da crista, mais escuro
+
+                // reflexo do ceu nas beiradas das ondas (fresnel) e brilho do sol em pontinhos
+                half fres = pow(1.0 - saturate(dot(N, V)), 5.0);
+                lit = lerp(lit, SampleSH(half3(0, 1, 0)) * 1.1 + 0.05 * L.color, fres * 0.35);   // brilho do reflexo segue a luz: de noite o mar nao fica mais claro que o ceu
+                half3 H = normalize(L.direction + V);
+                half spec = step(0.985, dot(N, H));
+                lit += spec * L.color * (0.35 + _Sparkle * 3.0);
+
+                // linhas toon da superficie: rede que se deforma e anda (estilo mar desenhado)
+                {
+                    float2 q = p.xz * 0.6;
+                    q += float2(sin(q.y * 1.7 + t * 0.7) + 0.5 * sin(q.y * 3.9 - t * 1.1), cos(q.x * 1.5 + t * 0.6) + 0.5 * cos(q.x * 4.3 + t * 0.9)) * 0.28;   // curva as linhas: sem cara de vidro trincado
+                    q += float2(t * 0.05, t * 0.03);
+                    float e = CellEdge(q);
+                    half lineK = 1.0 - smoothstep(0.012, 0.045, e);
+                    lineK *= 0.5 + 0.5 * sin(q.x * 2.3 + q.y * 1.7 + t * 1.3);           // linhas aparecem e somem aos pedacos
+                    lineK *= smoothstep(0.6, 2.0, dm) * fine;                            // nao em cima da espuma nem no horizonte
+                    lit = lerp(lit, lit * 1.12 + 0.07 * L.color, lineK * 0.6);
+                }
+
+                // causticas no raso: rede de luz que dança no fundo
+                if (dm < 5.0)
+                {
+                    float c1 = Cells(p.xz * 2.4 + float2(t * 0.17, t * 0.11));
+                    float c2 = Cells(p.xz * 2.4 * 1.13 - float2(t * 0.13, -t * 0.09) + 7.3);
+                    half web = 1.0 - smoothstep(0.02, 0.08, abs(c1 - c2));
+                    lit += web * 0.06 * smoothstep(0.2, 0.8, dm) * (1.0 - smoothstep(1.0, 4.0, dm)) * L.color;
+                }
+
+                // espuma: so a crista que esta quebrando perto da areia (quebrada em pedacos), e a beira de bolhas
+                float crest = smoothstep(0.92, 0.975, c) * (1.0 - smoothstep(0.985, 1.0, c)) * (1.0 - smoothstep(0.8, 3.5, dm));
+                float stretch = 0.5 + 0.5 * sin(along * 2.3 + floor(front) * 1.7);       // cada onda quebra num trecho diferente
+                crest *= smoothstep(0.35, 0.6, stretch) * step(0.25, Cells(p.xz * 3.0 + float2(t * 0.3, 0)));
                 float breathe = 0.35 + 0.25 * sin(t * 0.9 + along * 1.7);
                 float bub = Cells(p.xz * 4.5 - float2(0, t * 0.2));
-                half edge = step(dm, breathe) * step(0.18 + dm * 0.9, bub);   // fecha perto da areia, abre em bolhas pra fora
+                half edge = step(dm, breathe) * step(0.18 + dm * 0.9, bub);
                 half foam = max(crest, edge);
-                col = lerp(col, _Foam.rgb, foam);
-                // neblina por pixel: o mar aberto e um quadrado enorme, por vertice ficaria todo enevoado
-                return half4(MixFog(col, ComputeFogFactor(TransformWorldToHClip(p).z)), 1);
+                lit = lerp(lit, _Foam.rgb * (L.color * 0.8 + SampleSH(half3(0, 1, 0)) * 0.4), foam);
+                return half4(MixFog(lit, ComputeFogFactor(TransformWorldToHClip(p).z)), 1);
             }
             ENDHLSL
         }

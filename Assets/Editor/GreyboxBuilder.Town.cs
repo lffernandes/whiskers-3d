@@ -54,13 +54,13 @@ namespace Whiskers.EditorTools
             var calcada = Mat("Calcada", "#E3D9C8");
             bool Beach(Vector3 q) => !InIsland(q, 3.6f);   // rua termina onde comeca a areia
             bool Cut(Vector3 q) => Beach(q);
-            Ribbon("Via Rua", road, rua, -rua.half, rua.half, 0.01f, Beach);
-            Ribbon("Via Calcada", calcada, rua, rua.half, rua.half + 1.5f, 0.16f, Cut);
-            Ribbon("Via Calcada", calcada, rua, -rua.half - 1.5f, -rua.half, 0.16f, Cut);
+            Ribbon("Via Rua", road, rua, -rua.half, rua.half, 0.01f, Beach, sandFloor: true);   // nas pontas a areia da praia cobre a rua
+            Ribbon("Via Calcada", calcada, rua, rua.half, rua.half + 1.5f, 0.16f, Cut, sandFloor: true);
+            Ribbon("Via Calcada", calcada, rua, -rua.half - 1.5f, -rua.half, 0.16f, Cut, sandFloor: true);
             // meio-fio: pedra clara na beira da calcada, um dedo mais alta, marca o degrau da rua
             var meioFio = Mat("MeioFio", "#B9B2A8");
-            Ribbon("Via Meio-fio", meioFio, rua, rua.half, rua.half + 0.22f, 0.18f, Cut);
-            Ribbon("Via Meio-fio", meioFio, rua, -rua.half - 0.22f, -rua.half, 0.18f, Cut);
+            Ribbon("Via Meio-fio", meioFio, rua, rua.half, rua.half + 0.22f, 0.18f, Cut, sandFloor: true);
+            Ribbon("Via Meio-fio", meioFio, rua, -rua.half - 0.22f, -rua.half, 0.18f, Cut, sandFloor: true);
             // trilha de areia: mesmo chao da ilha (areia no meio, grama nas bordas, misturando por manchas)
             Ribbon("Via Trilha do pier", ground, pierPath, -pierPath.half - 0.9f, 0f, 0.02f, null, 0f, 1.25f, false, true);
             Ribbon("Via Trilha do pier", ground, pierPath, 0f, pierPath.half + 0.9f, 0.02f, null, 1.25f, 0f, false, true);
@@ -104,6 +104,16 @@ namespace Whiskers.EditorTools
             taken.Add((praca, 6.2f));
             Praca(praca, leaf, trunk, 0.62f);
             CatSanctuary(praca, 0.62f);
+            // gatos da praca: vivem no anel entre a fonte e os bancos, sempre fazendo alguma coisa (HouseCat)
+            // shortcut: reusam modelos dos gatos da Izzy/estatua ate chegarem os modelos novos
+            foreach (var (n, m) in new[] { ("Bolacha", "Rei"), ("Pipoca", "Heitor"), ("Tigrinho", "Graveto") })
+            {
+                var pc = HouseCatAt(n, new Bounds(praca, Vector3.one * 8f), m);
+                if (pc == null) continue;
+                pc.ringCenter = praca; pc.ringInner = 2.1f; pc.ringOuter = 4.0f;
+                float a0 = n.Length * 1.3f;
+                pc.transform.position = praca + new Vector3(Mathf.Cos(a0), 0.06f, Mathf.Sin(a0)) * 3.1f;   // em cima do piso da praca
+            }
             var praRua = rua.At(best) - praca; praRua.y = 0f;
             KingStatue(praca, (praRua.normalized * 0.35f + Vector3.back).normalized);   // quase de frente pra camera
 
@@ -211,6 +221,7 @@ namespace Whiskers.EditorTools
 
             Scatter(vias, trunk, leaf);
             Palms();
+            Horizon(ground, trunk, leaf);
 
             var mapa = new GameObject("Mapa").transform;
             var bairro = new GameObject("Regiao - Bairro residencial").transform;
@@ -218,7 +229,7 @@ namespace Whiskers.EditorTools
             foreach (var go in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
             {
                 if (before.Contains(go) || go.transform == mapa || go.transform == bairro || go.transform == centro) continue;
-                var region = go.name is "Ground" or "Mar" or "Areia" or "Limite" or "Pier" or "Detalhes" || go.name.StartsWith("Via") ? mapa
+                var region = go.name is "Ground" or "Mar" or "Areia" or "Limite" or "Pier" or "Detalhes" or "Horizonte" || go.name.StartsWith("Via") ? mapa
                            : go.name is "Praca" or "Praca dos Gatos" || go.transform.position.z <= -6f ? centro : bairro;
                 go.transform.SetParent(region, true);
             }
@@ -571,7 +582,8 @@ namespace Whiskers.EditorTools
             {
                 var mf = r.GetComponent<MeshFilter>();
                 bool meshLod = mf != null && mf.sharedMesh != null && mf.sharedMesh.lodCount > 1;   // lote estatico prenderia no LOD 0
-                if (!swaps.Contains(r) && r.GetComponent<TextMesh>() == null && !meshLod)
+                bool moves = r.GetComponentInParent<Drift>() != null;   // barco, boia, feixe do farol
+                if (!swaps.Contains(r) && r.GetComponent<TextMesh>() == null && !meshLod && !moves)
                     GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
                 // miudeza (flor, pedrinha, prego, placa pequena) nao lanca sombra: some da passada de sombra, ninguem nota
                 if (r is ParticleSystemRenderer) { GameObjectUtility.SetStaticEditorFlags(r.gameObject, 0); continue; }
@@ -780,15 +792,52 @@ namespace Whiskers.EditorTools
             var poste = new GameObject($"Poste_{i + 1}");
             poste.transform.position = pos;
             poste.AddComponent<NightLight>();
-            var haste = Cyl(poste.transform, "Haste", Mat("Pole", "#4A4550"), new Vector3(0f, 1.6f, 0f), new Vector3(0.15f, 1.6f, 0.15f), true);
+            // lampiao: base, haste, anel e lanterna (4 colunas, vidro, telhadinho). Apagado = vidro fosco;
+            // aceso = "Brilho*" (vidro quente + lampada) ligados pelo NightLight, que pisca ao acender.
+            var t = poste.transform;
+            var ferro = Mat("Pole", "#3E3B47");
+            Cyl(t, "Base", ferro, new Vector3(0f, 0.15f, 0f), new Vector3(0.34f, 0.15f, 0.34f));
+            Cyl(t, "Base topo", ferro, new Vector3(0f, 0.36f, 0f), new Vector3(0.22f, 0.06f, 0.22f));
+            Cyl(t, "Haste", ferro, new Vector3(0f, 1.65f, 0f), new Vector3(0.12f, 1.3f, 0.12f), true);
+            Cyl(t, "Anel", ferro, new Vector3(0f, 2.95f, 0f), new Vector3(0.22f, 0.04f, 0.22f));
+            Cyl(t, "Prato", ferro, new Vector3(0f, 3.04f, 0f), new Vector3(0.4f, 0.03f, 0.4f));
+            foreach (var (x, z) in new[] { (-0.17f, -0.17f), (0.17f, -0.17f), (-0.17f, 0.17f), (0.17f, 0.17f) })
+                Part(t, "Coluna", ferro, new Vector3(x, 3.33f, z), new Vector3(0.045f, 0.56f, 0.045f), false);
+            // lampada apagada la dentro, vista pelo vidro de dia (a acesa "Brilho" cobre de noite)
+            var apagada = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            apagada.name = "Lampada";
+            Object.DestroyImmediate(apagada.GetComponent<Collider>());
+            apagada.GetComponent<Renderer>().sharedMaterial = Mat("LampadaApagada", "#E6E1D6");
+            apagada.transform.SetParent(t, false);
+            apagada.transform.localPosition = new Vector3(0f, 3.28f, 0f);
+            apagada.transform.localScale = Vector3.one * 0.17f;
+            var vidro = AssetDatabase.LoadAssetAtPath<Material>($"{MatDir}/VidroLampiao.mat");
+            if (vidro == null || vidro.shader.name != "Whiskers/Glass")
+            {
+                if (vidro != null) AssetDatabase.DeleteAsset($"{MatDir}/VidroLampiao.mat");
+                vidro = new Material(Shader.Find("Whiskers/Glass"));
+                AssetDatabase.CreateAsset(vidro, $"{MatDir}/VidroLampiao.mat");
+            }
+            var vg = Part(t, "Vidro", vidro, new Vector3(0f, 3.33f, 0f), new Vector3(0.32f, 0.52f, 0.32f), false);
+            vg.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Part(t, "Brilho vidro", MatUnlit("GlowVidro", "#FFDA94"), new Vector3(0f, 3.33f, 0f), new Vector3(0.33f, 0.53f, 0.33f), false);
             var bulbo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             bulbo.name = "Brilho";
             Object.DestroyImmediate(bulbo.GetComponent<Collider>());
-            bulbo.GetComponent<Renderer>().sharedMaterial = MatUnlit("Glow", "#FFD58A");
-            bulbo.transform.SetParent(poste.transform, false);
+            bulbo.GetComponent<Renderer>().sharedMaterial = MatUnlit("Glow", "#FFF2CF");
+            bulbo.transform.SetParent(t, false);
             bulbo.transform.localPosition = new Vector3(0f, 3.3f, 0f);
-            bulbo.transform.localScale = Vector3.one * 0.4f;
-            var luz = PointLight(poste.transform, "Luz", "#FFC978", new Vector3(0f, 3f, 0f), 4f, 7f);
+            bulbo.transform.localScale = Vector3.one * 0.36f;   // fura o vidro aceso: lampada mais clara no miolo
+            Part(t, "Tampa", ferro, new Vector3(0f, 3.62f, 0f), new Vector3(0.44f, 0.05f, 0.44f), false);
+            Cone(t, "Telhado", ferro, new Vector3(0f, 3.64f, 0f), 0.33f, 0.3f, 4).transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            var ponta = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ponta.name = "Ponteira";
+            Object.DestroyImmediate(ponta.GetComponent<Collider>());
+            ponta.GetComponent<Renderer>().sharedMaterial = ferro;
+            ponta.transform.SetParent(t, false);
+            ponta.transform.localPosition = new Vector3(0f, 3.98f, 0f);
+            ponta.transform.localScale = Vector3.one * 0.09f;
+            var luz = PointLight(t, "Luz", "#FFC978", new Vector3(0f, 3.0f, 0f), 7f, 8f);
             luz.enabled = false;
         }
 

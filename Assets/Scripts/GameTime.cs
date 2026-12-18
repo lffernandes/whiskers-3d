@@ -102,7 +102,21 @@ namespace Whiskers
             RenderSettings.ambientLight = Color.Lerp(Hex(a.ambient), Hex(b.ambient), k);
             if (Camera.main != null) Camera.main.backgroundColor = Color.Lerp(Hex(a.sky), Hex(b.sky), k);
             // neblina um pouco mais clara que o ceu: o mar some num horizonte visivel, em qualquer periodo
-            if (Camera.main != null) RenderSettings.fogColor = Color.Lerp(Camera.main.backgroundColor, Color.white, 0.3f);
+            // a noite o clareado quase some: neblina branca deixava mar, morros e ceu cinza-claros
+            float nightK = sun != null ? 1f - Mathf.InverseLerp(0.15f, 0.6f, sun.intensity) : 0f;
+            if (Camera.main != null) RenderSettings.fogColor = Color.Lerp(Camera.main.backgroundColor, Color.white, Mathf.Lerp(0.3f, 0.05f, nightK));
+            // ceu (Whiskers/Sky): horizonte = neblina, alto = cor do periodo mais funda
+            var skyCol = Color.Lerp(Hex(a.sky), Hex(b.sky), k);
+            Shader.SetGlobalColor(SkyHorizonId, RenderSettings.fogColor.linear);   // SetGlobalColor nao converte: sem .linear o ceu saia claro (cinza de noite)
+            Color.RGBToHSV(skyCol, out float hh, out float ss, out float vv);
+            Shader.SetGlobalColor(SkyTopId, Color.HSVToRGB(hh, Mathf.Min(1f, ss * 1.5f + 0.08f), vv * 0.82f).linear);
+            if (sun != null)
+            {
+                float night = 1f - Mathf.InverseLerp(0.15f, 0.6f, sun.intensity);
+                var dir = -sun.transform.forward;
+                Shader.SetGlobalVector(SkySunDirId, new Vector4(dir.x, dir.y, dir.z, night));
+                Shader.SetGlobalColor(SkySunColorId, sun.color.linear);
+            }
 
             bool on = t >= lightsOnAt || t < lightsOffAt;
             if (on != LightsOn)
@@ -124,6 +138,9 @@ namespace Whiskers
             PeriodChanged?.Invoke(Current);
             Debug.Log($"[GameTime] Dia {Day} - {Current}");
         }
+
+        static readonly int SkyHorizonId = Shader.PropertyToID("_SkyHorizon"), SkyTopId = Shader.PropertyToID("_SkyTop"),
+                            SkySunDirId = Shader.PropertyToID("_SkySunDir"), SkySunColorId = Shader.PropertyToID("_SkySunColor");
 
         static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.magenta;
 

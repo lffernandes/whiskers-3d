@@ -146,7 +146,7 @@ def save(name, rgb, height, strength, keep_hue=False):
 # ---------------------------------------------------------------- pintor de pecas (pedra, tijolo, telha...)
 def paint_pieces(name, cid, inside, joint_w, rng_seed, base_spread=0.16, stroke_angle=0.0, stroke_jitter=0.6,
                  stroke_len=34, stroke_w=7, strokes=2600, bevel=1.0, joint_tone=0.22, warm_spread=1.0,
-                 extra=None, normal=0.8, height_override=None):
+                 extra=None, normal=0.8, height_override=None, relief=None):
     """cid: id da peca por pixel. inside: 0 na junta -> 1 no miolo da peca (distancia a borda)."""
     rng = np.random.default_rng(rng_seed)
     ids = cid.max() + 1
@@ -155,6 +155,24 @@ def paint_pieces(name, cid, inside, joint_w, rng_seed, base_spread=0.16, stroke_
     base = 0.56 + posterize(tone * 0.5 + 0.5, 4, 0.2)[cid] * base_spread * 2 - base_spread
     # leve gradiente dentro da peca: mais claro no alto (pintura, nao sombra fisica)
     height = smooth(0.0, joint_w * 2.2, inside)
+    if relief:
+        # desnivel: cada peca numa altura e levemente inclinada (assentamento torto), miolo abaulado
+        lift, tilt, dome = relief
+        ang_x, ang_y = 2 * np.pi * X, 2 * np.pi * Y
+        cnt = np.bincount(cid.ravel(), minlength=ids)
+        def circ_mean(a):   # media circular: peca que cruza a borda da textura nao quebra
+            sn = np.bincount(cid.ravel(), np.sin(a).ravel(), ids)
+            cs = np.bincount(cid.ravel(), np.cos(a).ravel(), ids)
+            return np.arctan2(sn, cs) / (2 * np.pi)
+        cx, cy = circ_mean(ang_x), circ_mean(ang_y)
+        dx = (X - cx[cid] + 0.5) % 1.0 - 0.5
+        dy = (Y - cy[cid] + 0.5) % 1.0 - 0.5
+        size = np.sqrt(np.maximum(cnt, 1) / (N * N) / np.pi)[cid]
+        sx, sy = rng.normal(0, 1, ids), rng.normal(0, 1, ids)
+        lv = rng.uniform(-1, 1, ids)
+        shape = smooth(0.0, joint_w * 2.2, inside)
+        body = 1 + lv[cid] * lift + (sx[cid] * dx + sy[cid] * dy) / size * tilt + smooth(0.0, 0.3, inside / np.maximum(size * 4, 1e-3)) * dome
+        height = shape * body
     lit = lit_from(height, 6.0) * bevel
     v = base + lit * 0.09
     canvas = warm(v, hue[cid] * warm_spread)
@@ -211,7 +229,7 @@ def paralelepipedo():
         mo = smooth(0.6, 0.75, fbm(5, 3, 17)) * joint
         return canvas + np.dstack([-mo * 0.10, mo * 0.06, -mo * 0.10])
     paint_pieces("Paralelepipedo", cid, inside, 0.06, 21, joint_tone=0.30, base_spread=0.14, stroke_angle=0.0, stroke_jitter=0.5,
-                 stroke_len=30, stroke_w=7, strokes=3200, extra=moss)
+                 stroke_len=30, stroke_w=7, strokes=3200, extra=moss, normal=1.1, relief=(0.3, 0.18, 0.45))
 
 
 # ---------------------------------------------------------------- calcada (placas quadradas) 2 m
@@ -228,7 +246,7 @@ def calcada():
         return canvas * (1 - line[..., None] * 0.35)
     paint_pieces("Calcada", cid, inside, 0.028, 31, base_spread=0.07, stroke_angle=0.3, stroke_jitter=3.1,
                  stroke_len=44, stroke_w=10, strokes=2200, bevel=0.7, joint_tone=0.34, warm_spread=0.6,
-                 extra=cracks, normal=0.5)
+                 extra=cracks, normal=0.8, relief=(0.18, 0.12, 0.08))
 
 
 # ---------------------------------------------------------------- caminho de pedras (portas, praca) 2 m
