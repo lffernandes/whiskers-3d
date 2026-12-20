@@ -6,6 +6,7 @@ namespace Whiskers
     // Izzy top-down (GDD §4.2.3): WASD/stick, Shift correr, Ctrl agachar (aproximacao silenciosa), E interagir.
     // shortcut: le teclado/gamepad direto, sem InputActions; trocar por actions quando entrar o toque (mobile).
     [RequireComponent(typeof(CharacterController))]
+    [DefaultExecutionOrder(-10)]   // le o E antes de quem consome (UseInteract)
     public class Izzy : MonoBehaviour
     {
         public float walkSpeed = 3f;
@@ -20,8 +21,14 @@ namespace Whiskers
         public bool IsCrouching { get; private set; }
         public Vector3 Velocity { get; private set; }
         public bool InteractPressed { get; private set; }
-        // Modo foto congela o andar e o E (que vira disparo da camera); agachar continua valendo.
-        public bool Frozen { get; set; }
+        // E vale pra uma coisa so: quem usa apaga (loja e gato no mesmo quadro nao disparam juntos).
+        public bool UseInteract() { if (!InteractPressed) return false; InteractPressed = false; return true; }
+        // Alguma tela esta com a Izzy (foto, celular, mochila, loja, cuidado, leitura, Ver): congela andar e E.
+        public bool Frozen { get => frozen; set { if (frozen && !value) unfrozeFrame = Time.frameCount; frozen = value; } }
+        // Regra unica pra abrir tela: ninguem com a Izzy, nem uma tela que fechou neste quadro (o mesmo B/Esc nao vaza).
+        public bool Busy => frozen || unfrozeFrame == Time.frameCount;
+        bool frozen;
+        int unfrozeFrame = -1;
 
         CharacterController cc;
         Transform body;

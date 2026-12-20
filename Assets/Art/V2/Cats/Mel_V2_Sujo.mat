@@ -69,6 +69,7 @@ Material:
     - _SandScale: 0.5
     - _SrcBlend: 1
     - _VertexColor: 0
+    - _WcAmount: 0.3
     - _Wind: 0
     - _WorldDetail: 0
     - _ZWrite: 1

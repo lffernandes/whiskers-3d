@@ -33,8 +33,17 @@ namespace Whiskers.EditorTools
             imp.animationType = ModelImporterAnimationType.Human;
             imp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             imp.importAnimation = isLibrary;
+            if (!isLibrary) imp.humanDescription = new HumanDescription();   // mapeia do zero: o mapa salvo apontava pra osso que mudou de nome
             imp.SaveAndReimport();
-            if (!isLibrary) return;
+            if (!isLibrary)
+            {
+                // o mapeamento automatico as vezes pega osso de cabelo como olho/mandibula: osso de mola nunca e corpo
+                var hd = imp.humanDescription;
+                hd.human = hd.human.Where(h => !h.boneName.StartsWith("Hair")).ToArray();
+                imp.humanDescription = hd;
+                imp.SaveAndReimport();
+                return;
+            }
 
             var clips = imp.defaultClipAnimations;
             foreach (var c in clips)

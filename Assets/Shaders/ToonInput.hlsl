@@ -33,6 +33,8 @@ CBUFFER_START(UnityPerMaterial)
     half4 _SandColor;
     half _Wind;
     float _SandScale;    // profundidade aparente no chao, em metros (0 = desligado)
+    half _WcAmount;      // quanto da aquarela global este material recebe
+    half _OutlineTangent;   // 1 = contorno pela normal suavizada no tangente (personagem facetado)
 CBUFFER_END
 
 

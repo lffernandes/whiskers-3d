@@ -61,6 +61,8 @@ namespace Whiskers.EditorTools
             m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(normal));
             m.SetFloat("_BumpScale", 0.6f);
             m.SetFloat("_OutlineWidth", 0.005f);
+            m.SetFloat("_WcAmount", 0f);       // gato nitido: aquarela so no cenario
+            m.SetFloat("_RimStrength", 0.4f);  // borda de luz destaca do cenario pintado
             EditorUtility.SetDirty(m);
         }
 

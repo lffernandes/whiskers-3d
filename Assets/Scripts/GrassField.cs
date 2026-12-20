@@ -22,8 +22,8 @@ namespace Whiskers
         public Vector3[] shade;                  // (x, z, raio) embaixo das copas: grama rala, folhas caidas aparecem
         public float density = 16f;               // tufos por m2 antes das clareiras
         public float chunk = 8f;
-        public float fullRange = 14f;            // blocos ate aqui (do alvo da camera) com todos os tufos; depois metade, depois 1/4
-        public float halfRange = 24f;
+        public float fullRange = 22f;            // ate aqui (da beira do bloco ao alvo da camera) todos os tufos; rareia aos poucos ate 1/4
+        public float halfRange = 40f;   // shortcut: tela inteira em densidade cheia no PC; no Switch/celular baixar se o custo da grama pesar
         public int seed = 1234;
 
         struct Chunk { public Bounds bounds; public Matrix4x4[] tufts; }
@@ -37,6 +37,9 @@ namespace Whiskers
         readonly Vector4[] pushers = new Vector4[8];
         readonly List<Transform> cats = new();
         float catScan;
+
+        Vector3 sortFocus;
+        System.Comparison<Transform> byDistance;   // criado uma vez: lambda com captura alocava a cada quadro
 
         void Awake()
         {
@@ -92,7 +95,8 @@ namespace Whiskers
             int n = 0;
             if (pusher != null) pushers[n++] = new Vector4(focus.x, focus.y, focus.z, pushRadius);
             cats.RemoveAll(c => c == null);
-            cats.Sort((a, b) => (a.position - focus).sqrMagnitude.CompareTo((b.position - focus).sqrMagnitude));
+            sortFocus = focus;
+            cats.Sort(byDistance ??= (a, b) => (a.position - sortFocus).sqrMagnitude.CompareTo((b.position - sortFocus).sqrMagnitude));
             foreach (var c in cats)
             {
                 if (n == pushers.Length) break;
@@ -159,8 +163,9 @@ namespace Whiskers
                 if (GeometryUtility.TestPlanesAABB(planes, c.bounds))
                 {
                     // tufos sorteados em ordem aleatoria: desenhar so o comeco da lista rareia por igual
-                    float d = Vector2.Distance(new Vector2(focus.x, focus.z), new Vector2(c.bounds.center.x, c.bounds.center.z));
-                    int n = d < fullRange ? c.tufts.Length : d < halfRange ? c.tufts.Length / 2 : c.tufts.Length / 4;
+                    // distancia ate a beira do bloco (nao o centro) e rareio gradual: sem tufos pipocando perto da Izzy
+                    float d = Mathf.Sqrt(c.bounds.SqrDistance(new Vector3(focus.x, c.bounds.center.y, focus.z)));
+                    int n = Mathf.CeilToInt(c.tufts.Length * Mathf.Lerp(1f, 0.25f, Mathf.InverseLerp(fullRange, halfRange, d)));
                     if (n == 0) continue;
                     rp.worldBounds = c.bounds;
                     Graphics.RenderMeshInstanced(rp, mesh, 0, c.tufts, n);

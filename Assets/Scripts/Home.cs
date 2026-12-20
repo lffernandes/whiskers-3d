@@ -24,7 +24,7 @@ namespace Whiskers
 
         void Update()
         {
-            if (izzy == null || izzy.Frozen || !izzy.InteractPressed || !Near) return;
+            if (izzy == null || izzy.Frozen || !Near || !izzy.UseInteract()) return;
             var needy = CatNeedingCare();
             var care = izzy.GetComponent<CareMenu>();
             if (needy != null && care != null) { care.Open(needy, CareMenu.Place.Casa); return; }

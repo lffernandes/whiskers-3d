@@ -95,6 +95,39 @@ namespace Whiskers.EditorTools
             AssetDatabase.CreateAsset(m, path);
         }
 
+        // Izzy v3 (pacote de identidade v2: facetada, fosca, olho de ponto). Art/izzy_v3_build.py gera o FBX.
+        const string IzzyV3 = "Assets/Art/V3/Izzy/Izzy_V3";
+        [MenuItem("Whiskers/Izzy v3 Setup")]
+        public static string SetupV3()
+        {
+            foreach (var n in new[] { "Izzy", "Cida" })
+            {
+                var d = $"Assets/Art/V3/{n}/{n}_V3";
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(d + ".fbx") == null) continue;
+                IzzyAnimSetup.ConfigureHumanoid(d + ".fbx", isLibrary: false);
+                AssetDatabase.DeleteAsset(d + ".mat");
+                var m = new Material(AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Izzy/Izzy_Cozy.mat"));
+                m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/V3/{n}/Textures/{n}_Albedo.png"));
+                m.SetTexture("_BumpMap", null);       // o tangente guarda a normal do contorno (SmoothOutlineNormals)
+                m.SetFloat("_OutlineTangent", 1f);
+                m.SetFloat("_WcAmount", 0f);          // personagem nitida, sem aquarela
+                m.SetFloat("_RimStrength", 0.4f);     // borda de luz destaca do cenario pintado
+                m.SetFloat("_Hair", 0f); m.DisableKeyword("_HAIR");   // sem faixa de brilho de cabelo
+                AssetDatabase.CreateAsset(m, d + ".mat");
+            }
+            AssetDatabase.SaveAssets();
+            return "v3 pronta";
+        }
+
+        [MenuItem("Whiskers/Ver Izzy v3 (no Play)")]
+        static void SpawnV3Menu() => Debug.Log("[V3] " + SpawnV3());
+        public static string SpawnV3()
+        {
+            if (!Application.isPlaying) return "fora do Play";
+            SwapIzzy(IzzyV3 + ".fbx", IzzyV3 + ".mat");
+            return "Izzy v3";
+        }
+
         // Menu pra testar jogando: com o jogo rodando, Whiskers > Ver estilo v2.
         [MenuItem("Whiskers/Ver estilo v2 (no Play)")]
         static void SpawnMenu() => Debug.Log("[V2] " + Spawn());

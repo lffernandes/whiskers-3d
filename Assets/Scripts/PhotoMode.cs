@@ -17,7 +17,10 @@ namespace Whiskers
 
         // Album e' static: zera a cada Play mesmo com domain reload desligado.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetAlbum() => Album.Clear();
+        static void ResetAlbum() { foreach (var p in Album) if (p.image != null) Destroy(p.image); Album.Clear(); Taken = 0; }
+        // Album guarda as ultimas MaxAlbum fotos na RAM (~0,7 MB cada); a que sai e liberada se nao foi publicada (auditoria item 5).
+        public const int MaxAlbum = 60;
+        public static int Taken { get; private set; }   // conta fotos tiradas (o album para em MaxAlbum, o contador nao)
 
         public float eyeHeight = 1.5f;
         public float aimSensitivity = 0.12f;
@@ -49,10 +52,8 @@ namespace Whiskers
 
             bool toggle = (kb != null && kb.fKey.wasPressedThisFrame) || (pad != null && pad.buttonWest.wasPressedThisFrame);
             bool exit = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
-            var phone = GetComponent<Whiskbook>();
-            var care = GetComponent<CareMenu>();
-            var inv = GetComponent<Inventory>();
-            if ((toggle || (Active && exit)) && (phone == null || !phone.Open) && (care == null || !care.IsOpen) && (inv == null || !inv.IsOpen) && !Shop.AnyOpen) SetActive(!Active);
+            // F no modo Ver passa pra foto; fora disso so abre com ninguem segurando a Izzy
+            if (Active ? (toggle || exit) : toggle && (!izzy.Busy || ViewMode.Active)) SetActive(!Active);
             if (!Active) return;
 
             Vector2 look = Vector2.zero;
@@ -183,14 +184,22 @@ namespace Whiskers
             var photo = new Photo { subject = pendingSubject, image = tex, catName = LiveCat != null ? LiveCat.catName : null, score = LiveCat != null ? LiveScore : 0, cat = LiveCat, catHealthy = LiveCat != null && LiveCat.Healthy };
             pendingSubject = null;
             Album.Add(photo);
+            Taken++;
+            if (Album.Count > MaxAlbum)
+            {
+                var old = Album[0].image;
+                Album.RemoveAt(0);
+                var book = GetComponent<Whiskbook>();
+                if (old != null && (book == null || !book.Published(old))) Destroy(old);
+            }
             lastShot = photo;
             lastShotUntil = Time.unscaledTime + 3f;
 
             // shortcut: PNG solto pra conferir a foto fora do jogo; vira parte do save quando o save existir.
             string dir = Path.Combine(Application.persistentDataPath, "Photos");
             Directory.CreateDirectory(dir);
-            File.WriteAllBytes(Path.Combine(dir, $"foto_{Album.Count:D3}.png"), tex.EncodeToPNG());
-            Debug.Log($"[Photo] #{Album.Count} gato={photo.catName ?? "nenhum"} nota={photo.score}");
+            File.WriteAllBytes(Path.Combine(dir, $"foto_{Taken:D3}.png"), tex.EncodeToPNG());
+            Debug.Log($"[Photo] #{Taken} gato={photo.catName ?? "nenhum"} nota={photo.score}");
         }
 
         // Visor (cantos do quadro, mira, nota ao vivo; verde = foto boa) e a polaroid da ultima foto.

@@ -11,6 +11,8 @@ namespace Whiskers
     public class ViewMode : MonoBehaviour
     {
         public static bool Active { get; private set; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatic() => Active = false;   // Play rapido (sem domain reload): nao herda o modo Ver do Play anterior
 
         public float orbitDegreesPerSecond = 7f;
         public float blendSeconds = 0.7f;
@@ -41,7 +43,7 @@ namespace Whiskers
             var pad = Gamepad.current;
             if (!Active)
             {
-                near = izzy.Frozen ? null : Viewable.Nearest(transform.position);
+                near = izzy.Busy ? null : Viewable.Nearest(transform.position);
                 bool view = (kb != null && kb.vKey.wasPressedThisFrame) || (pad != null && pad.dpad.down.wasPressedThisFrame);
                 if (view && near != null) Begin(near);
                 return;
@@ -78,11 +80,14 @@ namespace Whiskers
 
         float pitchNow, distNow;
 
+        readonly RaycastHit[] hits = new RaycastHit[32];   // reaproveitado (3 casts por quadro)
         float Clearance(Vector3 from, Vector3 dir, float max)
         {
             float dist = max;
-            foreach (var h in Physics.SphereCastAll(from, 0.15f, dir, max, ~0, QueryTriggerInteraction.Ignore))
+            int count = Physics.SphereCastNonAlloc(from, 0.15f, dir, hits, max, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
             {
+                var h = hits[i];
                 if (h.collider.transform.IsChildOf(transform) || h.collider.transform.IsChildOf(target.transform)) continue;
                 if (h.distance > 0f) dist = Mathf.Min(dist, Mathf.Max(h.distance - 0.1f, 0.8f));
             }

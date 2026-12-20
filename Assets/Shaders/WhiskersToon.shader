@@ -22,6 +22,7 @@ Shader "Whiskers/Toon"
         _PaintTint ("Textura pintada (tom quente)", Color) = (1, 0.94, 0.86, 1)
         _OutlineColor ("Cor do contorno", Color) = (0.18, 0.11, 0.1, 1)
         _OutlineWidth ("Largura do contorno (m)", Range(0, 0.03)) = 0.006
+        [ToggleUI] _OutlineTangent ("Contorno pela normal suavizada (tangente)", Float) = 0
         _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
         [Toggle(_ALPHATEST_ON)] _AlphaClip ("Recortar pelo alfa (raminhos de folha)", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Lados", Float) = 2
@@ -47,6 +48,7 @@ Shader "Whiskers/Toon"
         [NoScaleOffset] _SandMap ("Areia (detalhe)", 2D) = "grey" {}
         _SandColor ("Cor da areia", Color) = (0.92, 0.85, 0.69, 1)
         _SandScale ("Areia: repeticoes por metro", Float) = 0.5
+        _WcAmount ("Aquarela (cenario 1, personagem pouco)", Range(0, 1)) = 1
         [HideInInspector] _SrcBlend ("", Float) = 1
         [HideInInspector] _DstBlend ("", Float) = 0
         [HideInInspector] _ZWrite ("", Float) = 1
@@ -84,6 +86,7 @@ Shader "Whiskers/Toon"
 
             #include "ToonInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Watercolor.hlsl"
 
             TEXTURE2D(_DetailMap); SAMPLER(sampler_DetailMap);
             TEXTURE2D(_DetailNormal);
@@ -276,6 +279,13 @@ Shader "Whiskers/Toon"
                 #if defined(_WORLD_DETAIL)
                 WorldDetail(i.positionWS, albedo, N);
                 #endif
+                half wc = (half)_Watercolor * _WcAmount;
+                half wash = 0.5h;
+                if (wc > 0.001h)
+                {
+                    wash = WcWash(i.positionWS);
+                    albedo = WcAlbedo(albedo, i.positionWS, wash, wc);
+                }
                 half ambient = _AmbientStrength;
                 #if defined(_SAND_BLEND)
                 {
@@ -298,8 +308,10 @@ Shader "Whiskers/Toon"
 
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
-                half shadow = smoothstep(0.35h, 0.65h, mainLight.shadowAttenuation);   // sombra projetada tambem em faixa
-                half lit = Band(dot(N, mainLight.direction)) * shadow * mainLight.distanceAttenuation;
+                // aquarela: a mancha entorta a borda da sombra (tinta que escorre, nao regua)
+                half bleed = (wash - 0.5h) * wc;
+                half shadow = smoothstep(0.35h, 0.65h, mainLight.shadowAttenuation + bleed * 0.3h);   // sombra projetada tambem em faixa
+                half lit = Band(dot(N, mainLight.direction) + bleed * 0.35h) * shadow * mainLight.distanceAttenuation;
                 half3 color = albedo * mainLight.color * lerp(_ShadowColor.rgb, 1.0h, lit);
 
                 // Luz ambiente do ceu (acompanha o ciclo do dia).
@@ -334,6 +346,7 @@ Shader "Whiskers/Toon"
                 LIGHT_LOOP_END
                 #endif
 
+                if (wc > 0.001h) color = WcFinish(color, i.positionWS, lit, wc);
                 color = MixFog(color, i.fog);
                 return half4(color, 1.0h - _Fade);
             }
@@ -353,8 +366,9 @@ Shader "Whiskers/Toon"
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #include "ToonInput.hlsl"
+            #include "Watercolor.hlsl"
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 tangentOS : TANGENT; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; half fog : TEXCOORD0; };
 
             Varyings vert(Attributes v)
@@ -364,7 +378,9 @@ Shader "Whiskers/Toon"
                 float3 ws = TransformObjectToWorld(v.positionOS.xyz);
                 // pelo menos ~1 px de tela: com a camera alta, a largura em metros ficava abaixo de 1 px e o contorno piscava
                 float pixelWorld = 2.0 * distance(ws, _WorldSpaceCameraPos) / (UNITY_MATRIX_P._m11 * _ScreenParams.y);
-                ws += normalize(TransformObjectToWorldNormal(v.normalOS)) * max(_OutlineWidth, pixelWorld);
+                // personagem facetado: normal suavizada guardada no tangente (SmoothOutlineNormals.cs), sem fresta entre faces
+                float3 nOS = _OutlineTangent > 0.5 ? v.tangentOS.xyz : v.normalOS;
+                ws += normalize(TransformObjectToWorldNormal(nOS)) * max(_OutlineWidth, pixelWorld);
                 o.positionCS = TransformWorldToHClip(ws);
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;
@@ -374,7 +390,7 @@ Shader "Whiskers/Toon"
             {
                 clip(_OutlineWidth - 1e-5);
                 clip(0.001h - _Fade);   // sem contorno enquanto some
-                return half4(MixFog(_OutlineColor.rgb, i.fog), 1);
+                return half4(MixFog(WcOutline(_OutlineColor.rgb, _BaseColor.rgb, (half)_Watercolor * _WcAmount), i.fog), 1);
             }
             ENDHLSL
         }

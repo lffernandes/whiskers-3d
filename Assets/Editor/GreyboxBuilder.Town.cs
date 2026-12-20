@@ -19,7 +19,7 @@ namespace Whiskers.EditorTools
 
         const float W = 6f, D = 5f, H = 3f, T = 0.2f, DoorW = 1.5f, DoorH = 2.3f;
 
-        static readonly string[] HouseWalls = { "#E8C3A0", "#C9B2D6", "#A9C7A4", "#E6B8A2", "#BFD3E0", "#F0D9A8", "#D9A68C" };
+        static readonly string[] HouseWalls = { "#E8C3A0", "#C9B2D6", "#A9C7A4", "#E6B8A2", "#BFD3E0", "#EDE3D6", "#D9A68C" };
         static readonly string[] HouseRoofs = { "#8E5A6E", "#5E8F9E", "#9C7A4E", "#B5654A", "#7A8F5E" };
 
         // Pontos que o resto do builder usa (spawn, cama, gatos), calculados a partir do traçado.
@@ -97,6 +97,7 @@ namespace Whiskers.EditorTools
                 izzyHouse.localScale = Vector3.one * IzzyScale;   // a maior casa da rua
                 FurnishIzzy(izzyHouse);
                 IzzyAttic(izzyHouse, wall, roof);
+                IzzyFacade(izzyHouse);
                 IzzyLot(izzyHouse, leaf, trunk);
                 taken.Add((pos, 6.4f));
                 taken.Add((YardCenter(izzyHouse), 4.8f));
@@ -263,6 +264,97 @@ namespace Whiskers.EditorTools
             parts.Add(moldura);
             var it = house.GetComponent<Interior>();
             it.roof = it.roof.Concat(parts.Select(g => g.GetComponent<Renderer>())).ToArray();
+        }
+
+        // Fachada da casa amarela (docs/identidade-visual.md): caixilho branco nas janelas e na porta, e o fio
+        // vermelho pintado na parede, do novelo ate a patinha ao lado da porta (a marca da Izzy no mundo).
+        // Some junto com a parede da frente quando a Izzy entra (doorDecor do Interior).
+        // shortcut: sem portinhola de gato (a porta e um vao aberto); entra quando a casa tiver porta de verdade
+        static void IzzyFacade(Transform house)
+        {
+            var deco = new GameObject("Fachada da Izzy").transform;
+            deco.SetParent(house, false);
+            var branco = Mat("Caixilho", "#F4EEE2");
+            var vidro = Mat("VidroJanela", "#A9C4CC");
+            var fio = Mat("FioVermelho", "#C23A33", painted: false);
+            const float z = -D / 2 - 0.04f;
+            foreach (float dx in new[] { -1.8f, 1.8f })
+            {
+                Part(deco, "Vidro", vidro, new Vector3(dx, 1.7f, z + 0.015f), new Vector3(0.96f, 0.76f, 0.02f), false);   // atras do brilho da noite
+                Part(deco, "Caixilho", branco, new Vector3(dx, 2.13f, z), new Vector3(1.2f, 0.1f, 0.06f), false);
+                Part(deco, "Peitoril", branco, new Vector3(dx, 1.27f, z - 0.02f), new Vector3(1.3f, 0.1f, 0.12f), false);
+                foreach (float sx in new[] { -0.55f, 0.55f })
+                    Part(deco, "Caixilho", branco, new Vector3(dx + sx, 1.7f, z), new Vector3(0.1f, 0.86f, 0.06f), false);
+                Part(deco, "Caixilho", branco, new Vector3(dx, 1.7f, z), new Vector3(0.05f, 0.76f, 0.04f), false);
+            }
+            foreach (float sx in new[] { -1f, 1f })
+                Part(deco, "Batente", branco, new Vector3(sx * (DoorW / 2 + 0.06f), DoorH / 2, z), new Vector3(0.12f, DoorH, 0.08f), false);
+            Part(deco, "Batente", branco, new Vector3(0f, DoorH + 0.06f, z), new Vector3(DoorW + 0.24f, 0.12f, 0.08f), false);
+
+            // fio: novelo no alto, linha ondulando parede abaixo, patinha na altura da maçaneta
+            var p = new List<Vector3>();
+            for (int i = 0; i <= 28; i++) p.Add(new Vector3(-1.04f + 0.08f * Mathf.Sin(i * 0.55f), 2.3f - i * 0.05f, z));
+            for (int i = 1; i < p.Count; i++)
+            {
+                var a = p[i - 1]; var b = p[i];
+                var seg = Part(deco, "Fio", fio, (a + b) / 2f, new Vector3(0.05f, (b - a).magnitude + 0.03f, 0.02f), false);
+                seg.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(b.x - a.x, a.y - b.y) * Mathf.Rad2Deg);
+            }
+            var novelo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Object.DestroyImmediate(novelo.GetComponent<Collider>());
+            novelo.name = "Novelo";
+            novelo.GetComponent<Renderer>().sharedMaterial = fio;
+            novelo.transform.SetParent(deco, false);
+            novelo.transform.localPosition = new Vector3(-1.04f, 2.42f, z - 0.06f);
+            novelo.transform.localScale = new Vector3(0.24f, 0.24f, 0.14f);
+            var pata = new Vector3(-1.04f, 0.74f, z);
+            var almofada = Cyl(deco, "Patinha", fio, pata, new Vector3(0.24f, 0.01f, 0.2f));
+            almofada.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            foreach (var (dx, dy) in new[] { (-0.125f, 0.15f), (-0.045f, 0.21f), (0.045f, 0.21f), (0.125f, 0.15f) })
+            {
+                var dedo = Cyl(deco, "Patinha", fio, pata + new Vector3(dx, dy, 0f), new Vector3(0.08f, 0.01f, 0.09f));
+                dedo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            }
+
+            // arandela entre a porta e a janela: vidro acende com as janelas (NightLight do grupo Janelas)
+            var ferro = Mat("Pole", "#4A4550");
+            Part(deco, "Arandela", ferro, new Vector3(1.05f, 2.1f, z - 0.05f), new Vector3(0.1f, 0.3f, 0.06f), false);
+            Part(deco, "Arandela", ferro, new Vector3(1.05f, 2.22f, z - 0.17f), new Vector3(0.2f, 0.05f, 0.2f), false);
+            Part(deco, "Arandela vidro", Mat("VidroLampada", "#F2E3B8"), new Vector3(1.05f, 2.08f, z - 0.17f), new Vector3(0.15f, 0.2f, 0.15f), false);
+            var luz = house.Find("Janelas");
+            Part(luz, "Brilho", MatUnlit("Glow", "#FFD58A"), new Vector3(1.05f, 2.08f, z - 0.17f), new Vector3(0.16f, 0.21f, 0.16f), false).GetComponent<Renderer>().enabled = false;
+
+            // vasos de barro dos dois lados da porta
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                Cyl(house, "Vaso", Mat("Vaso", "#C9746A"), new Vector3(sx * 1.0f, 0.22f, z - 0.35f), new Vector3(0.36f, 0.22f, 0.36f), true);
+                var planta = Tree(house.TransformPoint(new Vector3(sx * 1.0f, 0.4f, z - 0.35f)), null, null, "Arbusto", Mat("Leaf", "#8DBF7A"));
+                planta.transform.localScale *= 0.38f;
+                planta.transform.SetParent(house, true);
+            }
+
+            // muro baixo amarelo no lugar da cerca branca da frente, com portao de ferro aberto pra dentro
+            float zm = -D / 2 - 1.55f;
+            foreach (Transform c in house.Cast<Transform>().ToList())
+                if (c.name.StartsWith("Cerca") && Mathf.Abs(c.localPosition.z - zm) < 0.05f) Object.DestroyImmediate(c.gameObject);
+            var muro = Mat("Wall", "#F4CB45");
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                float x0 = sx * 0.9f, x1 = sx * (W / 2 + 1.3f);
+                Part(house, "Muro", muro, new Vector3((x0 + x1) / 2f, 0.35f, zm), new Vector3(Mathf.Abs(x1 - x0), 0.7f, 0.22f));
+                Part(house, "Muro topo", Mat("Calcada", "#E3D9C8"), new Vector3((x0 + x1) / 2f, 0.73f, zm), new Vector3(Mathf.Abs(x1 - x0) + 0.06f, 0.06f, 0.3f), false);
+            }
+            var portao = new GameObject("Portao").transform;
+            portao.SetParent(house, false);
+            portao.localPosition = new Vector3(0.9f, 0f, zm);
+            portao.localRotation = Quaternion.Euler(0f, 100f, 0f);   // aberto, encostado no muro por dentro
+            for (int i = 0; i < 7; i++)
+                Part(portao, "Grade", ferro, new Vector3(-0.1f - i * 0.12f, 0.45f, 0f), new Vector3(0.03f, 0.9f, 0.03f), false);
+            foreach (float y in new[] { 0.1f, 0.85f })
+                Part(portao, "Grade", ferro, new Vector3(-0.46f, y, 0f), new Vector3(0.84f, 0.04f, 0.03f), false);
+
+            var it = house.GetComponent<Interior>();
+            it.doorDecor = it.doorDecor.Append(deco.gameObject).ToArray();
         }
 
         const string CityName = "(nome da cidade)";   // shortcut: nome ainda nao escolhido, trocar aqui quando decidir

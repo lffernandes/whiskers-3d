@@ -40,7 +40,7 @@ namespace Whiskers
                 if (kb != null && kb.escapeKey.wasPressedThisFrame) Close();
                 return;
             }
-            if (open == null && Near && !inv.IsOpen && izzy.InteractPressed)
+            if (open == null && Near && !inv.IsOpen && izzy.UseInteract())
             {
                 var cat = CatHere();
                 if (cat != null) izzy.GetComponent<CareMenu>().Open(cat, careAt);

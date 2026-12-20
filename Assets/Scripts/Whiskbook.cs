@@ -41,6 +41,7 @@ namespace Whiskers
 
         Izzy izzy;
         readonly HashSet<Texture2D> published = new HashSet<Texture2D>();
+        public bool Published(Texture2D t) => published.Contains(t);
         readonly List<(float at, Request req, string reply, bool recognized)> pending = new List<(float, Request, string, bool)>();
 
         void Awake()
@@ -53,11 +54,8 @@ namespace Whiskers
         {
             var kb = Keyboard.current;
             var pad = Gamepad.current;
-            var photo = GetComponent<PhotoMode>();
             bool toggle = (kb != null && kb.qKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame);
-            var care = GetComponent<CareMenu>();
-            var inv = GetComponent<Inventory>();
-            if (toggle && !ViewMode.Active && (photo == null || !photo.Active) && (care == null || !care.IsOpen) && (inv == null || !inv.IsOpen) && !Shop.AnyOpen) SetOpen(!Open);
+            if (toggle && (Open || !izzy.Busy)) SetOpen(!Open);
             // Esc / B: volta pra tela inicial; na tela inicial, guarda o celular.
             bool back = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
             if (Open && back) { if (App != "home") Show("home"); else SetOpen(false); }
@@ -140,7 +138,7 @@ namespace Whiskers
             var wallet = GetComponent<Inventory>();
             money.text = $"R$ {(wallet != null ? wallet.Money : 0)}";
             // Post novo ou foto nova com o app aberto: redesenha a tela atual.
-            if (shownFeed != Feed.Count || shownAlbum != PhotoMode.Album.Count) Show(App);
+            if (shownFeed != Feed.Count || shownAlbum != PhotoMode.Taken) Show(App);
         }
 
         public void Show(string app)
@@ -148,7 +146,7 @@ namespace Whiskers
             App = app;
             if (app == "feed") seenFeed = Feed.Count;
             shownFeed = Feed.Count;
-            shownAlbum = PhotoMode.Album.Count;
+            shownAlbum = PhotoMode.Taken;
             Ui.Show(homeBtn, app != "home");
             body.Clear();
             Button focus = null;

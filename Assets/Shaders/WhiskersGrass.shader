@@ -93,6 +93,7 @@ Shader "Whiskers/Grass"
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Watercolor.hlsl"
 
             struct Varyings
             {
@@ -123,6 +124,9 @@ Shader "Whiskers/Grass"
                 albedo *= lerp(0.86h, 1.1h, i.tint);
                 albedo.r *= lerp(0.95h, 1.12h, frac(i.tint * 7.31h));   // alguns tufos mais secos
                 const half3 N = half3(0, 1, 0);
+                half wc = (half)_Watercolor;
+                half wash = 0.5h;
+                if (wc > 0.001h) { wash = WcWash(i.positionWS); albedo = WcAlbedo(albedo, i.positionWS, wash, wc); }
 
                 InputData inputData = (InputData)0;
                 inputData.positionWS = i.positionWS;
@@ -130,7 +134,7 @@ Shader "Whiskers/Grass"
                 inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
 
                 Light mainLight = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
-                half shadow = smoothstep(0.35h, 0.65h, mainLight.shadowAttenuation);
+                half shadow = smoothstep(0.35h, 0.65h, mainLight.shadowAttenuation + (wash - 0.5h) * wc * 0.3h);
                 half band = smoothstep(_RampThreshold - _RampSmooth, _RampThreshold + _RampSmooth, dot(N, mainLight.direction) * 0.5h + 0.5h);
                 half lit = band * shadow * mainLight.distanceAttenuation;
                 half3 color = albedo * mainLight.color * lerp(_ShadowColor.rgb, 1.0h, lit);
@@ -144,6 +148,7 @@ Shader "Whiskers/Grass"
                 LIGHT_LOOP_END
                 #endif
 
+                if (wc > 0.001h) color = WcFinish(color, i.positionWS, lit, wc);
                 return half4(MixFog(color, i.fog), 1);
             }
             ENDHLSL

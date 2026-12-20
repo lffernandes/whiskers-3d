@@ -11,6 +11,8 @@ namespace Whiskers
         public enum Period { Manha, Tarde, Noite }
 
         public static GameTime Instance { get; private set; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatic() { Instance = null; PeriodChanged = null; LightsChanged = null; }   // Play rapido: sem restos do Play anterior
         public static event Action<Period> PeriodChanged;
 
         [Tooltip("Segundos reais por periodo (GDD §12 sistema 4, a balancear).")]
@@ -40,17 +42,22 @@ namespace Whiskers
         // Sombra: forte ao meio-dia, suave de manha/tarde, quase some no crepusculo; a lua faz sombra fraca.
         static readonly (float t, string sun, float intensity, float pitch, float yaw, float shadow, string ambient, string sky)[] Curve =
         {
-            (0.00f, "#FFC9A0", 0.60f, 12f, -70f, 0.45f, "#8C7F9A", "#E9C6B8"),  // amanhecer
-            (0.40f, "#FFE7B8", 1.20f, 40f, -40f, 0.70f, "#A99FB0", "#CDE8EC"),  // manha dourada
-            (1.00f, "#FFEBCB", 1.10f, 65f,   0f, 0.85f, "#A39BAA", "#C4E4EE"),  // meio-dia (sem estourar o chao claro)
-            (1.55f, "#FFC27A", 1.05f, 32f,  45f, 0.70f, "#A88E86", "#F2C9A0"),  // tarde ambar
+            (0.00f, "#FFC38A", 0.60f, 12f, -70f, 0.45f, "#8C7F9A", "#E9C6B8"),  // amanhecer
+            (0.40f, "#FFDCA4", 1.20f, 40f, -40f, 0.70f, "#B0A2A8", "#CDE8EC"),  // manha dourada
+            (1.00f, "#FFF0D8", 1.10f, 65f,   0f, 0.85f, "#A99FA8", "#C4E4EE"),  // meio-dia (sem estourar o chao claro)
+            (1.55f, "#FFB868", 1.05f, 32f,  45f, 0.70f, "#A88E86", "#F2C9A0"),  // tarde ambar
             (1.85f, "#FF9A5C", 0.60f, 12f,  65f, 0.35f, "#7A6276", "#D98C78"),  // por do sol (luzes acendem)
             (2.10f, "#9A8FD0", 0.25f,  6f,  75f, 0.10f, "#3A3852", "#3A3456"),  // crepusculo
             (2.40f, "#7F95D0", 0.12f, 50f, -35f, 0.20f, "#1D2236", "#10131F"),  // noite (lua)
             (3.00f, "#8A9CD4", 0.15f, 40f, -55f, 0.20f, "#252A40", "#1A1E30"),  // madrugada
         };
 
-        void Awake() => Instance = this;
+        static readonly Color Paper = new(0.965f, 0.906f, 0.808f);   // #F6E7CE, creme do papel de aquarela
+        [Tooltip("Acabamento aquarela no cenario (0 desliga). Personagens tem _WcAmount 0 e ficam nitidos.")]
+        [Range(0f, 1f)] public float watercolor = 0.6f;
+
+        void Awake() { Instance = this; Shader.SetGlobalFloat("_Watercolor", watercolor); }
+        void OnValidate() => Shader.SetGlobalFloat("_Watercolor", watercolor);
 
         void Start()
         {
@@ -104,7 +111,8 @@ namespace Whiskers
             // neblina um pouco mais clara que o ceu: o mar some num horizonte visivel, em qualquer periodo
             // a noite o clareado quase some: neblina branca deixava mar, morros e ceu cinza-claros
             float nightK = sun != null ? 1f - Mathf.InverseLerp(0.15f, 0.6f, sun.intensity) : 0f;
-            if (Camera.main != null) RenderSettings.fogColor = Color.Lerp(Camera.main.backgroundColor, Color.white, Mathf.Lerp(0.3f, 0.05f, nightK));
+            // de dia puxa pro creme do papel (luz quente), nao pro branco; a noite quase nao clareia
+            if (Camera.main != null) RenderSettings.fogColor = Color.Lerp(Camera.main.backgroundColor, Color.Lerp(Paper, Color.white, nightK), Mathf.Lerp(0.38f, 0.05f, nightK));
             // ceu (Whiskers/Sky): horizonte = neblina, alto = cor do periodo mais funda
             var skyCol = Color.Lerp(Hex(a.sky), Hex(b.sky), k);
             Shader.SetGlobalColor(SkyHorizonId, RenderSettings.fogColor.linear);   // SetGlobalColor nao converte: sem .linear o ceu saia claro (cinza de noite)
@@ -142,7 +150,12 @@ namespace Whiskers
         static readonly int SkyHorizonId = Shader.PropertyToID("_SkyHorizon"), SkyTopId = Shader.PropertyToID("_SkyTop"),
                             SkySunDirId = Shader.PropertyToID("_SkySunDir"), SkySunColorId = Shader.PropertyToID("_SkySunColor");
 
-        static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.magenta;
+        static readonly System.Collections.Generic.Dictionary<string, Color> hexCache = new();
+        static Color Hex(string h)   // convertida uma vez por cor (era 8 conversoes por quadro)
+        {
+            if (!hexCache.TryGetValue(h, out var c)) hexCache[h] = c = ColorUtility.TryParseHtmlString(h, out var p) ? p : Color.magenta;
+            return c;
+        }
 
         public static string Name(Period p) => p == Period.Manha ? "Manhã" : p == Period.Tarde ? "Tarde" : "Noite";
 
@@ -166,16 +179,21 @@ namespace Whiskers
             bar = Ui.Bar("", col, out barFill);
         }
 
+        string shownIcon; int shownDay = -1;
         void LateUpdate()
         {
-            if (clockIcon == null) BuildClock();
+            if (clockIcon == null) { BuildClock(); shownIcon = null; }
             float t = DayTime;
             string icon = t < 1.6f ? "light_mode" : t < 2.1f ? "wb_twilight" : "dark_mode";
-            Ui.SetIcon(clockIcon, icon);
-            clockIcon.EnableInClassList("icon--honey", icon == "light_mode");
-            clockIcon.EnableInClassList("icon--terracotta", icon == "wb_twilight");
-            clockIcon.EnableInClassList("icon--lilac", icon == "dark_mode");
-            dayLabel.text = WeekDay(Day);   // o periodo ja aparece no simbolo
+            if (icon != shownIcon || Day != shownDay)   // so mexe no relogio quando muda (sem texto novo por quadro)
+            {
+                shownIcon = icon; shownDay = Day;
+                Ui.SetIcon(clockIcon, icon);
+                clockIcon.EnableInClassList("icon--honey", icon == "light_mode");
+                clockIcon.EnableInClassList("icon--terracotta", icon == "wb_twilight");
+                clockIcon.EnableInClassList("icon--lilac", icon == "dark_mode");
+                dayLabel.text = WeekDay(Day);   // o periodo ja aparece no simbolo
+            }
             periodLabel.text = Day.ToString();
             Ui.Fill(barFill, 1f - Progress);
             // Fim do periodo: barra fica terracota e pulsa (GDD §15.3).

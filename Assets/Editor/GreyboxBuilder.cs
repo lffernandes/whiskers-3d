@@ -22,8 +22,8 @@ namespace Whiskers.EditorTools
             // Paleta warm cozy do GDD §14.3 (sombra nunca preto puro).
             var ground = Mat("Ground", "#94C47A");
             var road = Mat("Road", "#B3ABA0");
-            var wall = Mat("Wall", "#D9A68C");
-            var roof = Mat("Roof", "#B5654A");
+            var wall = Mat("Wall", "#F4CB45");   // casa da Izzy: amarelo mostarda desbotado, o ponto mais amarelo do mapa
+            var roof = Mat("Roof", "#B9593A");   // telha de barro
             var leaf = Mat("Leaf", "#8DBF7A");
             var trunk = Mat("Trunk", "#8A6A4F");
             var izzyMat = Mat("Izzy", "#F2EDE4", painted: false);   // personagens: textura assada no Blender, nunca repintar
@@ -45,7 +45,9 @@ namespace Whiskers.EditorTools
             var izzy = Character("Izzy", izzyMat, izzySpawn, 0.35f, 1.7f);
             Grass(izzy.transform);
             // Modelo da Izzy feito no Blender (Art/izzy_cozy_build.py); sem ele, fica a capsula cinza.
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Izzy/Izzy_Rig.fbx");
+            // v3 (Art/izzy_v3_build.py, identidade 2026-12-18) quando existe; senao a v1
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/V3/Izzy/Izzy_V3.fbx") ?? AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Izzy/Izzy_Rig.fbx");
+            bool v3 = AssetDatabase.GetAssetPath(model).Contains("/V3/");
             var izzyBody = izzy.transform.Find("Body");
             if (model != null)
             {
@@ -54,7 +56,7 @@ namespace Whiskers.EditorTools
                 art.name = "Izzy_Modelo";
                 art.transform.SetParent(izzyBody, false);
                 AttachAnimator(art);
-                var izzyToon = AssetDatabase.LoadAssetAtPath<Material>(IzzyAnimSetup.MaterialPath);
+                var izzyToon = AssetDatabase.LoadAssetAtPath<Material>(v3 ? "Assets/Art/V3/Izzy/Izzy_V3.mat" : IzzyAnimSetup.MaterialPath);
                 if (izzyToon != null)
                     foreach (var r in art.GetComponentsInChildren<Renderer>())
                         r.sharedMaterials = Enumerable.Repeat(izzyToon, r.sharedMaterials.Length).ToArray();
@@ -131,6 +133,18 @@ namespace Whiskers.EditorTools
             // Dona Cida na porta da ultima casa da rua, com farol que acende quando a missao de entrega abre.
             var cida = Character("Dona Cida", Mat("Owner", "#7FA6C9", 0.012f, painted: false), cidaHouse.TransformPoint(new Vector3(-1.7f, 0f, -D / 2 - 0.7f)), 0.35f, 1.6f);   // ao lado da porta, sem bloquear a entrada
             cida.transform.rotation = cidaHouse.rotation * Quaternion.Euler(0f, 180f, 0f);
+            // modelo v3 (Art/izzy_v3_build.py, CHAR=cida) no lugar da capsula, mesmo esqueleto e idle da Izzy
+            var cidaFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/V3/Cida/Cida_V3.fbx");
+            if (cidaFbx != null)
+            {
+                var cbody = cida.transform.Find("Body");
+                foreach (Transform c in cbody.Cast<Transform>().ToList()) Object.DestroyImmediate(c.gameObject);
+                var art = (GameObject)PrefabUtility.InstantiatePrefab(cidaFbx, cbody);
+                art.name = "Cida_Modelo";
+                AttachAnimator(art);
+                var cm = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/V3/Cida/Cida_V3.mat");
+                foreach (var r in art.GetComponentsInChildren<Renderer>()) r.sharedMaterial = cm;
+            }
             var owner = cida.AddComponent<Owner>();
             owner.ownerName = "Dona Cida";
             owner.catName = "Mel";
@@ -147,6 +161,7 @@ namespace Whiskers.EditorTools
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 45f;   // perspectiva de verdade: fundo encolhe, frente ganha presenca (34 achatava a cena)
             cam.clearFlags = CameraClearFlags.Skybox;
+            WarmVignette(cam);
             var skyPath = $"{MatDir}/Ceu.mat";
             var sky = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
             if (sky == null) { sky = new Material(Shader.Find("Whiskers/Sky")); AssetDatabase.CreateAsset(sky, skyPath); }
@@ -187,6 +202,24 @@ namespace Whiskers.EditorTools
             // Ossos Hair_* (Art/izzy_rig_build.py) balancam com mola.
             if (anim.isHuman && art.GetComponentsInChildren<Transform>().Any(t => t.name.StartsWith("Hair")))
                 art.AddComponent<HairSpring>().head = anim.GetBoneTransform(HumanBodyBones.Head);
+        }
+
+        // Vinheta quente e suave (luz quente, etapa 4): cantos levemente mais escuros e quentes, como borda de papel.
+        // shortcut: pos-processo liga um passo de tela cheia; medir no celular/Switch e desligar la se pesar
+        static void WarmVignette(Camera cam)
+        {
+            const string path = "Assets/Greybox/LuzQuente.asset";
+            var profile = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.VolumeProfile>(path);
+            if (profile == null) { profile = ScriptableObject.CreateInstance<UnityEngine.Rendering.VolumeProfile>(); AssetDatabase.CreateAsset(profile, path); }
+            if (!profile.TryGet(out UnityEngine.Rendering.Universal.Vignette v)) v = profile.Add<UnityEngine.Rendering.Universal.Vignette>(true);
+            v.color.Override(new Color(0.36f, 0.22f, 0.16f));
+            v.intensity.Override(0.22f);
+            v.smoothness.Override(0.5f);
+            EditorUtility.SetDirty(profile);
+            var vol = new GameObject("Luz Quente").AddComponent<UnityEngine.Rendering.Volume>();
+            vol.isGlobal = true;
+            vol.sharedProfile = profile;
+            UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam).renderPostProcessing = true;
         }
 
         public static Vector3 Facing(Animator anim, Transform space)
@@ -635,7 +668,7 @@ namespace Whiskers.EditorTools
                 return name is "RoofVet" or "RoofFarmacia" or "RoofPetShop" or "RoofLavanderia" or "RoofBarbearia"
                     ? ("Zinco", 0.5f, 0.8f) : ("Telha", 0.5f, 0.9f);
             if (name.StartsWith("WallCasa")) return (new[] { "Madeira", "Reboco", "Tijolo" }[(name[^1] - '0') % 3], 0.5f, 0.7f);
-            if (name is "Wall" or "WallFlores" or "WallSorvete") return ("Madeira", 0.5f, 0.7f);
+            if (name is "WallFlores" or "WallSorvete") return ("Madeira", 0.5f, 0.7f);   // "Wall" (casa da Izzy) cai no reboco liso da referencia
             if (name is "WallPadaria" or "WallLivraria" or "WallCafe" or "WallBarbearia") return ("Tijolo", 0.45f, 0.7f);
             if (name.StartsWith("Wall")) return ("Reboco", 0.5f, 0.8f);
             return (null, 0f, 0f);

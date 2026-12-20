@@ -28,7 +28,7 @@ namespace Whiskers
                 if (e || kb != null && kb.escapeKey.wasPressedThisFrame) Open(false);
                 return;
             }
-            if (!izzy.Frozen && izzy.InteractPressed && Near) Open(true);
+            if (!izzy.Frozen && Near && izzy.UseInteract()) Open(true);
         }
 
         void Open(bool on)

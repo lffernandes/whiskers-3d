@@ -59,6 +59,9 @@ Material:
     - _DetailSwap: 0
     - _DstBlend: 0
     - _Fade: 0
+    - _Hair: 0
+    - _HairSpecCut: 0.88
+    - _OutlineTangent: 0
     - _OutlineWidth: 0
     - _PaintScale: 0.8
     - _PaintStrength: 0.1
@@ -69,11 +72,14 @@ Material:
     - _SandScale: 0.5
     - _SrcBlend: 1
     - _VertexColor: 1
+    - _WcAmount: 1
     - _Wind: 1
     - _WorldDetail: 1
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 0.6627451, g: 0.8117647, b: 0.4862745, a: 1}
+    - _HairShadow: {r: 0.62, g: 0.41999996, b: 0.62, a: 1}
+    - _HairSpecColor: {r: 1, g: 0.86, b: 0.72, a: 1}
     - _OutlineColor: {r: 0.17999998, g: 0.10999996, b: 0.09999997, a: 1}
     - _PaintTint: {r: 1, g: 0.94, b: 0.86, a: 1}
     - _SandColor: {r: 0.92, g: 0.85, b: 0.69, a: 1}

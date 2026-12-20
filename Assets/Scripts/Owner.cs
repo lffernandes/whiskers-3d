@@ -17,6 +17,7 @@ namespace Whiskers
         Izzy izzy;
         StreetCat cat;
         GameObject beacon;
+        Transform body;
 
         void Start()
         {
@@ -36,7 +37,7 @@ namespace Whiskers
         void Update()
         {
             if (beacon != null) beacon.SetActive(MissionActive && !Asleep);
-            var body = transform.Find("Body");
+            if (body == null) body = transform.Find("Body");
             if (body != null && body.gameObject.activeSelf == Asleep) body.gameObject.SetActive(!Asleep);
             if (!MissionActive || Asleep || cat == null || cat.CurrentState != StreetCat.State.Captured) return;
 

@@ -34,13 +34,24 @@ namespace Whiskers
         public string HealthLabel => Healthy ? "saudável" : string.Join(" · ", System.Linq.Enumerable.Where(new[] { dirty ? "suja" : null, hurt ? "ferida" : null, sick ? "doente" : null }, x => x != null));
 
         // Gato que esta no colo/seguindo a Izzy (no prototipo, no maximo um).
-        public static StreetCat Carried()
-        {
-            foreach (var c in FindObjectsByType<StreetCat>()) if (c.CurrentState == State.Captured) return c;
-            return null;
-        }
+        // Guardado ao entrar/sair da caixa: HUD, casa e lojas perguntam todo quadro (auditoria item 4).
+        public static StreetCat Carried() => carried;
+        static StreetCat carried;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => carried = null;   // Play rapido nao recarrega o dominio
 
-        public State CurrentState { get; private set; }
+        public State CurrentState
+        {
+            get => state;
+            private set
+            {
+                state = value;
+                if (value == State.Captured) carried = this;
+                else if (carried == this) carried = null;
+            }
+        }
+        State state;
+        Renderer[] renderers;
         public float Trust { get; private set; }
         public bool IsCaptureReady => CurrentState != State.Captured && Trust >= captureThreshold;
 
@@ -120,7 +131,7 @@ namespace Whiskers
             if (temperament == Temperament.Curious && rate >= 0f)
                 Follow(dt, toIzzy, dist, curiousStopDistance, curiousApproachSpeed);
 
-            if (izzy.InteractPressed && dist <= trustRange) TryCapture();
+            if (dist <= trustRange && izzy.UseInteract()) TryCapture();
         }
 
         void TryCapture()
@@ -142,7 +153,7 @@ namespace Whiskers
             ShowBody(false);
         }
 
-        void ShowBody(bool on) { foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = on; }
+        void ShowBody(bool on) { foreach (var r in renderers) if (r.enabled != on) r.enabled = on; }
 
         // Sai da caixa do lado da Izzy (entrega ou soltar pra foto). A confianca continua: da pra pegar de novo.
         void LeaveBox()
@@ -174,6 +185,7 @@ namespace Whiskers
 
         void Say(string text, float seconds) { floatText = text; floatUntil = Time.time + seconds; }
 
+        void Awake() => renderers = GetComponentsInChildren<Renderer>();
         void Start() => ApplyLook();
 
         // Item rapido da Izzy (racao, sache, varinha): confianca sobe na hora e o gato fica atento a ela.
@@ -196,7 +208,7 @@ namespace Whiskers
         void ApplyLook()
         {
             var block = new MaterialPropertyBlock();
-            foreach (var r in GetComponentsInChildren<Renderer>())
+            foreach (var r in renderers)
             {
                 r.GetPropertyBlock(block);
                 var baseColor = r.sharedMaterial.GetColor("_BaseColor");
@@ -241,7 +253,7 @@ namespace Whiskers
             Ui.Place(tag, transform.position + Vector3.up * 0.9f);
         }
 
-        void OnDestroy() => tag?.RemoveFromHierarchy();
+        void OnDestroy() { tag?.RemoveFromHierarchy(); if (carried == this) carried = null; }
 
 #if UNITY_EDITOR
         void OnDrawGizmosSelected()

@@ -84,10 +84,7 @@ namespace Whiskers
         {
             var kb = Keyboard.current;
             var pad = Gamepad.current;
-            var care = GetComponent<CareMenu>();
-            var phone = GetComponent<Whiskbook>();
-            var photo = GetComponent<PhotoMode>();
-            bool busy = (care != null && care.IsOpen) || (phone != null && phone.Open) || (photo != null && photo.Active) || Shop.AnyOpen;
+            bool busy = !IsOpen && izzy.Busy;   // outra tela esta com a Izzy
 
             bool toggle = (kb != null && kb.tabKey.wasPressedThisFrame) || (pad != null && pad.selectButton.wasPressedThisFrame);
             if (toggle && (IsOpen || !busy)) SetOpen(!IsOpen);
@@ -158,7 +155,7 @@ namespace Whiskers
         VisualElement grid, detail, quickCard, quickIcon, money, box;
         Label quickName, quickCount;
         string shownQuick;
-        int shownCount = -1, shownMoney = -1;
+        int shownCount = -1, shownMoney = -1, shownUses = -2;
 
         void Start()
         {
@@ -219,8 +216,12 @@ namespace Whiskers
             }
             if (carrierModel != null) carrierModel.SetActive(StreetCat.Carried() != null);
             int uses = Count("caixa") > 0 ? UsesLeft("caixa") : -1;
-            Ui.SetChip(box, uses < 0 ? "Sem caixa" : $"Caixa {uses}/{Max}");
-            box.EnableInClassList("chip--terracotta", uses <= 1);
+            if (uses != shownUses)   // texto so muda quando o valor muda (sem lixo por quadro)
+            {
+                shownUses = uses;
+                Ui.SetChip(box, uses < 0 ? "Sem caixa" : $"Caixa {uses}/{Max}");
+                box.EnableInClassList("chip--terracotta", uses <= 1);
+            }
             if (shownMoney != Money)
             {
                 shownMoney = Money;
