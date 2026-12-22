@@ -359,7 +359,32 @@ namespace Whiskers.EditorTools
 
         const string CityName = "(nome da cidade)";   // shortcut: nome ainda nao escolhido, trocar aqui quando decidir
 
-        // Estatua do Sr. Theodoro I no meio da fonte: maine coon gordo e peludo, cobre com patina e coroa de ouro.
+        // Bronze de praca em tons chapados (patina, bronze gasto, dobra escura). Cor no vertice com 0.5 = neutro (shader Toon).
+        static Color[] StatueColors(Mesh mesh)
+        {
+            var v = mesh.vertices; var n = mesh.normals; var t = mesh.triangles;
+            var sum = new Vector3[v.Length]; var cnt = new int[v.Length];
+            for (int i = 0; i < t.Length; i += 3)
+                for (int e = 0; e < 3; e++)
+                {
+                    int a = t[i + e], b = t[i + (e + 1) % 3], c = t[i + (e + 2) % 3];
+                    sum[a] += v[b] + v[c] - 2f * v[a]; cnt[a] += 2;
+                }
+            var patina = HexColor("#6FA894"); var bronze = HexColor("#A08453"); var escuro = HexColor("#3F5E52");
+            var col = new Color[v.Length];
+            for (int i = 0; i < v.Length; i++)
+            {
+                float cav = cnt[i] > 0 ? Vector3.Dot(sum[i] / cnt[i], n[i]) : 0f;   // >0 dobra, <0 quina saliente
+                // estatua de praca: patina cobre quase tudo; o bronze aparece gasto nas quinas (que a mao e o vento
+                // polem), menos no alto onde a chuva assenta; dobra funda escurece pra ler a forma de longe.
+                // Limites pelos percentis medidos na malha (22/12): quina = 5% mais convexa, dobra = 5% mais funda.
+                var c = cav > 0.0105f ? escuro : cav < -0.0137f && n[i].y < 0.5f ? bronze : patina;
+                col[i] = c.linear * 0.5f;   // cor de vertice nao passa por conversao: ja vai em linear
+            }
+            return col;
+        }
+
+        // Estatua do Sr. Theodoro I no meio da fonte: maine coon gordo e peludo, bronze com patina (StatueColors) e coroa de ouro.
         // Rei.fbx (Art/cat_build.py) posado sentado e assado numa malha fixa (estatua nao anima, sai mais leve);
         // assentada no pedestal pela propria malha. Placa na frente que a Izzy le (Readable).
         static void KingStatue(Vector3 c, Vector3 face)
@@ -402,6 +427,7 @@ namespace Whiskers.EditorTools
             var mesh = new Mesh { name = "Rei_Estatua", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(verts); mesh.SetTriangles(tris, 0);
             mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            mesh.SetColors(StatueColors(mesh));
             MeshLodUtility.GenerateMeshLods(mesh, 3);   // 27k triangulos de perto, bem menos vista de longe
             const string meshPath = "Assets/Greybox/Meshes/Rei_Estatua.asset";
             AssetDatabase.DeleteAsset(meshPath);
@@ -409,7 +435,10 @@ namespace Whiskers.EditorTools
             var cat = new GameObject("Sr. Theodoro I");
             cat.transform.SetParent(root, false);
             cat.AddComponent<MeshFilter>().sharedMesh = mesh;
-            cat.AddComponent<MeshRenderer>().sharedMaterial = Mat("Cobre", "#7C7C7C");
+            var bronze = Mat("Bronze", "#FFFFFF");   // cor vem do vertice (StatueColors); sem textura de patina por cima
+            bronze.EnableKeyword("_VERTEX_COLOR"); bronze.SetFloat("_VertexColor", 1f); bronze.SetFloat("_Wind", 0f);
+            EditorUtility.SetDirty(bronze);
+            cat.AddComponent<MeshRenderer>().sharedMaterial = bronze;
 
             // coroa no topo do cranio: centro em xz pelos pontos mais altos (orelhas simetricas),
             // altura pela faixa do meio da cabeca (sem as orelhas)
@@ -933,7 +962,8 @@ namespace Whiskers.EditorTools
             ponta.transform.SetParent(t, false);
             ponta.transform.localPosition = new Vector3(0f, 3.98f, 0f);
             ponta.transform.localScale = Vector3.one * 0.09f;
-            var luz = PointLight(t, "Luz", "#FFC978", new Vector3(0f, 3.0f, 0f), 7f, 8f);
+            // alcance curto: poca redonda bem embaixo de cada poste, sem virar mancha emendada com o vizinho (pedido 21/12)
+            var luz = PointLight(t, "Luz", "#FFC978", new Vector3(0f, 3.0f, 0f), 12f, 4.5f);
             luz.enabled = false;
         }
 

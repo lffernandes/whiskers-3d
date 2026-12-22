@@ -17,12 +17,14 @@ namespace Whiskers
         Animator anim;
         Vector3 lastPos;
         float speed, stillFor;
+        float nextActionAt, actionResetAt;
 
         void Start()
         {
             cat = GetComponent<StreetCat>();
             anim = GetComponentInChildren<Animator>();
             lastPos = transform.position;
+            nextActionAt = Time.time + Random.Range(6f, 12f);
         }
 
         void Update()
@@ -43,8 +45,26 @@ namespace Whiskers
                 else if (stillFor > sitAfter) pose = 1;
             }
             if (poseOverride >= 0) pose = poseOverride;
+            if (Time.time >= actionResetAt && actionResetAt > 0f)
+            {
+                anim.SetInteger("Action", 0);
+                actionResetAt = 0f;
+            }
+            if (!moving && stillFor > 3.5f && Time.time >= nextActionAt &&
+                (cat == null || cat.CurrentState == StreetCat.State.Idle) && pose != 3)
+            {
+                PlayAction(Random.Range(1, 4)); // higiene, brincadeira de pata ou miado
+                nextActionAt = Time.time + Random.Range(9f, 17f);
+            }
             anim.SetFloat("Speed", speed, 0.1f, dt);
             anim.SetInteger("Pose", pose);
+        }
+
+        public void PlayAction(int action)
+        {
+            if (anim == null || action < 1 || action > 4) return;
+            anim.SetInteger("Action", action);
+            actionResetAt = Time.time + (action == 1 ? 2.55f : action == 2 ? 1.8f : action == 3 ? 1.55f : 1.65f);
         }
     }
 }

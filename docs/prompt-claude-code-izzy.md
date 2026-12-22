@@ -17,7 +17,7 @@ Você está no projeto Whiskers 3D (Unity 6, URP, shader toon, bíblia visual
 cozy, fosco, sombra lilás). A Izzy já tem estilo fechado e
 aprovado: a folha de referência anexada (`docs/referencias/izzy-referencia.png`)
 e a folha de estilo em `docs/estilo-izzy.md`, com proporções e paleta tiradas
-do próprio projeto (`Art/izzy_cozy_build.py`). Seu trabalho é fazer o modelo
+do próprio projeto (`Art/izzy_v3_build.py`). Seu trabalho é fazer o modelo
 em jogo bater com essa referência — sem redesenhar a personagem.
 
 ## Regras que não se negociam
@@ -39,7 +39,7 @@ em jogo bater com essa referência — sem redesenhar a personagem.
 ## Etapa 0 — Entendimento (sem código)
 
 Leia `docs/estilo-izzy.md`, olhe a imagem anexada e o estado atual
-(`Art/izzy_cozy_build.py` e o modelo em cena). Me devolva em texto curto:
+(`Art/izzy_v3_build.py` e o modelo em cena). Me devolva em texto curto:
 o que no modelo atual já bate com a referência e o que não bate, item por
 item (proporção, rosto, cabelo/franja, roupa, paleta, textura, silhueta de
 longe). Pergunte o que estiver ambíguo. Eu aprovo antes de você mexer.

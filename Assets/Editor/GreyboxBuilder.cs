@@ -76,6 +76,7 @@ namespace Whiskers.EditorTools
             cc.height = 1.7f;
             cc.radius = 0.35f;
             izzy.AddComponent<Izzy>();
+            izzy.AddComponent<Footsteps>();
             izzy.AddComponent<PhotoMode>();
             izzy.AddComponent<ViewMode>();
             izzy.AddComponent<Whiskbook>();
@@ -274,6 +275,12 @@ namespace Whiskers.EditorTools
             tail.followAnimation = true;
             tail.headRadius = 0f;
             tail.stiffness = 0.25f; tail.wind = 0f;
+            var fur = art.AddComponent<HairSpring>();
+            fur.bonePrefix = "Fur";
+            fur.followAnimation = true;
+            fur.headRadius = 0f;
+            fur.stiffness = 0.2f; fur.tipStiffness = 0.55f; fur.damping = 0.22f;   // tufo balanca e assenta (22/12: era duro demais)
+            fur.gravity = 0.6f; fur.maxAngleRoot = 18f; fur.maxAngleTip = 34f; fur.wind = 0.35f;
             root.AddComponent<CatAnimator>();
             var hc = root.AddComponent<HouseCat>();
             hc.yard = yard;
@@ -303,6 +310,12 @@ namespace Whiskers.EditorTools
                 tail.followAnimation = true;
                 tail.headRadius = 0f;
                 tail.stiffness = 0.25f; tail.wind = 0f;
+                var fur = art.AddComponent<HairSpring>();
+                fur.bonePrefix = "Fur";
+                fur.followAnimation = true;
+                fur.headRadius = 0f;
+                fur.stiffness = 0.2f; fur.tipStiffness = 0.55f; fur.damping = 0.22f;   // tufo balanca e assenta (22/12: era duro demais)
+                fur.gravity = 0.6f; fur.maxAngleRoot = 18f; fur.maxAngleTip = 34f; fur.wind = 0.35f;
                 root.AddComponent<CatAnimator>();
                 var c = root.AddComponent<StreetCat>();
                 c.catName = name;
@@ -640,8 +653,12 @@ namespace Whiskers.EditorTools
 
         // Textura de ambiente de cada material (Art/env_textures.py), repetida pelo mundo em escala real.
         // scale = repeticoes por metro (cada textura cobre 1 a 4 m). Sem textura: cor lisa (moveis, gatos, placas).
+        // Pedra/madeira/metal: fotos CC0 do Poly Haven (cobblestone_floor_08, grey_stone_path, brown_planks_09,
+        // old_planks_02, old_wood_floor, green_metal_rust, corrugated_iron_02) em cinza, pintadas (kuwahara) e
+        // centradas em 0.5: so variam o tom da cor da paleta (docs/ferramentas-externas.md, passo 4).
         static (string tex, float scale, float strength) DetailFor(string name)
         {
+            if (name is "Pole" or "FarolFerro") return ("Metal", 1.2f, 0.7f);
             if (name is "Ground" or "Grama") return ("Grama", 0.25f, 1f);
             if (name.StartsWith("Road")) return ("Paralelepipedo", 0.3f, 0.75f);
             if (name == "Calcada") return ("Calcada", 0.45f, 0.6f);
@@ -655,11 +672,10 @@ namespace Whiskers.EditorTools
             if (name == "PisoPier") return ("Deck", 0.28f, 0.85f);
             if (name is "FarolBranco" or "FarolVermelho") return ("Reboco", 0.7f, 0.8f);
             if (name == "FarolTelhado") return ("Telha", 0.8f, 0.9f);
-            if (name == "FarolFerro") return ("Patina", 1.2f, 0.6f);
-            if (name == "Morro") return ("Folhagem", 0.06f, 0.9f);   // de longe: mata
+                        if (name == "Morro") return ("Folhagem", 0.06f, 0.9f);   // de longe: mata
             if (name is "Casco0" or "Casco1" or "Casco2") return ("Madeira", 0.6f, 0.6f);   // veleiros; o casco do barco da viagem e pintado
             if (name is "Cerca" or "Caixote") return ("Madeira", 0.8f, 0.7f);
-            if (name == "FloorWood") return ("Madeira", 0.5f, 0.8f);
+            if (name == "FloorWood") return ("Assoalho", 0.5f, 0.8f);
             if (name == "FloorTile") return ("Ceramica", 0.55f, 0.7f);
             if (name == "Trunk") return ("Casca", 1f, 0.9f);
             if (name.StartsWith("Leaf")) return ("Folhagem", 0.32f, 0.85f);   // folhas de ~15 cm

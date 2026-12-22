@@ -177,6 +177,7 @@ namespace Whiskers
                 var land = from + Vector3.ClampMagnitude(dir, 1.1f);
                 if (!Inside(land)) land = from;
                 bug.Flee(transform.position, k == pounces - 1);
+                if (poser != null) poser.PlayAction(4); // clipe de bote acompanha a curva do salto do gato
                 yield return Ease(0.38f, u =>
                 {
                     transform.position = Vector3.Lerp(from, land, u);

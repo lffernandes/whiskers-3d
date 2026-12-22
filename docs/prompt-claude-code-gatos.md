@@ -18,7 +18,7 @@ gatos de rua sem coleira; `coleira-e-marca.png`: Theo, Gael, Heitor e
 Graveto, os 4 da Izzy, de coleira amarela com pingente de novelo
 vermelho) e as regras
 em `docs/estilo-gatos.md`, com números do próprio projeto
-(`Art/cat_build.py`). Seu trabalho é fazer os gatos em jogo baterem com essa
+(`Art/cat_v3_build.py`). Seu trabalho é fazer os gatos em jogo baterem com essa
 referência — sem redesenhar os gatos.
 
 ## Regras que não se negociam
@@ -41,7 +41,7 @@ referência — sem redesenhar os gatos.
 ## Etapa 0 — Entendimento (sem código)
 
 Leia `docs/estilo-gatos.md`, olhe a imagem anexada e o estado atual
-(`Art/cat_build.py`, Mel e Fumaça em cena, animações e rabo com HairSpring).
+(`Art/cat_v3_build.py`, Mel e Fumaça em cena, animações e rabo com HairSpring).
 Me devolva em texto curto, item por item (proporção, cabeça/orelha/olho,
 corpo/pernas, rabo, pelagem/textura, expressão, leitura de longe), o que já
 bate com a referência e o que não bate. Pergunte o que estiver ambíguo.
@@ -50,7 +50,7 @@ Eu aprovo antes de você mexer.
 ## Etapa 1 — Ajuste com prova visual
 
 1. Aplique só os desvios aprovados, no pipeline atual (Blender
-   `Art/cat_build.py` + bake de albedo/normal), mantendo rig e animações.
+   `Art/cat_v3_build.py` + bake de albedo/normal), mantendo rig e animações.
 2. Renderize Mel e Fumaça frente/lado/costas no enquadramento aproximado da
    folha, mais print em gameplay na rua ao lado da Izzy (escala na canela),
    luz do dia e noite com lanterna.

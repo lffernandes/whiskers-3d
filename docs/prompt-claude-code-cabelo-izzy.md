@@ -11,8 +11,8 @@ Antes de tudo, leia `docs/identidade-visual.md` — é o documento mestre aprova
 Você está no projeto Whiskers 3D (Unity 6). Foco desta tarefa: **estrutura e
 movimento do cabelo da Izzy** — o cabelo vermelho é a identidade dela
 (GDD §14). Leia antes: `docs/cabelo-izzy-estrutura-movimento.md` (o
-comportamento exigido), `docs/estilo-izzy.md`, `Art/izzy_cozy_build.py`
-(calota + franja em gomos + folha de cabelo em 7 cadeias `Hair_*` de 3 ossos)
+comportamento exigido), `docs/estilo-izzy.md`, `Art/izzy_v3_build.py`
+(calota + franja em gomos + folha de cabelo em 7 cadeias `Hair_*` da estrutura V3)
 e `Assets/Scripts/HairSpring.cs` (verlet atual: stiffness 0,12, damping
 0,18, gravidade 2,5, colisão só com esfera da cabeça).
 
@@ -57,7 +57,7 @@ oposto, volta com ease-out e um overshoot pequeno uma vez só, assenta em
 
 Se a folha/calota/franja divergirem da referência (silhueta, franja de lado,
 largura maior que os ombros, pontas onduladas), ajuste no
-`Art/izzy_cozy_build.py` mantendo proporções, rig, cadeias `Hair_*`, paleta
+`Art/izzy_v3_build.py` mantendo proporções, rig, cadeias `Hair_*`, paleta
 e textura pintada. Print frente/lado/costas ao lado da referência antes de
 fechar. Não redesenhe o penteado.
 

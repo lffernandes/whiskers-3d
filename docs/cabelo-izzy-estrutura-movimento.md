@@ -19,7 +19,7 @@ Três camadas, nenhuma substituindo a outra:
 3. **Folha de cabelo (hair sheet)**: superfície grossa (solidify 0,035) que
    desce até ombros/costas (≈0,40 m atrás, ≈0,27 m nas laterais), bordas em
    ondas grandes, pontas virando pra fora. É ela que recebe o movimento,
-   pesada em **7 cadeias de ossos `Hair_*`** (ângulos −110° a +110°, 3 ossos
+   pesada em **7 cadeias de ossos `Hair_*`** (ângulos −110° a +110°, 2 ossos
    por cadeia), com mistura de pesos entre cadeias vizinhas pra não rasgar.
 
 Regras de forma:
@@ -51,7 +51,7 @@ segue, assenta. Nunca velocidade constante, nunca tremida.
   mochila, senão a folha entra no casaco ao virar.
 - **Teleporte/troca de cena/dormir**: física reseta pra pose de repouso, sem
   chicote no primeiro frame.
-- **Performance**: custo desprezível (7 cadeias × 3 ossos); desligar ou
+- **Performance**: custo desprezível (7 cadeias × 2 ossos); desligar ou
   simplificar quando a Izzy estiver longe da câmera, se um dia houver NPCs
   com o mesmo sistema.
 

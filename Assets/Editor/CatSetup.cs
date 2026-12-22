@@ -30,7 +30,7 @@ namespace Whiskers.EditorTools
                 foreach (var c in clips)
                 {
                     c.name = c.takeName.Split('|').Last();
-                    c.loopTime = true;
+                    c.loopTime = !(c.name == "Groom" || c.name == "BatToy" || c.name == "Meow" || c.name == "Pounce");
                 }
                 imp.clipAnimations = clips;
                 imp.SaveAndReimport();
@@ -74,6 +74,7 @@ namespace Whiskers.EditorTools
             var ac = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
             ac.AddParameter("Speed", AnimatorControllerParameterType.Float);
             ac.AddParameter("Pose", AnimatorControllerParameterType.Int);   // 0 em pe, 1 sentada, 2 deitada, 3 alerta
+            ac.AddParameter("Action", AnimatorControllerParameterType.Int); // 0 nenhuma, 1 higiene, 2 brinca, 3 mia, 4 bote
             var sm = ac.layers[0].stateMachine;
 
             var loco = ac.CreateBlendTreeInController("Locomocao", out var tree);
@@ -100,6 +101,17 @@ namespace Whiskers.EditorTools
                 var back = st.AddTransition(loco);
                 back.hasExitTime = false; back.duration = 0.25f;
                 back.AddCondition(AnimatorConditionMode.NotEqual, id, "Pose");
+            }
+            var actions = new[] { ("Higiene", "Groom", 1), ("Brinca", "BatToy", 2), ("Mia", "Meow", 3), ("Bote", "Pounce", 4) };
+            foreach (var (stateName, clip, id) in actions)
+            {
+                var st = sm.AddState(stateName);
+                st.motion = Clip(clip);
+                var go = sm.AddAnyStateTransition(st);
+                go.hasExitTime = false; go.duration = 0.12f;
+                go.AddCondition(AnimatorConditionMode.Equals, id, "Action");
+                var back = st.AddTransition(loco);
+                back.hasExitTime = true; back.exitTime = 0.96f; back.duration = 0.18f;
             }
             AssetDatabase.SaveAssets();
         }
