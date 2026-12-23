@@ -1,22 +1,17 @@
 using UnityEngine;
 using UnityEngine.UIElements;
+using UnityEngine.Video;
 
 namespace Whiskers
 {
-    // Ilustracao da tela inicial (fonte: Art/Titulo). Imagens prontas em camadas: a rua, a casa com a Izzy e os gatos,
-    // e tres recortes que se mexem devagar. Nada de cena 3D pra animar um menu.
+    // Arte animada da tela inicial (fonte: Art/Titulo): a Izzy com o Theo, o Gael, o Heitor e o Graveto na porta de casa.
+    // Pelo e luz desse nivel nao cabem em tempo real no Switch, entao o jogo toca o ciclo pronto de 30 s. A capa e o primeiro
+    // quadro do video: aparece na hora, segura a tela enquanto ele carrega e fica no lugar dele pra quem pediu menos movimento.
     public static class TitleArt
     {
-        const float Ratio = 3584f / 2048f, Widest = 2.4f;
-        // recortes vivos, em fracao da imagem (x, y do alto, largura, altura): escritos por Art/Titulo/pintura.py
-        static readonly (string sheet, int cols, int rows, Rect at)[] Alive =
-        {
-            ("Titulo/carinho", 4, 3, new Rect(1488f / 3584f, 1260f / 2048f, 536f / 3584f, 532f / 2048f)),
-            ("Titulo/gael", 12, 1, new Rect(2868f / 3584f, 1384f / 2048f, 248f / 3584f, 428f / 2048f)),
-            ("Titulo/heitor", 4, 3, new Rect(2760f / 3584f, 576f / 2048f, 444f / 3584f, 456f / 2048f)),
-        };
+        const float Ratio = 2560f / 1462f, Widest = 2.4f;
 
-        /// <summary>Onde a imagem fica numa tela de w por h, sem nunca cortar a Izzy nem os gatos.</summary>
+        /// <summary>Onde a imagem fica numa tela de w por h, sem nunca cortar a Izzy nem os gatos deitados.</summary>
         public static Rect Fit(float w, float h)
         {
             float spare = Mathf.Max(0f, w - h * Widest);   // telas alem de 21:9: a sobra fica do lado do titulo
@@ -25,33 +20,45 @@ namespace Whiskers
             return new Rect(spare + (w - width) * 0.58f, (h - height) * 0.76f, width, height);
         }
 
+        static bool Still => Prefs.Now.reduceMotion || !Prefs.Now.cameraSway;
+
         public static VisualElement Build(VisualElement parent)
         {
             var box = Ui.El("layer title-art", parent);
-            var far = Ui.El("title-art__img", box); far.style.backgroundImage = Resources.Load<Texture2D>("Titulo/rua");
-            var near = Ui.El("title-art__img", box); near.style.backgroundImage = Resources.Load<Texture2D>("Titulo/casa");
-            foreach (var (sheet, cols, rows, at) in Alive)
-            {
-                var f = Ui.Flipbook(sheet, cols, rows, 12, 6f, "", near);
-                f.style.position = Position.Absolute;
-                f.style.left = Length.Percent(at.x * 100f); f.style.top = Length.Percent(at.y * 100f); f.style.width = Length.Percent(at.width * 100f); f.style.height = Length.Percent(at.height * 100f);
-            }
+            var art = Ui.El("title-art__img", box); art.style.backgroundImage = Resources.Load<Texture2D>("Titulo/capa");
+            var film = Ui.El("title-art__img", box); film.style.display = DisplayStyle.None;
             var veil = Ui.El("title-art__veil", box); veil.style.backgroundImage = Resources.Load<Texture2D>("Titulo/veu");
-            void Place()
+            box.RegisterCallback<GeometryChangedEvent>(_ =>
             {
                 float w = box.layout.width, h = box.layout.height;
                 if (!(w > 0f && h > 0f)) return;
                 var r = Fit(w, h);
-                foreach (var e in new[] { far, near }) { e.style.left = r.x; e.style.top = r.y; e.style.width = r.width; e.style.height = r.height; }
-                far.style.left = r.x - 10f; far.style.width = r.width + 20f;   // sobra pro deslize
-            }
-            box.RegisterCallback<GeometryChangedEvent>(_ => Place());
-            // a rua desliza alguns pontos atras da casa; quem pediu menos movimento ve a imagem parada
+                foreach (var e in new[] { art, film }) { e.style.left = r.x; e.style.top = r.y; e.style.width = r.width; e.style.height = r.height; }
+            });
+
+            var clip = Resources.Load<VideoClip>("Titulo/ciclo");
+            if (clip == null) return box;
+            var screen = new RenderTexture((int)clip.width, (int)clip.height, 0, RenderTextureFormat.ARGB32) { name = "Video do titulo" };
+            // waitForFirstFrame + skipOnDrop trava no quadro 0 quando o video comeca junto com a abertura do jogo; a capa ja cobre a espera
+            var player = new GameObject("Video do titulo").AddComponent<VideoPlayer>();
+            player.playOnAwake = false; player.timeUpdateMode = VideoTimeUpdateMode.UnscaledGameTime; player.isLooping = true; player.skipOnDrop = true; player.waitForFirstFrame = false; player.audioOutputMode = VideoAudioOutputMode.None;
+            player.renderMode = VideoRenderMode.RenderTexture; player.targetTexture = screen; player.clip = clip;
+            film.style.backgroundImage = Background.FromRenderTexture(screen);
+            player.errorReceived += (_, why) => { Debug.LogWarning($"[Titulo] Video indisponivel, fica a capa: {why}"); film.style.display = DisplayStyle.None; };
+            bool on = false;   // o que foi pedido: isPlaying so vira verdade depois que o video carrega
+            // fora de foco o video para onde esta; com menos movimento, volta pra capa
             box.schedule.Execute(() =>
             {
-                bool still = Prefs.Now.reduceMotion || !Prefs.Now.cameraSway || !Ui.Awake;
-                far.style.translate = still ? new Translate(0, 0) : new Translate(Mathf.Sin(Time.unscaledTime * 0.25f) * 7f, 0);
-            }).Every(33);
+                if (player == null) return;
+                bool run = !Still && Ui.Awake;
+                if (run != on) { on = run; if (run) player.Play(); else player.Pause(); }
+                film.style.display = !Still && player.frame > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            }).Every(100);
+            box.RegisterCallback<DetachFromPanelEvent>(_ =>
+            {
+                if (player != null) Object.Destroy(player.gameObject);
+                screen.Release(); Object.Destroy(screen);
+            });
             return box;
         }
     }

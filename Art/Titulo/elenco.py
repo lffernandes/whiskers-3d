@@ -17,7 +17,7 @@ def load(blend, keep, actions=()):
     return rig, mesh, {a.name.split(".")[0]: a for a in dst.actions}
 
 def place(rig, loc, yaw=0, scale=1.0):
-    rig.matrix_world = Matrix.Translation(loc) @ Matrix.Rotation(math.radians(yaw), 4, "Z") @ Matrix.Scale(scale, 4); upd()
+    rig.matrix_world = Matrix.Translation(loc) @ Matrix.Rotation(math.radians(yaw), 4, "Z") @ Matrix.Diagonal((*(scale if isinstance(scale, tuple) else (scale,) * 3), 1)); upd()
 
 class Poser:
     """Posa por direcao (no espaco da armadura, frente = -Y): cada osso aponta pra onde se manda, com a menor torcao."""

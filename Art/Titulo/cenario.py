@@ -137,7 +137,7 @@ def build():
     box("Caix_t", ((wx0 + wx1) / 2, .05, wt), (1.06, .26, .09), white); box("Mont", ((wx0 + wx1) / 2, .24, (sill + wt) / 2 + .1), (.04, .04, .85), white, bv=.006); box("Trav", ((wx0 + wx1) / 2, .24, 1.62), (.9, .04, .04), white, bv=.006); box("Peitoril", ((wx0 + wx1) / 2 + .02, -.10, sill - .01), (1.16, .62, .07), white, bv=.018)
     # degrau, tapete
     box("Patamar", (0, -.33, .15), (1.75, .70, .30), slab, bv=.03); box("Patamar_tampa", (0, -.345, .285), (1.82, .75, .05), slab, bv=.02)
-    mat = pm("Capacho", ["#8a5a33", "#a8743f", "#bd8b52"], 60, 1.0, .95, dist=.02); box("Capacho", (.0, -.22, .322), (.92, .38, .03), mat, bv=.012)
+    mat = pm("Capacho", ["#8a5a33", "#a8743f", "#bd8b52"], 60, 1.0, .95, dist=.02); box("Capacho", (.0, -.22, .322), (.50, .38, .03), mat, bv=.012)
     # telhado: capa e bica
     M = H @ Matrix.Translation((0, -.52, HT - .06)) @ Matrix.Rotation(math.radians(24), 4, "X"); v, f, c = [], [], []; k = 0
     for ix in range(-12, 27):
@@ -178,7 +178,7 @@ def build():
     b = pot(-.80, -.22, 0, .10, .17); P, D = blob((b[0], b[1], b[2] + .10), (.12, .12, .13), 150); leaves("Manjericao", P, D, .07, green, G, M=H)
     b = pot(2.35, -.32, 0, .17, .30); P, D = blob((b[0], b[1], b[2] + .02), (.05, .05, .02), 70); leaves("Espada", P, D * .5 + (0, 0, 1.2), .55, green, G, "long", H, spread=.25)
     b = pot(1.05, -.20, 0, .11, .19); P, D = blob((b[0], b[1], b[2] + .1), (.15, .13, .12), 170); leaves("Geranio", P, D, .075, green, G, M=H); P, D = blob((b[0], b[1], b[2] + .17), (.14, .12, .11), 60, .8); leaves("Geranio_f", P, D, .045, pink, ["#ff7a3c", "#f79a3a", "#ffb04d"], "bract", H)
-    b = pot(1.72, -.20, sill + .02, .075, .12); P, D = blob((b[0], b[1], b[2] + .06), (.08, .08, .07), 90); leaves("Vasinho", P, D, .055, green, G, M=H)
+    # o peitoril fica livre: e o caminho do Graveto
     # jardim atras da mureta e primavera subindo pela quina
     for c, r, n, sz in (((-2.05, .50, .66), (.50, .35, .40), 1300, .11), ((-2.55, .55, .55), (.35, .3, .30), 600, .10), ((-1.75, .35, .9), (.22, .2, .45), 450, .10)): P, D = blob(c, r, n); leaves("Moita", P, D, sz, green, G, M=H)
     monstera("Costela2", (-2.25, .26, .62), green, H, 8, .40); P, D = blob((-2.5, .28, .74), (.25, .14, .14), 46); leaves("Florzinha", P, D, .07, pink, ["#fff0c8", "#ffe08a", "#fff7e4"], "bract", H)
