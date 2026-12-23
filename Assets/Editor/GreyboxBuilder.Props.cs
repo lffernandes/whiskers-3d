@@ -63,7 +63,7 @@ namespace Whiskers.EditorTools
             var bone = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.UpperChest) ?? anim.GetBoneTransform(HumanBodyBones.Chest) ?? anim.GetBoneTransform(HumanBodyBones.Spine) : null;
             var socket = new GameObject("CarrierSocket").transform;
             socket.SetParent(bone != null ? bone : izzy.transform, false);
-            socket.SetPositionAndRotation(izzy.transform.TransformPoint(CarrierOffset), izzy.transform.rotation * Quaternion.Euler(CarrierTurn));
+            PlaceSocket(socket, izzy.transform);
             var s = socket.lossyScale;
             socket.localScale = new Vector3(1f / s.x, 1f / s.y, 1f / s.z);
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PropsOut}/Caixa.prefab");
@@ -72,6 +72,8 @@ namespace Whiskers.EditorTools
             box.name = "Caixa de transporte";
             return box;
         }
-        static readonly Vector3 CarrierOffset = new(0f, 1.04f, -0.52f), CarrierTurn = new(0f, 180f, 0f);
+        public static void PlaceSocket(Transform socket, Transform izzy) => socket.SetPositionAndRotation(izzy.TransformPoint(CarrierOffset), izzy.rotation * Quaternion.Euler(CarrierTurn));
+        // encostada na mochila, com o cabelo caindo entre a caixa e as costas
+        static readonly Vector3 CarrierOffset = new(0f, 0.95f, -0.665f), CarrierTurn = new(0f, 180f, 0f);
     }
 }

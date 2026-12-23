@@ -68,5 +68,26 @@ namespace Whiskers.Tests
             v.Sort();
             Assert.That(v[v.Count / 2], Is.EqualTo(speed).Within(speed * 0.08f));
         }
+
+        // Agachada as pernas ficam embaixo do corpo: quadril baixo, joelho dobrado, pe perto do quadril (ja foi 69 cm na frente).
+        [TestCase("ParadaAgachada", 0.30f)]
+        [TestCase("AndarAgachada", 0.42f)]
+        public void AgachadaFicaEmCimaDosPes(string name, float reach)
+        {
+            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>($"Assets/Art/Izzy/Acoes/{name}.anim");
+            Transform B(HumanBodyBones b) => anim.GetBoneTransform(b);
+            for (int i = 0; i < 40; i++)
+            {
+                clip.SampleAnimation(anim.gameObject, clip.length * i / 40f);
+                var hips = B(HumanBodyBones.Hips).position;
+                Assert.That(hips.y, Is.InRange(0.33f, 0.44f), "altura do quadril");
+                for (int f = 0; f < 2; f++)
+                {
+                    Vector3 up = B(HumanBodyBones.LeftUpperLeg + f).position, knee = B(HumanBodyBones.LeftLowerLeg + f).position, foot = B(HumanBodyBones.LeftFoot + f).position;
+                    Assert.That(Mathf.Abs(B(HumanBodyBones.LeftToes + f).position.z - hips.z), Is.LessThan(reach), $"perna {f} esticada no quadro {i}");
+                    Assert.That(Vector3.Angle(knee - up, foot - knee), Is.GreaterThan(70f), $"joelho {f} reto no quadro {i}");
+                }
+            }
+        }
     }
 }

@@ -229,7 +229,7 @@ namespace Whiskers.EditorTools
                     }
                     // o clipe de base "conserta" algo na altura do rosto: aqui os bracos descansam no joelho, e a mao que age vai por IK
                     if (kneel && (b.propertyName.StartsWith("Left ") || b.propertyName.StartsWith("Right ")) && (b.propertyName.Contains("Arm") || b.propertyName.Contains("Forearm") || b.propertyName.Contains("Hand") || b.propertyName.Contains("Shoulder")))
-                        c = AnimationCurve.Constant(0f, a.length, AnimationUtility.GetEditorCurve(IzzyGaits.CrouchIdle, b).Evaluate(0f));
+                        c = AnimationCurve.Constant(0f, a.length, AnimationUtility.GetEditorCurve(Clip("Crouch_Idle_Loop"), b).Evaluate(0f));
                     if (kneel && Upright.Contains(b.propertyName)) c = new AnimationCurve(c.keys.Select(k => { k.value *= Straighten; k.inTangent *= Straighten; k.outTangent *= Straighten; return k; }).ToArray());
                     AnimationUtility.SetEditorCurve(clip, b, c);
                 }

@@ -24457,6 +24457,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0.35
   floorRadius: 0
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!114 &284404330
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -24482,6 +24485,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0
   floorRadius: 0.089553386
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!1 &284754991
 GameObject:
   m_ObjectHideFlags: 0
@@ -28276,6 +28282,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0.35
   floorRadius: 0
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!114 &349873768
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -28301,6 +28310,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0
   floorRadius: 0.093662575
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!1 &352193752
 GameObject:
   m_ObjectHideFlags: 0
@@ -42590,6 +42602,8 @@ MonoBehaviour:
   accel: 14
   decel: 18
   leanPerAccel: 0.6
+  turnTime: 0.08
+  turnSpeed: 600
 --- !u!143 &611554491
 CharacterController:
   m_ObjectHideFlags: 0
@@ -42614,7 +42628,7 @@ CharacterController:
   m_StepOffset: 0.3
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
-  m_Center: {x: 0, y: 0.85, z: 0}
+  m_Center: {x: 0, y: 0.93, z: 0}
 --- !u!1 &612695852
 GameObject:
   m_ObjectHideFlags: 0
@@ -55943,6 +55957,9 @@ MonoBehaviour:
   followAnimation: 0
   wind: 1.2
   floorRadius: 0
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!114 &826278265
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -55958,6 +55975,10 @@ MonoBehaviour:
   margin: 0.09
   fall: 9
   pull: 0.6
+  sway: 5
+  flare: 0.02
+  maxSway: 14
+  calm: 7
 --- !u!1 &833565464
 GameObject:
   m_ObjectHideFlags: 0
@@ -57481,6 +57502,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0.35
   floorRadius: 0
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!114 &855135809
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -57506,6 +57530,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0
   floorRadius: 0.0902912
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!1 &856736200
 GameObject:
   m_ObjectHideFlags: 0
@@ -73741,6 +73768,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0.35
   floorRadius: 0
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!114 &1106899171
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -73766,6 +73796,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0
   floorRadius: 0.103289485
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!1 &1108887795
 GameObject:
   m_ObjectHideFlags: 0
@@ -74760,6 +74793,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0.35
   floorRadius: 0
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!114 &1125327473
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -74785,6 +74821,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0
   floorRadius: 0.08955333
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!1 &1125377859
 GameObject:
   m_ObjectHideFlags: 0
@@ -104368,6 +104407,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0.35
   floorRadius: 0
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!114 &1433170920
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -104393,6 +104435,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0
   floorRadius: 0.09011626
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!1 &1435208579
 GameObject:
   m_ObjectHideFlags: 0
@@ -128675,6 +128720,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0.35
   floorRadius: 0
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!114 &1757734599
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -128700,6 +128748,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0
   floorRadius: 0.09239371
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!1 &1761893894
 GameObject:
   m_ObjectHideFlags: 0
@@ -140745,6 +140796,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0.35
   floorRadius: 0
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!114 &1919537374
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -140770,6 +140824,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0
   floorRadius: 0.09366234
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!1 &1920802351
 GameObject:
   m_ObjectHideFlags: 0
@@ -153935,6 +153992,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0.35
   floorRadius: 0
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!114 &2081995076
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -153960,6 +154020,9 @@ MonoBehaviour:
   followAnimation: 1
   wind: 0
   floorRadius: 0.10900262
+  air: 1
+  fullLength: 0
+  thickness: 0.035
 --- !u!1 &2083530466
 GameObject:
   m_ObjectHideFlags: 0
@@ -161455,18 +161518,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Whiskers.HairSpring
   bonePrefix: Hair
-  stiffness: 0.16
-  tipStiffness: 0.55
-  damping: 0.2
+  stiffness: 0.13
+  tipStiffness: 0.6
+  damping: 0.36
   gravity: 2.5
-  maxAngleRoot: 35
-  maxAngleTip: 60
-  maxSpeed: 4
+  maxAngleRoot: 28
+  maxAngleTip: 45
+  maxSpeed: 3
   headRadius: 0.2
   head: {fileID: 2130510489}
   followAnimation: 0
   wind: 1.2
   floorRadius: 0
+  air: 0.08
+  fullLength: 0.3
+  thickness: 0.055
 --- !u!114 &2130510492
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -161482,6 +161548,10 @@ MonoBehaviour:
   margin: 0.09
   fall: 9
   pull: 0.6
+  sway: 5
+  flare: 0.02
+  maxSway: 14
+  calm: 7
 --- !u!1 &2133285120
 GameObject:
   m_ObjectHideFlags: 0
@@ -161980,7 +162050,7 @@ Transform:
   m_GameObject: {fileID: 2139901697}
   serializedVersion: 2
   m_LocalRotation: {x: 0.0000000013056193, y: -0.9998586, z: -0.016814683, w: 0.00000007552337}
-  m_LocalPosition: {x: -0.000000033110947, y: 0.09177033, z: -0.512734}
+  m_LocalPosition: {x: -0.000000042333333, y: 0.006696721, z: -0.6606787}
   m_LocalScale: {x: 0.99999964, y: 1.0000001, z: 0.99999976}
   m_ConstrainProportionsScale: 0
   m_Children:

@@ -66,7 +66,26 @@ namespace Whiskers
             }
         }
 
-        void LateUpdate() => Solve(Time.deltaTime);
+        [Tooltip("Balanco do tecido: graus por m/s de arranque ou freada, graus por grau/s de giro, teto e quanto demora pra assentar (1/s).")]
+        public float sway = 5f, flare = 0.02f, maxSway = 14f, calm = 7f;
+        Vector3 lastPos, carried;   // velocidade que o tecido ja alcancou
+        float lastYaw, spin;
+        Vector3 drag;               // pra onde a barra fica pra tras (mundo, graus)
+
+        void LateUpdate()
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+            var body = transform.parent != null ? transform.parent : transform;
+            var v = (body.position - lastPos) / dt; v.y = 0f; lastPos = body.position;
+            float yaw = body.eulerAngles.y, turn = Mathf.DeltaAngle(lastYaw, yaw) / dt; lastYaw = yaw;
+            if (v.magnitude > 15f) { carried = v = Vector3.zero; turn = 0f; }   // teleporte
+            float k = 1f - Mathf.Exp(-calm * dt);
+            carried = Vector3.Lerp(carried, v, k);
+            spin = Mathf.Lerp(spin, Mathf.Abs(turn), 1f - Mathf.Exp(-12f * dt));
+            drag = (carried - v) * sway;
+            Solve(dt);
+        }
 
         public void Solve(float dt)
         {
@@ -83,6 +102,9 @@ namespace Whiskers
             float floor = transform.position.y + 0.02f;
             for (int i = 0; i < panels.Length; i++)
                 while (need[i] < MaxAngle && hips.TransformPoint(pivot + hang * Tip(i, need[i])).y < floor) need[i] += 4f;
+            // arranque, freada e giro: a barra atrasa pro lado contrario e abre um pouco; nunca fecha contra a perna
+            for (int i = 0; i < panels.Length; i++)
+                need[i] += Mathf.Min(maxSway, Mathf.Max(0f, Vector3.Dot(drag, hips.TransformDirection(panels[i].outward))) + spin * flare);
             // tecido: gomo aberto leva os vizinhos junto (duas voltas alcancam a metade da frente)
             for (int pass = 0; pass < 2; pass++)
                 for (int i = 0; i < need.Length; i++)

@@ -67,8 +67,8 @@ namespace Whiskers.EditorTools
                 hairBall.transform.localScale = Vector3.one * 0.5f;
             }
             var cc = izzy.AddComponent<CharacterController>();
-            cc.center = new Vector3(0f, 0.85f, 0f);
             cc.height = 1.7f;
+            cc.center = new Vector3(0f, cc.height / 2f + cc.skinWidth, 0f);   // a folga da capsula fica embaixo dela: sem isso ela anda 8 cm acima do chao
             cc.radius = 0.35f;
             izzy.AddComponent<Izzy>();
             izzy.AddComponent<Footsteps>();
@@ -192,7 +192,15 @@ namespace Whiskers.EditorTools
                 art.AddComponent<Skirt>();   // casaco abre com as pernas
             // Ossos Hair_* (Art/izzy_rig_build.py) balancam com mola.
             if (anim.isHuman && art.GetComponentsInChildren<Transform>().Any(t => t.name.StartsWith("Hair")))
-                art.AddComponent<HairSpring>().head = anim.GetBoneTransform(HumanBodyBones.Head);
+                TuneHair(art.AddComponent<HairSpring>(), anim);
+        }
+
+        // Cabelo pesado e macio: acompanha a cabeca, atrasa no tranco, passa do ponto uma vez e assenta.
+        public static void TuneHair(HairSpring h, Animator anim)
+        {
+            h.head = anim.GetBoneTransform(HumanBodyBones.Head);
+            h.stiffness = 0.13f; h.tipStiffness = 0.6f; h.damping = 0.36f; h.air = 0.08f; h.fullLength = 0.3f;
+            h.maxAngleRoot = 28f; h.maxAngleTip = 45f; h.maxSpeed = 3f;
         }
 
         // Vinheta quente e suave (luz quente, etapa 4): cantos levemente mais escuros e quentes, como borda de papel.

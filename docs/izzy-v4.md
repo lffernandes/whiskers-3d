@@ -9,6 +9,16 @@ Aguardando aprovação de arte. A v3 continua inteira em `Assets/Art/V3/Izzy/`; 
 - Pés, freada e virada: `IzzyBody`. Passadas assadas na velocidade do jogo: `Assets/Editor/IzzyGaits.cs`
   (mudou `walkSpeed`/`runSpeed`/`crouchSpeed` em `Izzy.cs`? mude lá também; `IzzyModelTest` confere 1,4 / 3 / 5,5 m/s).
 
+## Movimento, cabelo e caixa (23/12/2026)
+
+- Raiz no chão: `cc.center.y = height / 2 + skinWidth`. Sem isso ela anda 8 cm acima do chão. O banco (`Sentar`, `Sentada`, `Levantar`) conta com isso.
+- Agachada: feita em `IzzyGaits.Low` (não usa mais a biblioteca). Só ela e o banco: menu `Whiskers/Assar Agachada e Banco Izzy`.
+- Virada: `Izzy.turnTime` 0,08 s, `turnSpeed` 600 graus/s. Com o destino nas costas ela freia, gira e só então arranca.
+- Cabelo (`GreyboxBuilder.TuneHair`): simulado em relação à raiz da mecha, em passos fixos de 60 Hz. stiffness 0,13, tipStiffness 0,6,
+  damping 0,36, air 0,08, fullLength 0,3, limites 28/45 graus, maxSpeed 3, thickness 0,055.
+- Caixa: volume simples em `Carrier.Volume` (0,51 x 0,52 x 0,56 m), respeitado pelo cabelo; encaixe em `PlaceSocket` (0, 0,95, -0,665).
+- S vira a Izzy para a câmera; não existe andar de costas.
+
 ## LODs (plataformas: PC, Switch 1 e Switch 2)
 
 | | LOD0 (close) | LOD1 (jogo) | LOD2 (longe) |
