@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -29,6 +30,9 @@ namespace Whiskers
         struct Chunk { public Bounds bounds; public Matrix4x4[] tufts; }
 
         readonly List<Chunk> chunks = new();
+        Task planting;
+        /// <summary>Todos os tufos no lugar: o Loading espera isso pra mostrar a cidade.</summary>
+        public bool Ready => planting == null || planting.IsCompleted;
         readonly Plane[] planes = new Plane[6];
         Mesh mesh;
         RenderParams rp;
@@ -47,6 +51,11 @@ namespace Whiskers
             // Switch/celular (qualidade Mobile): campo menos denso; os tufos maiores seguram o visual
             if (QualitySettings.names[QualitySettings.GetQualityLevel()] == "Mobile") density *= 0.6f;
             rp = new RenderParams(material) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true, layer = gameObject.layer };
+            planting = Task.Run(Plant);   // so conta, sem tocar na cena: fora do quadro, o gatinho do carregamento nao para
+        }
+
+        void Plant()
+        {
             var rng = new System.Random(seed);
             float R() => (float)rng.NextDouble();
             for (float cx = area.x; cx < area.z; cx += chunk)
@@ -155,7 +164,8 @@ namespace Whiskers
         void Update()
         {
             var cam = Camera.main;
-            if (cam == null || material == null) return;
+            if (cam == null || material == null || !Ready) return;
+            if (planting != null && planting.IsFaulted) { Debug.LogException(planting.Exception); planting = null; }
             UpdatePushers(cam);
             GeometryUtility.CalculateFrustumPlanes(cam, planes);
             var focus = pusher != null ? pusher.position : cam.transform.position;

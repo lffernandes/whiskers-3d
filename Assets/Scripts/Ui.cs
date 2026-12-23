@@ -160,10 +160,10 @@ namespace Whiskers
             return h;
         }
 
-        /// <summary>Janela do jogo na frente. Sem ela, animacao de enfeite para.</summary>
+        /// <summary>Janela do jogo na frente. Sem ela, a tela inicial fica muda.</summary>
         public static bool Awake => Application.isFocused || Application.isEditor;
 
-        /// <summary>Folha de quadros em ciclo (enfeite). Parada com Reduzir animacoes ou com o jogo em segundo plano.</summary>
+        /// <summary>Folha de quadros em ciclo (enfeite). Parada com Reduzir animacoes.</summary>
         public static VisualElement Flipbook(string sheet, int cols, int rows, int count, float fps, string classes, VisualElement parent)
         {
             var window = El("flip " + classes, parent);
@@ -174,7 +174,7 @@ namespace Whiskers
             int n = 0;
             strip.schedule.Execute(() =>
             {
-                if (Prefs.Now.reduceMotion || !Awake) return;
+                if (Prefs.Now.reduceMotion) return;
                 n = (n + 1) % count;
                 strip.style.translate = new Translate(Length.Percent(-100f * (n % cols) / cols), Length.Percent(-100f * (n / cols) / rows));
             }).Every((long)(1000f / fps));

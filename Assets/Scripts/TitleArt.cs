@@ -20,10 +20,16 @@ namespace Whiskers
             return new Rect(spare + (w - width) * 0.58f, (h - height) * 0.76f, width, height);
         }
 
+        /// <summary>O que a tela inicial precisa ter na memoria antes de aparecer.</summary>
+        public static ResourceRequest[] Ask() => new[] { Resources.LoadAsync<Texture2D>("Titulo/capa"), Resources.LoadAsync<Texture2D>("Titulo/veu"), Resources.LoadAsync<VideoClip>("Titulo/ciclo"), Resources.LoadAsync<AudioClip>("Sfx/ronrom") };
+        /// <summary>Video andando, ou a capa no lugar dele: ja pode mostrar.</summary>
+        public static bool Ready { get; private set; }
+
         static bool Still => Prefs.Now.reduceMotion || !Prefs.Now.cameraSway;
 
         public static VisualElement Build(VisualElement parent)
         {
+            Ready = false;
             var box = Ui.El("layer title-art", parent);
             var art = Ui.El("title-art__img", box); art.style.backgroundImage = Resources.Load<Texture2D>("Titulo/capa");
             var film = Ui.El("title-art__img", box); film.style.display = DisplayStyle.None;
@@ -37,21 +43,23 @@ namespace Whiskers
             });
 
             var clip = Resources.Load<VideoClip>("Titulo/ciclo");
-            if (clip == null) return box;
+            if (clip == null) { Debug.LogWarning("[Titulo] Sem o video, fica a capa."); Ready = true; return box; }
             var screen = new RenderTexture((int)clip.width, (int)clip.height, 0, RenderTextureFormat.ARGB32) { name = "Video do titulo" };
-            // waitForFirstFrame + skipOnDrop trava no quadro 0 quando o video comeca junto com a abertura do jogo; a capa ja cobre a espera
+            // skipOnDrop fica desligado: quando o video comeca atrasado (abertura do jogo) ele descarta quadro sem parar e nunca anda
             var player = new GameObject("Video do titulo").AddComponent<VideoPlayer>();
-            player.playOnAwake = false; player.timeUpdateMode = VideoTimeUpdateMode.UnscaledGameTime; player.isLooping = true; player.skipOnDrop = true; player.waitForFirstFrame = false; player.audioOutputMode = VideoAudioOutputMode.None;
+            player.playOnAwake = false; player.timeUpdateMode = VideoTimeUpdateMode.UnscaledGameTime; player.isLooping = true; player.skipOnDrop = false; player.waitForFirstFrame = false; player.audioOutputMode = VideoAudioOutputMode.None;
             player.renderMode = VideoRenderMode.RenderTexture; player.targetTexture = screen; player.clip = clip;
             film.style.backgroundImage = Background.FromRenderTexture(screen);
-            player.errorReceived += (_, why) => { Debug.LogWarning($"[Titulo] Video indisponivel, fica a capa: {why}"); film.style.display = DisplayStyle.None; };
+            player.errorReceived += (_, why) => { Debug.LogWarning($"[Titulo] Video indisponivel, fica a capa: {why}"); film.style.display = DisplayStyle.None; Ready = true; };
+            player.Prepare();
             bool on = false;   // o que foi pedido: isPlaying so vira verdade depois que o video carrega
-            // fora de foco o video para onde esta; com menos movimento, volta pra capa
+            // roda mesmo sem foco (a janela pode abrir atras de outra); com menos movimento, volta pra capa
             box.schedule.Execute(() =>
             {
                 if (player == null) return;
-                bool run = !Still && Ui.Awake;
+                bool run = !Still && player.isPrepared;
                 if (run != on) { on = run; if (run) player.Play(); else player.Pause(); }
+                if (Still || player.frame > 0) Ready = true;
                 film.style.display = !Still && player.frame > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             }).Every(100);
             box.RegisterCallback<DetachFromPanelEvent>(_ =>

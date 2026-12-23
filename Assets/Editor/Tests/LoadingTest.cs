@@ -13,6 +13,7 @@ namespace Whiskers.Tests
                 for (int i = 0; i < 20; i++) { s = Loading.Follow(s, real, false, 0.016f); Assert.LessOrEqual(s, real); }
             for (int i = 0; i < 500; i++) s = Loading.Follow(s, 1f, false, 0.05f);
             Assert.AreEqual(0.9f, s, 1e-4f, "espera a ativacao sem chegar ao fim");
+            Assert.AreEqual(s, Loading.Follow(s, 0.2f, false, 0.05f), "a segunda leitura (volta ao menu) nao enrola o fio de novo");
             for (int i = 0; i < 50; i++) s = Loading.Follow(s, 1f, true, 0.05f);
             Assert.AreEqual(1f, s);
         }

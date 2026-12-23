@@ -45,23 +45,26 @@ def join(name, parts, origin=(0, 0, 0)):
     o = bpy.context.object; o.name = name
     bpy.context.scene.cursor.location = origin; bpy.ops.object.origin_set(type="ORIGIN_CURSOR"); return o
 
-# ---- caixa de transporte: bandeja funda, quatro colunas e aro. Aberta em cima e dos lados: o gato aparece de qualquer angulo.
-W, D, H = .46, .44, .42
-def frame(z, r, m): x, y = W / 2 - .02, D / 2 - .02; k = .06; return tube([(-x + k, -y, z), (x - k, -y, z), (x, -y + k, z), (x, y - k, z), (x - k, y, z), (-x + k, y, z), (-x, y - k, z), (-x, -y + k, z)], r, m, True, straight=True)
-p = [box((0, 0, .035), (W, D, .07), "Caixa", .03), box((0, 0, .078), (W - .07, D - .07, .025), "CaixaForro", .012), box((0, D / 2 - .02, .20), (W, .035, .34), "Caixa", .016)]
+# ---- caixa de transporte: bandeja funda e costas altas; o aro desce pros lados ate a porta. Na frente nada passa da altura
+# da porta: a cabeca do gato (mais larga que a caixa) fica pra fora sem cruzar barra nenhuma.
+W, H, F, B = .46, .42, -.28, .22       # F = frente (porta), B = costas (encosta na Izzy)
+M, L, X = (F + B) / 2, B - F, W / 2 - .02
+p = [box((0, M, .035), (W, L, .07), "Caixa", .03), box((0, M, .078), (W - .07, L - .07, .025), "CaixaForro", .012), box((0, B - .02, .20), (W, .035, .34), "Caixa", .016)]
 for s in (-1, 1):
-    p += [box((s * (W / 2 - .02), .0, .125), (.035, D, .15), "Caixa", .016), tube([(s * (W / 2 - .02), -D / 2 + .035, .06), (s * (W / 2 - .02), -D / 2 + .035, H)], .013, "CaixaCreme"), tube([(s * (W / 2 - .02), D / 2 - .035, .06), (s * (W / 2 - .02), D / 2 - .035, H)], .013, "CaixaCreme"),
-          box((s * (W / 2 + .004), .06, .125), (.012, .034, .165), "Couro", .004), box((s * (W / 2 + .010), .06, .150), (.010, .044, .034), "Metal", .004)]   # cinta com fivela
+    p += [box((s * X, M, .125), (.035, L, .15), "Caixa", .016), tube([(s * X, B - .035, .06), (s * X, B - .035, H)], .013, "CaixaCreme"),
+          box((s * (W / 2 + .004), .04, .125), (.012, .034, .165), "Couro", .004), box((s * (W / 2 + .010), .04, .150), (.010, .044, .034), "Metal", .004)]   # cinta com fivela
     x = s * (W / 2 + .001)          # patinha da marca nas laterais
-    p += [ball((x, 0, .115), (.006, .030, .024), "CaixaCreme")] + [ball((x, y, z), (.006, .011, .014), "CaixaCreme") for y, z in ((-.030, .147), (-.010, .158), (.012, .158), (.032, .147))]
-p += [frame(H, .015, "CaixaCreme"), box((0, D / 2 + .008, .20), (.30, .030, .32), "Couro", .014)]   # costas acolchoadas: e uma mochila, encosta na Izzy
-p += [box((0, -D / 2 - .012, .045), (.24, .03, .05), "Couro", .012), ball((W / 2 + .035, -.10, .035), .040, "NoveloChave"), tube([(W / 2 + .004, -.10, .13), (W / 2 + .030, -.10, .07)], .005, "Metal")]
+    p += [ball((x, -.03, .115), (.006, .030, .024), "CaixaCreme")] + [ball((x, y - .03, z), (.006, .011, .014), "CaixaCreme") for y, z in ((-.030, .147), (-.010, .158), (.012, .158), (.032, .147))]
+side = [(F + .035, .06), (F + .035, .225), (F + .065, .255), (B - .20, .275), (B - .11, .385), (B - .07, H)]
+p += [tube([(-X, y, z) for y, z in side] + [(-X + .06, B - .02, H), (X - .06, B - .02, H)] + [(X, y, z) for y, z in reversed(side)], .014, "CaixaCreme", straight=True)]
+p += [box((0, B + .008, .20), (.30, .030, .32), "Couro", .014)]   # costas acolchoadas: e uma mochila, encosta na Izzy
+p += [box((0, F - .012, .045), (.24, .03, .05), "Couro", .012), ball((W / 2 + .035, -.13, .035), .040, "NoveloChave"), tube([(W / 2 + .004, -.13, .13), (W / 2 + .030, -.13, .07)], .005, "Metal")]
 corpo = join("Caixa_Corpo", p)
-dw = W - .08                        # porta: grade baixa, some abaixo do queixo do gato
+dw = W - .08; y = F + .02           # porta: grade baixa, na altura do peito do gato
 hx = -dw / 2
-g = [tube([(-dw / 2, -D / 2 + .02, .085), (dw / 2, -D / 2 + .02, .085), (dw / 2, -D / 2 + .02, .235), (-dw / 2, -D / 2 + .02, .235)], .012, "CaixaCreme", True, straight=True)]
-g += [tube([(x, -D / 2 + .02, .085), (x, -D / 2 + .02, .235)], .007, "CaixaCreme") for x in (-.12, -.06, 0, .06, .12)] + [ball((dw / 2 - .012, -D / 2 + .005, .16), .017, "Metal")]
-porta = join("Caixa_Porta", g, (hx, -D / 2 + .02, .16)); porta.parent = corpo
+g = [tube([(-dw / 2, y, .085), (dw / 2, y, .085), (dw / 2, y, .225), (-dw / 2, y, .225)], .012, "CaixaCreme", True, straight=True)]
+g += [tube([(x, y, .085), (x, y, .225)], .007, "CaixaCreme") for x in (-.12, -.06, 0, .06, .12)] + [ball((dw / 2 - .012, y - .015, .155), .017, "Metal")]
+porta = join("Caixa_Porta", g, (hx, y, .155)); porta.parent = corpo
 
 # ---- brinquedos
 R = .055

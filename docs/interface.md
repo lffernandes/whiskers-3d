@@ -11,7 +11,7 @@ Capturas: `Art/Interface_previas/`. UI Toolkit montado por código (`Ui.cs` + `A
 | `Ui.cs` | Peças prontas, pilha de telas, foco, avisos |
 | `Menus.cs` | Menu principal, primeira abertura, pausa, configurações, créditos |
 | `TitleArt.cs` | Arte animada da tela inicial: vídeo em ciclo e capa parada (fonte em `Art/Titulo`) |
-| `Loading.cs` | Única troca de cena do jogo e a tela do gatinho com o novelo |
+| `Loading.cs` | Abertura do jogo, única troca de cena e a tela do gatinho com o novelo |
 | `Hud.cs` | HUD da exploração |
 | `BagScreen.cs` | Tela da mochila (as regras seguem em `Inventory.cs`) |
 | `Dialogue.cs` | Conversa |
@@ -29,10 +29,13 @@ Capturas: `Art/Interface_previas/`. UI Toolkit montado por código (`Ui.cs` + `A
 
 - Duas cenas: `Titulo` (câmera, painel e `Menus`, sem 3D) e `Greybox_Rua`. Trocar de cena é só por `Loading.Go`.
 - Play na Unity abre sempre no título, qualquer que seja a cena aberta. Para cair direto na cidade: `Whiskers > Play abre na tela inicial` (desmarcar).
-- Continuar só aparece quando `SaveGame.Peek()` consegue ler o save. Novo jogo com save pergunta antes de apagar.
+- Ordem: `Menus.Start` chama `Loading.Boot`, que cobre a tela e espera `Menus.Prepare` (imagens, som e vídeo andando); a escolha vai por `SaveGame.Enter(novo?)`; a cidade monta embaixo do papel; `Loading.Busy` só cai depois do fade, e aí a Izzy anda.
+- Continuar só funciona quando `SaveGame.Peek()` consegue ler o save. Save que não abre: botão apagado com o motivo.
+- Novo jogo com save pergunta antes. O save antigo só sai depois que a cidade abriu e o novo foi gravado. Save ilegível vira `save.json.ilegivel-data`, nunca é apagado.
+- Falha ao abrir (cena, save ou montagem): `Loading.Trouble` leva o aviso ao menu, com tentar de novo ou ficar. Nada é gravado nesse caminho.
 - Na primeira abertura as configurações vêm antes do menu (`Prefs.welcomed`), uma vez só.
-- O fio mostra o progresso da Unity: até 90% enquanto lê, e 100% só com a cidade pronta. A suavização pode atrasar, nunca adiantar.
-- `Reduzir animações` ou `Balanço da câmera` desligado trocam o vídeo do título pela capa parada. Fora de foco ele pausa. Se o vídeo não abrir, fica a capa.
+- O fio mostra o progresso da Unity: até 90% enquanto lê, e 100% só com a cidade pronta (grama inclusive). Na abertura, cada recurso pronto é um passo e o vídeo andando é o último. Carregamento mais rápido que o fade não mostra o gatinho. A suavização pode atrasar, nunca adiantar.
+- `Reduzir animações` ou `Balanço da câmera` desligado trocam o vídeo do título pela capa parada. Ele roda mesmo sem foco, a 30 fps. Se não começar em 4 s, abre com a capa. `skipOnDrop` do vídeo fica desligado: ligado, o vídeo às vezes nunca anda.
 - Volumes: geral, efeitos e ambiente. Música e voz ganham linha própria quando existirem.
 
 ## Controles padrão

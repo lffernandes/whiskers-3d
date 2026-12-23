@@ -13,7 +13,7 @@ namespace Whiskers
         public Transform seat;     // piso, no meio; +z aponta pra porta
 
         /// <summary>Volume em que o cabelo pousa (HairSpring), no espaco da caixa. A frente (-z) encosta nas costas.</summary>
-        public static readonly Bounds Volume = new(new Vector3(0f, 0.215f, -0.012f), new Vector3(0.46f, 0.43f, 0.464f));
+        public static readonly Bounds Volume = new(new Vector3(0f, 0.215f, 0.018f), new Vector3(0.46f, 0.43f, 0.524f));
 
         Transform socket, bag;   // bag: osso da mochila de couro (e do chaveiro), que some enquanto a caixa esta vestida
         Izzy izzy;
@@ -48,7 +48,7 @@ namespace Whiskers
         public float FloorAt(Vector3 p)
         {
             float outside = Vector3.Dot(p - seat.position, Flat(seat.forward));
-            return Mathf.Lerp(seat.position.y, transform.position.y, Mathf.InverseLerp(0.12f, 0.5f, outside));
+            return Mathf.Lerp(seat.position.y, transform.position.y, Mathf.InverseLerp(0.17f, 0.55f, outside));
         }
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v.normalized; }
 

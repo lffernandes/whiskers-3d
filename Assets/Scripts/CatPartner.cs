@@ -74,6 +74,7 @@ namespace Whiskers
             if (on) InCarrier = this;
             else if (Boxed) InCarrier = null;
             if (Poser == null) return;   // teste sem modelo
+            foreach (var s in GetComponentsInChildren<HairSpring>()) s.enabled = !on;   // la dentro nao sobra lugar pra balancar: vale a pose
             Poser.quiet = on || Engaged;
             Pose(on ? 10 : -1);
         }
@@ -95,8 +96,8 @@ namespace Whiskers
             Body.Face(to, 150f);
         }
 
-        /// <summary>Topo da cabeca (k = 0) ate o meio das costas (k = 1): por onde a mao passa.</summary>
-        public Vector3 PetPoint(float k) => Vector3.Lerp(Body.Crown, Body.Back, k);
+        /// <summary>Pelo por onde a mao passa: entre as orelhas (k = 0) ate a nuca (k = 1), e pra que lado ele aponta.</summary>
+        public (Vector3 at, Vector3 normal) PetPoint(float k) => Body.Fur(Mathf.Lerp(5f, -45f, k));
 
         public void Offer(float trust, string text) { if (Street != null) Street.Offer(trust, text); else Say(text); }
 

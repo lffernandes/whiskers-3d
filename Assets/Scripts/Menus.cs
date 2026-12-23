@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -24,8 +25,27 @@ namespace Whiskers
         bool wasFrozen;
         float pitch, distance;
 
-        void Awake() { Playing = Paused = false; Time.timeScale = 1f; }
-        void Start() { if (save == null) BuildTitle(); }
+        void Awake() { Playing = Paused = false; Time.timeScale = 1f; Application.targetFrameRate = -1; }
+        void Start() { if (save == null) Loading.Boot(); }   // vindo da cidade o Loading ja esta aberto e chama Prepare
+
+        public bool NeedsTitle => save == null && title == null;
+
+        /// <summary>Carrega e monta a tela inicial embaixo do papel. Cada recurso pronto e um passo; o video andando e o ultimo.</summary>
+        public IEnumerator Prepare(Action<float> report)
+        {
+            var asks = TitleArt.Ask();
+            for (float sum = 0f; sum < asks.Length;)
+            {
+                sum = 0f;
+                foreach (var a in asks) sum += a.isDone ? 1f : Mathf.Min(a.progress, 0.99f);
+                report(sum / (asks.Length + 1f));
+                yield return null;
+            }
+            BuildTitle();
+            for (float t = 0f; t < 4f && !TitleArt.Ready; t += Time.unscaledDeltaTime) yield return null;
+            if (!TitleArt.Ready) Debug.LogWarning("[Titulo] O video nao comecou em 4 s, fica a capa ate ele andar.");
+            report(1f);
+        }
 
         // A cidade acabou de montar, ainda coberta pela tela de carregamento: Izzy parada e camera um pouco mais perto.
         public void Begin(SaveGame s)
@@ -41,6 +61,13 @@ namespace Whiskers
 
         void Update()
         {
+            if (NeedsTitle) return;
+            if (save == null) Application.targetFrameRate = Application.isFocused ? -1 : 30;   // atras de outra janela, gasta pouco
+            if (!Loading.Busy && Loading.Trouble is { } why)
+            {
+                Loading.Trouble = null;
+                Ui.Confirm("close", why.title, why.text, "Tentar de novo", save == null ? "Ficar no menu" : "Continuar jogando", save == null ? SaveGame.Again : save.Leave);
+            }
             if (save == null) purr.volume = Mathf.MoveTowards(purr.volume, Loading.Busy || !Ui.Awake ? 0f : 0.35f * Prefs.Now.ambience / 100f, Time.unscaledDeltaTime);
             else if (!Playing && !Loading.Busy) Enter();
             Ui.HoldToasts = Open || Dialogue.IsOpen || Ui.Top != null || izzy.Frozen && !izzy.Acting;   // o aviso espera a conversa ou o menu acabar
@@ -84,14 +111,23 @@ namespace Whiskers
             });
             Ui.Thread(col).AddToClassList("thread--logo");
             var saved = SaveGame.Peek();
+            bool broken = SaveGame.Unreadable;
             if (saved != null)
             {
-                var b = Ui.Btn("pets", null, () => Play(), "btn--big btn--primary", col);
+                var b = Ui.Btn("pets", null, () => SaveGame.Enter(false), "btn--big btn--primary", col);
                 var t = Ui.El("", b);
                 Ui.Text("Continuar", "left", t);
                 Ui.Text($"{GameTime.WeekDay(saved.day)}, dia {saved.day} · {GameTime.Name(saved.period).ToLower()}", "caption", t);
             }
-            Ui.Btn("star", "Novo jogo", () => NewGame(saved != null), "btn--big" + (saved != null ? "" : " btn--primary"), col);
+            else if (broken)
+            {
+                var b = Ui.Btn("pets", null, () => { }, "btn--big btn--why", col);
+                var t = Ui.El("", b);
+                Ui.Text("Continuar", "left", t);
+                Ui.Text("O jogo salvo não abre", "caption", t);
+                b.SetEnabled(false);
+            }
+            Ui.Btn("star", "Novo jogo", () => NewGame(saved != null, broken), "btn--big" + (saved != null ? "" : " btn--primary"), col);
             Ui.Btn("settings", "Configurações", ShowSettings, "btn--big", col);
             Ui.Btn("book", "Créditos", ShowCredits, "btn--big", col);
             if (!Application.isConsolePlatform) Ui.Btn("close", "Sair", Quit, "btn--big", col);
@@ -102,16 +138,11 @@ namespace Whiskers
             if (!Prefs.Now.welcomed) ShowSettings();
         }
 
-        static void Play() => Loading.Go(SaveGame.Game);
-
-        static void NewGame(bool saved)
+        static void NewGame(bool saved, bool broken)
         {
-            if (!saved) { Play(); return; }
-            Ui.Confirm("star", "Começar de novo?", "O jogo salvo será apagado: dias, itens, amizades e álbum recomeçam do zero. Não dá pra desfazer.", "Apagar e começar", "Ficar com o meu", () =>
-            {
-                if (SaveGame.Erase()) Play();
-                else Ui.Confirm("close", "Não consegui apagar", "O jogo salvo continua como estava. Feche outros programas que possam estar usando o arquivo e tente de novo.", "Entendi", "Voltar", () => { });
-            });
+            if (saved) Ui.Confirm("star", "Começar de novo?", "O jogo salvo será apagado: dias, itens, amizades e álbum recomeçam do zero. Não dá pra desfazer.", "Apagar e começar", "Ficar com o meu", () => SaveGame.Enter(true));
+            else if (broken) Ui.Confirm("star", "Começar de novo?", "O jogo salvo não abre: está danificado ou é de outra versão. Ele fica guardado numa cópia e um jogo novo começa do zero.", "Começar", "Voltar", () => SaveGame.Enter(true));
+            else SaveGame.Enter(true);
         }
 
         static void Quit()

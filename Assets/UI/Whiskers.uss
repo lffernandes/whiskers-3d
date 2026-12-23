@@ -131,6 +131,7 @@ Label { padding: 0; margin: 0; }
 .btn:focus { background-color: var(--honey); border-color: var(--terracotta-deep); }
 .btn:active { translate: 0 3px; border-bottom-width: var(--outline); }
 .btn:disabled { opacity: 0.55; }
+.btn--why:disabled { opacity: 0.85; }   /* apagado, mas o motivo escrito nele precisa ser lido */
 .btn--primary { background-color: var(--terracotta); color: var(--cream); }
 .btn--primary > .icon { -unity-background-image-tint-color: var(--cream); }
 .btn--primary:hover { background-color: #D7775A; }
@@ -432,6 +433,7 @@ Label { padding: 0; margin: 0; }
 .title-screen .btn--big { max-width: 400px; }
 .title-screen .btn--big .caption { margin: -4px 0 0 0; -unity-text-align: middle-left; color: var(--cream); font-size: 18px; }
 .title-screen .btn--big:focus .caption { color: var(--text); }
+.title-screen .btn--why .caption { color: var(--text); }
 .title-screen .short .btn--big { padding-top: 4px; padding-bottom: 4px; margin: 3px 4px; }
 .title-screen .short .title-screen__foot { display: none; }
 .title-art { overflow: hidden; background-color: var(--ink); }

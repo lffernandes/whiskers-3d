@@ -172,13 +172,13 @@ namespace Whiskers
             var street = Cat.Street;
             bool wary = !Cat.Trusts(70f);
             Act("Carinho");
-            hands.LookAt(() => Cat.PetPoint(0f));
+            hands.LookAt(() => Cat.Body.Crown);
             hands.Shape(Grip.Tocar);
             face.Show(wary ? Mood.Concentrada : Mood.Acolhedora);
             if (wary)   // cheira a mao antes; as vezes ainda nao e hora
             {
                 Cat.Pose(7);
-                hands.ReachFor(() => Cat.Body.Muzzle + Cat.transform.forward * 0.05f + Vector3.up * 0.05f);
+                hands.ReachFor(() => Cat.Body.Muzzle + Cat.transform.forward * 0.13f);   // na frente do focinho, sem encostar
                 yield return Wait(1.3f);
                 if (UnityEngine.Random.value < 0.35f * (1f - street.Trust / 70f) * 2f)
                 {
@@ -194,7 +194,8 @@ namespace Whiskers
                 Act("Carinho");
             }
             float stroke = -1f;
-            hands.ReachFor(() => Cat.PetPoint(stroke < 0f ? 0f : 0.22f - 0.22f * Mathf.Cos((Time.time - stroke) * 2.6f)));
+            // chega por cima e so entao encosta: em linha reta a mao cortaria a cabeca
+            hands.Touch(() => { var (at, n) = Cat.PetPoint(stroke < 0f ? 0f : 0.5f - 0.5f * Mathf.Cos((Time.time - stroke) * 2.6f)); return (stroke < 0f ? at + n * 0.08f : at, n); });
             yield return On("contato", 1.6f);
             State = Phase.EmAndamento;
             stroke = Time.time;
@@ -215,7 +216,7 @@ namespace Whiskers
             Cat.FaceIzzy(true);
             yield return Approach(Cat.transform.position, 1.3f);
             Act("Oferecer");
-            hands.LookAt(() => Cat.PetPoint(0f));
+            hands.LookAt(() => Cat.Body.Crown);
             var dir = Flat(Cat.transform.position - transform.position);
             var spot = transform.position + dir * 0.52f;
             yield return On("pega", 0.8f);

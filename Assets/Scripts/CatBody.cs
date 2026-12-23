@@ -60,6 +60,7 @@ namespace Whiskers
         Transform model;
         Transform[] bones, headBones;
         Vector3[] headPoints;
+        Quaternion headAxes;   // do osso da cabeca pros eixos do modelo
         Vector3 modelPos;
         Quaternion modelRot;
         bool adjusted;
@@ -97,6 +98,7 @@ namespace Whiskers
                 int h = System.Array.FindIndex(HeadParts, p => p.bone == t.name);
                 if (h < 0) continue;
                 headBones[h] = t;
+                if (h == 0) headAxes = Quaternion.Inverse(t.rotation) * model.rotation;
                 headPoints[h] = t.InverseTransformPoint(t.position + model.rotation * HeadParts[h].offset);
             }
             GroundY = transform.position.y;
@@ -125,8 +127,14 @@ namespace Whiskers
         }
 
         // Pontos do corpo que a Izzy toca ou onde um objeto encosta (seguem o osso animado).
-        public Vector3 Crown => headBones[0].TransformPoint(headPoints[0]) + Vector3.up * 0.135f;
-        public Vector3 Back => bones[5].position + Vector3.up * 0.11f;
+        public Vector3 Crown => Fur(0f).at;
+        const float Skull = 0.128f;   // do meio da cabeca ate o pelo entre as orelhas (medido nos 7 modelos; as bochechas e que chegam a 0,175)
+        /// <summary>Superficie da cabeca, no meio: 0 = topo, positivo vai pra testa, negativo pra nuca (graus).</summary>
+        public (Vector3 at, Vector3 normal) Fur(float angle)
+        {
+            var n = headBones[0].rotation * headAxes * Quaternion.Euler(angle, 0f, 0f) * Vector3.up;
+            return (headBones[0].TransformPoint(headPoints[0]) + n * Skull, n);
+        }
         public Vector3 Muzzle => headBones[0].TransformPoint(headPoints[0]) + transform.forward * 0.15f - Vector3.up * 0.055f;
         public Transform FrontLeg => bones[0] != null ? bones[0].parent : null;
 

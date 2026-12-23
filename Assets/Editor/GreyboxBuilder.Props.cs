@@ -47,7 +47,7 @@ namespace Whiskers.EditorTools
             Debug.Log("[Props] prontos.");
         }
 
-        static readonly Vector3 SeatAt = new(0f, 0.092f, 0.03f);   // perto da porta: a cabeca do gato fica livre do cabelo
+        static readonly Vector3 SeatAt = new(0f, 0.092f, 0.038f);   // rabo cabe atras, peito antes da porta, cabeca livre do cabelo
         static void Fit(GameObject root)
         {
             var c = root.AddComponent<Carrier>();

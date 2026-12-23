@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -5,40 +6,49 @@ using UnityEngine.UIElements;
 
 namespace Whiskers
 {
-    // Unica troca de cena do jogo. Um papel claro cobre a tela, a cena carrega por baixo e so entao aparece.
+    // Abertura do jogo e unica troca de cena. Um papel claro cobre a tela, tudo carrega por baixo e so entao aparece.
     // O gatinho brinca sozinho; o fio desenrolado e o progresso informado pela Unity, nunca um tempo inventado.
     public class Loading : MonoBehaviour
     {
         /// <summary>Trocando de cena: ninguem recebe comando.</summary>
         public static bool Busy { get; private set; }
+        /// <summary>A ultima troca falhou: o menu conta ao jogador quando o papel sai.</summary>
+        public static (string title, string text)? Trouble;
         const float FadeTime = 0.3f;
-        static float activation = 1f;   // quanto a ultima cena demorou pra ligar; a primeira vez conta como demorada
+        static float activation = 1f;   // quanto a cidade demorou pra ligar da ultima vez; a primeira conta como demorada
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Busy = false; activation = 1f; }
+        static void ResetStatics() { Busy = false; Trouble = null; activation = 1f; }
 
         VisualElement cover, content, yarn, ball, wool;
         Label percent;
-        float shown;
+        float shown, real, moved, since, kittenAt;   // real: o que a Unity informou; shown: o que o fio mostra
+        bool done, kitten, leaving;
+        string waiting = "Carregando";
 
         /// <summary>Ate onde o fio pode ir: a Unity para em 0,9 com a cena lida e ainda desligada; 1 so com ela pronta.</summary>
-        public static float Follow(float current, float progress, bool done, float dt) => Mathf.MoveTowards(current, done ? 1f : Mathf.Min(progress, 0.9f), dt * 1.6f);
+        public static float Follow(float current, float progress, bool done, float dt) => Mathf.MoveTowards(current, done ? 1f : Mathf.Max(current, Mathf.Min(progress, 0.9f)), dt * 1.6f);
 
-        public static void Go(string scene)
+        /// <summary>Abertura: a cena da tela inicial ja esta aberta, falta preparar o que ela mostra.</summary>
+        public static void Boot() => Begin(null);
+        public static void Go(string scene) => Begin(scene);
+
+        static void Begin(string scene)
         {
             if (Busy) return;
-            if (!Application.CanStreamedLevelBeLoaded(scene)) { Debug.LogError($"[Loading] Cena {scene} fora do build: rode Whiskers/Build Tela Inicial."); return; }
-            Busy = true;
+            Busy = true; Trouble = null;
             var go = new GameObject("Carregando");
             DontDestroyOnLoad(go);
             var l = go.AddComponent<Loading>();
             l.Build(Ui.Overlay(go));
+            if (scene != null) Ui.Fade(l.cover, false);   // na abertura o papel ja esta la no primeiro quadro
+            else AudioListener.volume = 0f;
             l.StartCoroutine(l.Run(scene));
         }
 
         void Build(VisualElement root)
         {
-            cover = Ui.El("layer loading away", root);
+            cover = Ui.El("layer loading", root);
             content = Ui.El("loading__content away", cover);
             var stage = Ui.El("loading__stage", content);
             yarn = Ui.El("loading__yarn", stage);
@@ -53,49 +63,98 @@ namespace Whiskers
 
         IEnumerator Run(string scene)
         {
-            float start = Time.realtimeSinceStartup;
-            var op = SceneManager.LoadSceneAsync(scene);
-            op.allowSceneActivation = false;
+            Application.runInBackground = true;   // Alt+Tab no meio nao para o carregamento
+            leaving = true;
             yield return null;
+            since = moved = Time.realtimeSinceStartup;
             Ui.Fade(cover, true);
-            for (float t = 0f; t < FadeTime; t += Time.unscaledDeltaTime) { Advance(op); yield return null; }
-            // Pronta antes de o papel cobrir a tela: so a transicao. Senao, o gatinho entra e fica o bastante pra nao piscar.
-            bool perceptible = op.progress < 0.9f || activation > 0.3f;
-            if (perceptible)
+            if (scene != null) yield return Open(scene, scene == SaveGame.Title ? 0.5f : 1f);
+            if (SaveGame.Problem != null)   // a cidade abriu e o jogo salvo nao: volta sem gravar nada
             {
-                Ui.Fade(content, true);
-                for (float t = 0f; t < 0.5f; t += Time.unscaledDeltaTime) { Advance(op); yield return null; }
+                Trouble = ("Não consegui abrir o jogo", SaveGame.Problem);
+                SaveGame.Problem = null;
+                waiting = "Voltando ao menu";
+                yield return Open(SaveGame.Title, 0.5f);
             }
-            while (op.progress < 0.9f || perceptible && shown < 0.9f) { Advance(op); yield return null; }
-            float began = Time.realtimeSinceStartup;
-            op.allowSceneActivation = true;
-            while (!op.isDone) { Advance(op); yield return null; }
-            yield return null;   // Awake, Start e o primeiro desenho da cena nova ficam embaixo do papel
-            activation = Time.realtimeSinceStartup - began;
-            Debug.Log($"[Loading] {scene}: lida em {began - start:F2} s, ligada em {activation:F2} s");
-            yield return null;
-            if (perceptible)
+            var menus = FindAnyObjectByType<Menus>();
+            if (menus != null && menus.NeedsTitle) { float from = scene == null ? 0f : 0.5f; yield return menus.Prepare(p => real = Mathf.Lerp(from, 1f, p)); }
+            if (Trouble == null)
             {
-                while (shown < 1f) { Advance(op); yield return null; }
-                for (float t = 0f; t < 0.35f; t += Time.unscaledDeltaTime) yield return null;
+                done = true;
+                if (kitten)
+                {
+                    while (shown < 1f || Time.realtimeSinceStartup - kittenAt < 0.8f) yield return null;
+                    yield return new WaitForSecondsRealtime(0.35f);
+                }
             }
+            else while (Time.realtimeSinceStartup - since < FadeTime) yield return null;
             cover.pickingMode = PickingMode.Ignore;
             Ui.Fade(cover, false);
-            Busy = false;
-            for (float t = 0f; t < FadeTime; t += Time.unscaledDeltaTime) yield return null;
+            leaving = false;
+            yield return new WaitForSecondsRealtime(FadeTime);
+            Application.runInBackground = SceneManager.GetActiveScene().name == SaveGame.Title;   // na cidade, sem foco o dia nao passa
+            Busy = false;   // so agora os comandos voltam
             Destroy(gameObject);
         }
 
-        void OnDestroy() { if (cover != null) Busy = false; }
-
-        void Advance(AsyncOperation op)
+        IEnumerator Open(string scene, float share)
         {
-            shown = Follow(shown, op.progress, op.isDone, Mathf.Min(Time.unscaledDeltaTime, 0.05f));
-            percent.text = $"Carregando {Mathf.FloorToInt(shown * 100f + 0.01f)}%";
+            float start = Time.realtimeSinceStartup;
+            var op = Application.CanStreamedLevelBeLoaded(scene) ? SceneManager.LoadSceneAsync(scene) : null;
+            if (op == null)
+            {
+                Debug.LogError($"[Loading] Cena {scene} fora do build: rode Whiskers/Build Tela Inicial.");
+                Trouble = scene == SaveGame.Title ? ("Não consegui voltar ao menu", "O jogo já está salvo. Você pode tentar de novo ou continuar jogando.")
+                    : ("Não consegui abrir a cidade", "O jogo salvo não foi alterado. Tente de novo; se continuar, reinstale o jogo.");
+                yield break;
+            }
+            op.allowSceneActivation = false;
+            while (op.progress < 0.9f || Time.realtimeSinceStartup - since < FadeTime + 0.05f) { real = op.progress * share; yield return null; }
+            real = op.progress * share;
+            bool city = scene == SaveGame.Game;
+            if (city && activation > 0.3f) ShowKitten();   // ligar a cidade vai demorar: o gatinho entra antes
+            while (kitten && (Time.realtimeSinceStartup - kittenAt < 0.5f || city && shown < 0.9f)) yield return null;
+            if (city) waiting = "Arrumando a cidade";      // lida, falta ligar: espera em 90%
+            yield return null;
+            float began = Time.realtimeSinceStartup;
+            op.allowSceneActivation = true;
+            while (!op.isDone) yield return null;
+            yield return null;   // Awake, Start e o primeiro desenho da cena nova ficam embaixo do papel
+            var grass = FindAnyObjectByType<GrassField>();
+            while (grass != null && !grass.Ready) yield return null;
+            if (city) activation = Time.realtimeSinceStartup - began;
+            Debug.Log($"[Loading] {scene}: lida em {began - start:F2} s, ligada em {Time.realtimeSinceStartup - began:F2} s");
+            yield return null;
+        }
+
+        void ShowKitten()
+        {
+            if (kitten) return;
+            kitten = true; kittenAt = Time.realtimeSinceStartup;
+            Ui.Fade(content, true);
+        }
+
+        void Update()
+        {
+            float now = Time.realtimeSinceStartup, dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            AudioListener.volume = Mathf.MoveTowards(AudioListener.volume, leaving ? 0f : Prefs.Now.volume / 100f, dt / FadeTime);
+            if (since == 0f) return;
+            if (!kitten && leaving && !done && now - since > FadeTime) ShowKitten();   // mais rapido que isso: so o papel passando
+            float before = shown;
+            shown = Follow(shown, real, done, dt);
+            if (shown != before) moved = now;
+            percent.text = $"{(now - moved > 15f && !done ? "Está demorando mais que o normal" : waiting)} {Mathf.FloorToInt(shown * 100f + 0.01f)}%";
             // o novelo emagrece e gira conforme solta fio
             ball.style.scale = new Scale(Vector2.one * Mathf.Lerp(1f, 0.7f, shown));
             wool.style.rotate = new Rotate(Angle.Degrees(shown * 360f));
             yarn.MarkDirtyRepaint();
+        }
+
+        void OnDestroy()
+        {
+            if (cover == null) return;
+            Busy = false;
+            AudioListener.volume = Prefs.Now.volume / 100f;
         }
 
         // ---------- o fio: uma curva so, do novelo ate virar a patinha ----------

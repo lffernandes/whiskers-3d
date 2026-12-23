@@ -18,7 +18,7 @@ namespace Whiskers
             Grip.Brinquedo => new[] { 34f, 38f, 36f, 40f, 38f, 40f, 42f, 40f, 60f, 16f, 4f },     // bolinha na palma
             Grip.Lancar => new[] { 6f, 10f, 4f, 8f, 6f, 10f, 10f, 12f, 14f, 6f, 5f },
             Grip.Acenar => new[] { 0f, 2f, -2f, 2f, 0f, 3f, 3f, 5f, 4f, 0f, 9f },
-            Grip.Tocar => new[] { 12f, 14f, 10f, 14f, 12f, 16f, 16f, 18f, 18f, 8f, 3f },         // mao em concha rasa no pelo
+            Grip.Tocar => new[] { 1f, 12f, -2f, 11f, -2f, 10f, 0f, 8f, -12f, 0f, 3f },        // mao em concha rasa no pelo, polegar solto do lado
             _ => new[] { 16f, 20f, 20f, 24f, 24f, 27f, 28f, 30f, 24f, 14f, 1f },
         };
 

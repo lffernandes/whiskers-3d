@@ -47,7 +47,7 @@ namespace Whiskers
         static string Backup => FilePath + ".bak";
 
         Izzy izzy;
-        bool pending;
+        bool pending, erase;
 
         // Depois dos Awake e antes dos Start: os sistemas ja comecam com o estado carregado.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -59,20 +59,59 @@ namespace Whiskers
         static void Reloaded(Scene s, LoadSceneMode m) => StartScene();
         // Play sem recarga de dominio: o ouvinte da sessao anterior montaria tudo duas vezes.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Unhook() => SceneManager.sceneLoaded -= Reloaded;
+        static void Unhook() { SceneManager.sceneLoaded -= Reloaded; choice = Choice.Direct; Problem = null; }
+
+        // O que o jogador escolheu na tela inicial. Direct = Play direto na cidade, no editor.
+        enum Choice { Direct, Continue, New }
+        static Choice choice;
+        /// <summary>A cidade abriu, mas o jogo escolhido nao: o Loading volta pra tela inicial e conta por que.</summary>
+        public static string Problem;
+
+        public static void Enter(bool fresh)
+        {
+            if (Loading.Busy) return;   // confirmacao repetida
+            choice = fresh ? Choice.New : Choice.Continue;
+            Debug.Log($"[Save] {choice}: abrindo {Game}");
+            Loading.Go(Game);
+        }
+        public static void Again() => Enter(choice == Choice.New);
 
         static void StartScene()
         {
+            Problem = null;
             var izzy = FindAnyObjectByType<Izzy>();
             if (izzy == null || GameTime.Instance == null) return;   // cena sem jogo
             var save = new GameObject("SaveGame").AddComponent<SaveGame>();
             save.izzy = izzy;
+            PhotoMode.ResetAlbum();
+            try { save.Assemble(); }
+            catch (Exception e)   // qualquer sistema que nao monte: melhor o menu com um aviso do que a cidade pela metade
+            {
+                Debug.LogException(e);
+                Problem = "Algo não abriu direito. O jogo salvo não foi alterado.";
+            }
+            if (Problem == null) return;
+            izzy.Frozen = true;
+            Destroy(save.gameObject);   // sem ele nada e gravado por cima
+        }
+
+        void Assemble()
+        {
             izzy.gameObject.AddComponent<Journal>();
             izzy.gameObject.AddComponent<Dialogue>();
             izzy.gameObject.AddComponent<BagScreen>();
             izzy.gameObject.AddComponent<Hud>();
-            save.Load();
-            izzy.gameObject.AddComponent<Menus>().Begin(save);
+            if (choice == Choice.New)
+            {
+                if (Peek() == null) SetAside();   // o que nao abre fica guardado
+                erase = pending = true;           // ja grava o jogo novo: so entao o antigo some
+            }
+            else if (!Load())
+            {
+                if (choice == Choice.Continue) { Problem = "O jogo salvo está danificado ou é de outra versão. O arquivo continua guardado."; return; }
+                SetAside();
+            }
+            izzy.gameObject.AddComponent<Menus>().Begin(this);
         }
 
         void OnEnable() => GameTime.PeriodChanged += OnPeriod;
@@ -85,6 +124,7 @@ namespace Whiskers
             if (!pending) return;
             pending = false;
             if (!Save()) Ui.Toast("inventory_2", "Não consegui salvar o jogo. Veja se há espaço livre.");
+            else if (erase) { erase = false; Try(() => File.Delete(Backup)); }   // a copia ainda era do jogo antigo
         }
 
         // No menu principal nao ha nada novo pra gravar (e sem jogo salvo, criaria um).
@@ -96,10 +136,19 @@ namespace Whiskers
         /// <summary>O jogo salvo, se der pra continuar dele. So le.</summary>
         public static SaveData Peek() => Parse(FilePath) ?? Parse(Backup);
 
-        /// <summary>Novo jogo, ja confirmado pelo jogador.</summary>
-        public static bool Erase()
+        /// <summary>Existe um jogo salvo, mas nem ele nem a copia abrem (danificado ou de outra versao).</summary>
+        public static bool Unreadable => Peek() == null && (File.Exists(FilePath) || File.Exists(Backup));
+
+        // Save ilegivel muda de nome: nenhum jogo novo pode apagar a unica copia.
+        static void SetAside()
         {
-            try { File.Delete(FilePath); File.Delete(Backup); return true; }
+            foreach (var f in new[] { FilePath, Backup })
+                if (File.Exists(f)) Try(() => File.Move(f, $"{f}.ilegivel-{DateTime.Now:yyyyMMdd-HHmmss}"));
+        }
+
+        static bool Try(Action file)
+        {
+            try { file(); return true; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogError($"[Save] {e.Message}"); return false; }
         }
 
@@ -107,7 +156,6 @@ namespace Whiskers
         public void Leave()
         {
             pending = false;
-            PhotoMode.ResetAlbum();
             Loading.Go(Title);
         }
 
@@ -136,15 +184,16 @@ namespace Whiskers
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogError($"[Save] {e.Message}"); return false; }
         }
 
-        void Load()
+        bool Load()
         {
-            var d = Parse(FilePath) ?? Parse(Backup);
-            if (d == null)
+            var d = Parse(FilePath);
+            if (d == null && (d = Parse(Backup)) != null && File.Exists(FilePath))
             {
-                // Save ilegivel fica guardado: o jogo novo nao pode apagar a unica copia.
-                if (File.Exists(FilePath)) File.Move(FilePath, FilePath + $".ilegivel-{DateTime.Now:yyyyMMdd-HHmmss}");
-                return;
+                Try(() => File.Move(FilePath, $"{FilePath}.ilegivel-{DateTime.Now:yyyyMMdd-HHmmss}"));
+                Ui.Layer("toasts"); Ui.HoldToasts = true;   // espera o papel sair
+                Ui.Toast("inventory_2", "O último jogo salvo não abriu. Continuei da cópia anterior.");
             }
+            if (d == null) return false;
             GameTime.Instance.Read(d);
             izzy.GetComponent<Inventory>().Read(d);
             izzy.GetComponent<Lantern>().Read(d);
@@ -156,6 +205,7 @@ namespace Whiskers
             if (!string.IsNullOrEmpty(d.boxedHouseCat) && CatPartner.InCarrier == null)
                 foreach (var h in FindObjectsByType<HouseCat>()) if (h.name == d.boxedHouseCat) { h.Boxed = true; break; }
             Debug.Log($"[Save] Carregado: dia {d.day}, {d.period}");
+            return true;
         }
 
         static SaveData Parse(string path)

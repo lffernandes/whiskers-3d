@@ -18,6 +18,10 @@ Aguardando aprovação de arte. A v3 continua inteira em `Assets/Art/V3/Izzy/`; 
   damping 0,36, air 0,08, fullLength 0,3, limites 28/45 graus, maxSpeed 3, thickness 0,02.
 - Caixa de transporte = mochila: vestida, vai presa rígida no osso das costas (`PlaceSocket` 0, 0,50, -0,41), no lugar da mochila de couro.
   Esta tem osso próprio (`Mochila`, com o chaveiro) que o `Carrier` encolhe enquanto a caixa está vestida. O cabelo pousa no topo (`Carrier.Volume`).
+- Gato na caixa: a cabeça é mais larga que a caixa, então o aro desce das costas até a altura da porta e nada cruza a frente (`CarrierShapeTest`).
+  A caixa é 6 cm mais funda pra fora; o clipe `Boxed` enrola o rabo de lado e as molas do pelo param lá dentro (`CatPartner.SetBoxed`).
+- Carinho: `IzzyHands.Touch` deita a palma na superfície que `CatBody.Fur` informa (raio 0,128 medido nos 7 modelos). A mão chega por cima, vai da testa à nuca e o punho fica um pouco erguido.
+  Medido: mão entra no máximo 0,8 cm no gato confiante (era 6,6); manga roça a orelha do lado dela por até 2 cm.
 - S vira a Izzy para a câmera; não existe andar de costas.
 
 ## LODs (plataformas: PC, Switch 1 e Switch 2)

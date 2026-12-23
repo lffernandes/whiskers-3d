@@ -268,14 +268,14 @@ def make_actions(rig, cat):
         R("hips", 4, 0, 6 * math.sin(2 * p)); R("chest", 6, 3 * side, 0); R("neck", 14, 0, -3 * side); R("head", 8, 11 * side, -5 * side); eyes(1.12); ears(6, 6, 6 * side, -6 * side)
         tail(18, -4, 2 * p, wave=5); fur(5, 2 * p); stand(("back",)); [foot("front", s, *hits.get(s, (FOOT["front"],))) for s in LR]
     clip("Paw", 60, paw)
-    def boxed(t):        # sentada dentro da caixa: rabo enrolado rente, olha em volta, pisca, orelha escuta
+    def boxed(t):        # sentada dentro da caixa: rabo sai de lado (atras e o painel) e enrola rente, olha em volta, pisca, orelha escuta
         p = TAU * t; b = math.sin(3 * p); look = math.sin(p) * 0.7 + math.sin(2 * p + 0.8) * 0.3
         sit_body(); R("chest", 9 + 1.2 * b, 0, 0); R("neck", 24 - 0.8 * b, 0, 8 * look); R("head", 9, 9 * look, 6 * look)
         k = pulse(t, 0.36, 0.38, 0.42, 0.47); q = pulse(t, 0.70, 0.72, 0.77, 0.82); ears(-8 * q, -10 * k, -10 * q, 14 * k)
         eyes(1 - sum(pulse(t, a, a + 0.012, a + 0.018, a + 0.04) for a in (0.12, 0.33, 0.58, 0.86)))
         fur(1.5, 2 * p); sit_legs()
         z0 = max(tail_r, 0.026) + 0.006
-        for i, (x, y) in enumerate(((0.9, 0.35), (0.55, -0.85), (-0.1, -1.0), (-0.75, -0.65 + 0.12 * math.sin(2 * p)))):
+        for i, (x, y) in enumerate(((1.0, -0.12), (0.45, -0.9), (-0.1, -1.0), (-0.8, -0.6 + 0.12 * math.sin(2 * p)))):
             n = f"Tail_{i + 1}"; dz = max(-0.93, min(0.3, (z0 - base(n).translation.z) / length[n])); h = math.sqrt(1 - dz * dz) / math.hypot(x, y); aim(n, (x * h, y * h, dz))
     clip("Boxed", 180, boxed)
 
