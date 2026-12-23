@@ -11,16 +11,49 @@ namespace Whiskers
     // Nota 0-100 = enquadramento + tamanho do gato na foto + estabilidade; obstruido corta a nota.
     public class PhotoMode : MonoBehaviour
     {
-        public struct Photo { public Texture2D image; public string subject; public string catName; public int score; public StreetCat cat; public bool catHealthy; }
+        public struct Photo { public int file; public Texture2D image; public string subject; public string catName; public int score; public StreetCat cat; public bool catHealthy; }
         public static readonly List<Photo> Album = new List<Photo>();
         public const int GoodPhoto = 60;
 
         // Album e' static: zera a cada Play mesmo com domain reload desligado.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetAlbum() { foreach (var p in Album) if (p.image != null) Destroy(p.image); Album.Clear(); Taken = 0; }
+        internal static void ResetAlbum() { foreach (var p in Album) if (p.image != null) Destroy(p.image); Album.Clear(); Taken = 0; }
         // Album guarda as ultimas MaxAlbum fotos na RAM (~0,7 MB cada); a que sai e liberada se nao foi publicada (auditoria item 5).
         public const int MaxAlbum = 60;
         public static int Taken { get; private set; }   // conta fotos tiradas (o album para em MaxAlbum, o contador nao)
+
+        // As fotos ficam em PNG fora do save.json; o save guarda so o numero de cada uma.
+        static string FileOf(int n) => Path.Combine(Application.persistentDataPath, "Photos", $"foto_{n:D3}.png");
+
+        /// <summary>Foto pelo numero: a do album, ou lida do disco. Nulo se o arquivo sumiu.</summary>
+        public static Texture2D ImageOf(int file)
+        {
+            foreach (var p in Album) if (p.file == file) return p.image;
+            if (file <= 0 || !File.Exists(FileOf(file))) return null;
+            var tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
+            if (tex.LoadImage(File.ReadAllBytes(FileOf(file)))) return tex;
+            Destroy(tex);
+            return null;
+        }
+
+        public static void Write(SaveData d)
+        {
+            d.photosTaken = Taken;
+            foreach (var p in Album) d.album.Add(new SaveData.Photo { file = p.file, score = p.score, subject = p.subject, cat = p.catName, healthy = p.catHealthy });
+        }
+
+        public static void Read(SaveData d)
+        {
+            Taken = d.photosTaken;
+            foreach (var p in d.album)
+            {
+                var image = ImageOf(p.file);
+                // JsonUtility grava texto nulo como vazio; aqui nulo quer dizer "sem gato"
+                if (image != null) Album.Add(new Photo { file = p.file, image = image, score = p.score, subject = OrNull(p.subject), catName = OrNull(p.cat), catHealthy = p.healthy });
+            }
+        }
+
+        static string OrNull(string s) => string.IsNullOrEmpty(s) ? null : s;
 
         public float eyeHeight = 1.5f;
         public float aimSensitivity = 0.12f;
@@ -46,19 +79,17 @@ namespace Whiskers
 
         void Update()
         {
-            var kb = Keyboard.current;
-            var pad = Gamepad.current;
             var mouse = Mouse.current;
-
-            bool toggle = (kb != null && kb.fKey.wasPressedThisFrame) || (pad != null && pad.buttonWest.wasPressedThisFrame);
-            bool exit = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
+            bool toggle = Controls.Photo.WasPressedThisFrame(), exit = Controls.Cancel.WasPressedThisFrame();
             // F no modo Ver passa pra foto; fora disso so abre com ninguem segurando a Izzy
             if (Active ? (toggle || exit) : toggle && (!izzy.Busy || ViewMode.Active)) SetActive(!Active);
             if (!Active) return;
 
             Vector2 look = Vector2.zero;
             if (mouse != null) look += mouse.delta.ReadValue() * aimSensitivity;
-            if (pad != null) look += pad.rightStick.ReadValue() * padSensitivity * Time.deltaTime;
+            if (Gamepad.current != null) look += Gamepad.current.rightStick.ReadValue() * padSensitivity * Time.deltaTime;
+            look *= Prefs.Now.sensitivity / 100f;
+            if (Prefs.Now.invertY) look.y = -look.y;
             yaw += look.x;
             pitch = Mathf.Clamp(pitch - look.y, -30f, 60f);
 
@@ -67,8 +98,7 @@ namespace Whiskers
             // usa so o sinal, 5 graus de FOV por clique da rodinha.
             float wheel = mouse != null ? mouse.scroll.ReadValue().y : 0f;
             if (Mathf.Abs(wheel) > 0.01f) zoom -= Mathf.Sign(wheel) * zoomStep;
-            // Gatilhos ja sao correr/agachar na Izzy; zoom no gamepad fica nos ombros.
-            if (pad != null) zoom += ((pad.leftShoulder.isPressed ? 1f : 0f) - (pad.rightShoulder.isPressed ? 1f : 0f)) * 40f * Time.deltaTime;
+            zoom += ((Controls.ZoomOut.IsPressed() ? 1f : 0f) - (Controls.ZoomIn.IsPressed() ? 1f : 0f)) * 40f * Time.deltaTime;
             fov = Mathf.Clamp(fov + zoom, minFov, maxFov);
 
             // Estabilidade: tempo desde o ultimo movimento de mira/zoom.
@@ -77,7 +107,7 @@ namespace Whiskers
             PlaceCamera();
             (LiveCat, LiveScore) = Evaluate();
 
-            bool shoot = (mouse != null && mouse.leftButton.wasPressedThisFrame) || (kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
+            bool shoot = (mouse != null && mouse.leftButton.wasPressedThisFrame) || Controls.Shoot.WasPressedThisFrame();
             if (shoot) Shoot();
         }
 
@@ -121,6 +151,7 @@ namespace Whiskers
             int bestScore = 0;
             foreach (var c in FindObjectsByType<StreetCat>())
             {
+                if (c.CurrentState == StreetCat.State.Captured) continue;   // na caixa nao vale foto: tem que soltar
                 int s = Score(c);
                 if (s > bestScore) { best = c; bestScore = s; }
             }
@@ -181,7 +212,7 @@ namespace Whiskers
             RenderTexture.active = prevActive;
             RenderTexture.ReleaseTemporary(rt);
 
-            var photo = new Photo { subject = pendingSubject, image = tex, catName = LiveCat != null ? LiveCat.catName : null, score = LiveCat != null ? LiveScore : 0, cat = LiveCat, catHealthy = LiveCat != null && LiveCat.Healthy };
+            var photo = new Photo { file = Taken + 1, subject = pendingSubject, image = tex, catName = LiveCat != null ? LiveCat.catName : null, score = LiveCat != null ? LiveScore : 0, cat = LiveCat, catHealthy = LiveCat != null && LiveCat.Healthy };
             pendingSubject = null;
             Album.Add(photo);
             Taken++;
@@ -195,10 +226,8 @@ namespace Whiskers
             lastShot = photo;
             lastShotUntil = Time.unscaledTime + 3f;
 
-            // shortcut: PNG solto pra conferir a foto fora do jogo; vira parte do save quando o save existir.
-            string dir = Path.Combine(Application.persistentDataPath, "Photos");
-            Directory.CreateDirectory(dir);
-            File.WriteAllBytes(Path.Combine(dir, $"foto_{Taken:D3}.png"), tex.EncodeToPNG());
+            Directory.CreateDirectory(Path.GetDirectoryName(FileOf(photo.file)));
+            File.WriteAllBytes(FileOf(photo.file), tex.EncodeToPNG());
             Debug.Log($"[Photo] #{Taken} gato={photo.catName ?? "nenhum"} nota={photo.score}");
         }
 
@@ -221,7 +250,7 @@ namespace Whiskers
             info = Ui.Chip("photo_camera", "", "vf__info", finder);
             infoText = info.Q<Label>();
             var keys = Ui.El("vf__keys", finder);
-            foreach (var (k, label) in new[] { ("E", "Foto"), ("Scroll", "Zoom"), ("F", "Sair") })
+            foreach (var (k, label) in new[] { ("Shoot", "Foto"), ("ZoomIn", "Aproximar"), ("ZoomOut", "Afastar"), ("Cancel", "Voltar") })
             {
                 var h = Ui.El("chip hint", keys);
                 Ui.Key(k, h);
@@ -240,9 +269,6 @@ namespace Whiskers
         {
             if (finder == null) BuildUi();
             Ui.Show(finder, Active);
-            // HUD e etiquetas somem no visor: so a cena e o quadro.
-            Ui.Show(Ui.Layer("hud"), !Active);
-            Ui.Show(Ui.Layer("world"), !Active);
             if (Active)
             {
                 finder.EnableInClassList("vf--good", LiveScore >= GoodPhoto);

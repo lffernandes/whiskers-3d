@@ -61,7 +61,7 @@ half3 WcOutline(half3 outline, half3 baseColor, half amount)
 {
     // contorno colorido escurece junto com a luz do sol/lua (sem isso brilha mais que a parede a noite)
     half sun = saturate(dot(_MainLightColor.rgb, half3(0.299h, 0.587h, 0.114h)));
-    return lerp(outline, baseColor * 0.5h * sun, amount * 0.75h);
+    return lerp(outline * sun, baseColor * 0.5h * sun, amount * 0.75h);
 }
 
 #endif

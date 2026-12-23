@@ -44,10 +44,8 @@ namespace Whiskers.EditorTools
 
             var izzy = Character("Izzy", izzyMat, izzySpawn, 0.35f, 1.7f);
             Grass(izzy.transform);
-            // Modelo da Izzy feito no Blender (Art/izzy_cozy_build.py); sem ele, fica a capsula cinza.
-            // v3 (Art/izzy_v3_build.py, identidade 2026-12-18) quando existe; senao a v1
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/V3/Izzy/Izzy_V3.fbx") ?? AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Izzy/Izzy_Rig.fbx");
-            bool v3 = AssetDatabase.GetAssetPath(model).Contains("/V3/");
+            // Modelo da Izzy feito no Blender (Art/izzy_v4_build.py); sem ele, fica a capsula cinza.
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(IzzyAnimSetup.ModelPath);
             var izzyBody = izzy.transform.Find("Body");
             if (model != null)
             {
@@ -56,10 +54,7 @@ namespace Whiskers.EditorTools
                 art.name = "Izzy_Modelo";
                 art.transform.SetParent(izzyBody, false);
                 AttachAnimator(art);
-                var izzyToon = AssetDatabase.LoadAssetAtPath<Material>(v3 ? "Assets/Art/V3/Izzy/Izzy_V3.mat" : IzzyAnimSetup.MaterialPath);
-                if (izzyToon != null)
-                    foreach (var r in art.GetComponentsInChildren<Renderer>())
-                        r.sharedMaterials = Enumerable.Repeat(izzyToon, r.sharedMaterials.Length).ToArray();
+                IzzyAnimSetup.Dress(art);
             }
             else
             {
@@ -82,16 +77,9 @@ namespace Whiskers.EditorTools
             izzy.AddComponent<Whiskbook>();
             izzy.AddComponent<CareMenu>();
             var inv = izzy.AddComponent<Inventory>();
-            // Caixa de transporte nas maos da Izzy (aparece com gato dentro). Greybox: corpo, porta de grade e alca.
-            var carrier = new GameObject("Caixa de transporte").transform;
-            carrier.SetParent(izzy.transform, false);
-            carrier.localPosition = new Vector3(0f, 0.72f, 0.42f);
-            var shell = Mat("Carrier", "#8FB4D6", 0.004f, painted: false);
-            Part(carrier, "Corpo", shell, Vector3.zero, new Vector3(0.52f, 0.34f, 0.36f), false);
-            Part(carrier, "Porta", Mat("CarrierGrade", "#F1E2C9", 0.004f, painted: false), new Vector3(0f, 0f, 0.185f), new Vector3(0.32f, 0.24f, 0.02f), false);
-            Part(carrier, "Alca", shell, new Vector3(0f, 0.21f, 0f), new Vector3(0.24f, 0.06f, 0.06f), false);
-            carrier.gameObject.SetActive(false);
-            inv.carrierModel = carrier.gameObject;
+            izzy.AddComponent<Interactions>();
+            izzy.AddComponent<InteractionWheel>();
+            inv.carrierModel = CarrierOn(izzy);
 
             // Interface (UI Toolkit): um painel so; cada sistema monta a sua parte nele.
             var ui = new GameObject("UI").AddComponent<UnityEngine.UIElements.UIDocument>();
@@ -107,8 +95,8 @@ namespace Whiskers.EditorTools
             var avail = fumaca.AddComponent<PeriodAvailability>();
             avail.manha = false;
             avail.tarde = false;
-            // Fumaca tem so um arranhao: da pra tratar em casa com o curativo da mochila.
-            fumaca.GetComponent<StreetCat>().hurt = true;
+            // Fumaca tem so um arranhao: da pra tratar com a cura leve da mochila, com ela fora da caixa.
+            fumaca.GetComponent<StreetCat>().injury = Injury.Leve;
 
             // Lanterna da Izzy: liga/desliga com L, bateria (Lantern.cs). Referencia do rewind02.
             var lantern = new GameObject("Lanterna").AddComponent<Light>();
@@ -186,7 +174,7 @@ namespace Whiskers.EditorTools
             camGo.transform.SetPositionAndRotation(izzy.transform.position + Quaternion.Euler(follow.pitch, 0f, 0f) * Vector3.back * follow.distance, Quaternion.Euler(follow.pitch, 0f, 0f));
 
             EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            Whiskers.EditorTools.TitleSceneBuilder.List();
             Debug.Log($"[Greybox] Cena salva em {ScenePath}");
         }
 
@@ -200,6 +188,8 @@ namespace Whiskers.EditorTools
             // Alguns FBX vem de costas pro +Z da Unity: frente = (quadril dir - esq) x cima; se aponta pra tras, gira 180.
             if (Facing(anim, art.transform.parent).z < 0f)
                 art.transform.localRotation *= Quaternion.Euler(0f, 180f, 0f);
+            if (anim.isHuman && art.GetComponentsInChildren<Transform>().Any(t => t.name.StartsWith("Skirt")))
+                art.AddComponent<Skirt>();   // casaco abre com as pernas
             // Ossos Hair_* (Art/izzy_rig_build.py) balancam com mola.
             if (anim.isHuman && art.GetComponentsInChildren<Transform>().Any(t => t.name.StartsWith("Hair")))
                 art.AddComponent<HairSpring>().head = anim.GetBoneTransform(HumanBodyBones.Head);
@@ -274,7 +264,7 @@ namespace Whiskers.EditorTools
             tail.bonePrefix = "Tail";
             tail.followAnimation = true;
             tail.headRadius = 0f;
-            tail.stiffness = 0.25f; tail.wind = 0f;
+            tail.stiffness = 0.25f; tail.wind = 0f; tail.floorRadius = Girth(root.transform, "Tail_2", "Tail_3", "Tail_4");
             var fur = art.AddComponent<HairSpring>();
             fur.bonePrefix = "Fur";
             fur.followAnimation = true;
@@ -282,10 +272,35 @@ namespace Whiskers.EditorTools
             fur.stiffness = 0.2f; fur.tipStiffness = 0.55f; fur.damping = 0.22f;   // tufo balanca e assenta (22/12: era duro demais)
             fur.gravity = 0.6f; fur.maxAngleRoot = 18f; fur.maxAngleTip = 34f; fur.wind = 0.35f;
             root.AddComponent<CatAnimator>();
+            Measure(root);
             var hc = root.AddComponent<HouseCat>();
             hc.yard = yard;
             root.AddComponent<Viewable>().title = name;
             return hc;
+        }
+
+        static void Measure(GameObject cat)
+        {
+            var body = cat.AddComponent<CatBody>();
+            body.girth = Girth(cat.transform, "hips", "spine", "chest");
+            body.headGirth = Girth(cat.transform, "head", "Fur_cheek.L_1", "Fur_cheek.L_2", "Fur_cheek.R_1", "Fur_cheek.R_2");
+        }
+
+        // Meia largura da malha nesses ossos: o Rei e bem mais largo que a Mel.
+        static float Girth(Transform cat, params string[] bones)
+        {
+            var r = cat.GetComponentInChildren<SkinnedMeshRenderer>();
+            var mesh = r.sharedMesh;
+            var weights = mesh.boneWeights;
+            var verts = mesh.vertices;
+            float max = 0f;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                int b = weights[i].boneIndex0;
+                if (bones.Contains(r.bones[b].name))
+                    max = Mathf.Max(max, Mathf.Abs(cat.InverseTransformPoint(r.bones[b].TransformPoint(mesh.bindposes[b].MultiplyPoint(verts[i]))).x));
+            }
+            return max;
         }
 
         static GameObject Cat(string name, Material m, Vector3 pos, StreetCat.Temperament t)
@@ -309,7 +324,7 @@ namespace Whiskers.EditorTools
                 tail.bonePrefix = "Tail";
                 tail.followAnimation = true;
                 tail.headRadius = 0f;
-                tail.stiffness = 0.25f; tail.wind = 0f;
+                tail.stiffness = 0.25f; tail.wind = 0f; tail.floorRadius = Girth(root.transform, "Tail_2", "Tail_3", "Tail_4");
                 var fur = art.AddComponent<HairSpring>();
                 fur.bonePrefix = "Fur";
                 fur.followAnimation = true;
@@ -317,6 +332,7 @@ namespace Whiskers.EditorTools
                 fur.stiffness = 0.2f; fur.tipStiffness = 0.55f; fur.damping = 0.22f;   // tufo balanca e assenta (22/12: era duro demais)
                 fur.gravity = 0.6f; fur.maxAngleRoot = 18f; fur.maxAngleTip = 34f; fur.wind = 0.35f;
                 root.AddComponent<CatAnimator>();
+                Measure(root);
                 var c = root.AddComponent<StreetCat>();
                 c.catName = name;
                 c.temperament = t;

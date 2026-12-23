@@ -56,6 +56,15 @@ for b in eb:
     h, t = new_pos[b.name]
     b.head, b.tail = Mi @ h, Mi @ t
 J = {b.name: (Mw @ b.head, Mw @ b.tail) for b in eb}       # juntas novas (mundo)
+# Saia do casaco: SKIRT_N gomos que abrem a partir do quadril. No jogo o Skirt.cs empurra cada gomo pra fora das pernas.
+SKIRT_N = 12
+SKIRT_PIVOT = (J["DEF-thigh.L"][0] + J["DEF-thigh.R"][0]) / 2
+SKIRT_HEM = (J["DEF-hips"][0].z - 0.30, 0.258, 0.258 * 0.78)   # altura e raios (x, y) da barra
+for i in range(SKIRT_N):
+    a = 2 * math.pi * i / SKIRT_N
+    tip = Vector((math.cos(a) * SKIRT_HEM[1], math.sin(a) * SKIRT_HEM[2], SKIRT_HEM[0]))
+    b = eb.new(f"Skirt_{i}"); b.head, b.tail = Mi @ SKIRT_PIVOT, Mi @ tip; b.parent = eb["DEF-hips"]
+    e = eb.new(f"Skirt_{i}_tip"); e.head, e.tail = Mi @ tip, Mi @ (tip + Vector((0, 0, -0.03))); e.parent = b
 bpy.ops.object.mode_set(mode="OBJECT")
 
 # ---------------- materiais (paleta cozy: quente, suave) ----------------
@@ -196,11 +205,11 @@ spine_z = [J[b][0].z for b in spine] + [J["DEF-spine.003"][1].z]
 
 def torso_weights(v):
     z = v.z
-    if z < hip_z:   # saia do casaco: quadril -> coxas (anda com as pernas)
-        t = smoothstep(hip_z, hip_z - 0.22, z)
-        side = max(-1.0, min(1.0, v.x / 0.12))
-        wl, wr = t * 0.35 * max(0.0, -side), t * 0.35 * max(0.0, side)   # saia segue mais o quadril: com 0.85 rachava no meio andando
-        return {"DEF-hips": 1 - wl - wr, "DEF-thigh.L": wl, "DEF-thigh.R": wr}
+    t = smoothstep(SKIRT_PIVOT.z + 0.05, SKIRT_PIVOT.z - 0.03, z)
+    if t > 0:   # saia: do quadril pros dois gomos vizinhos deste angulo
+        g = (math.atan2(v.y / 0.78, v.x) / (2 * math.pi) * SKIRT_N) % SKIRT_N
+        k = int(g) % SKIRT_N
+        return {"DEF-hips": 1 - t, f"Skirt_{k}": t * (1 - g % 1), f"Skirt_{(k + 1) % SKIRT_N}": t * (g % 1)}
     for i in range(len(spine)):
         if z <= spine_z[i + 1] or i == len(spine) - 1:
             t = min(max((z - spine_z[i]) / max(spine_z[i + 1] - spine_z[i], 1e-3), 0.0), 1.0)
@@ -215,7 +224,9 @@ TORSO = [
     (hip_z + 0.08, 0.152), (hip_z + 0.15, 0.142), (hip_z + 0.24, 0.148), (hip_z + 0.31, 0.152),
     (hip_z + 0.37, 0.145), (neck_z - 0.02, 0.118), (neck_z + 0.01, 0.07), (neck_z + 0.02, 0.0),
 ]
-lathe([(z, r) for z, r in TORSO[:1]] and [(TORSO[0][0] - 0.0001, 0.0)] + TORSO, ell=0.78, weight_fn=torso_weights, mat="Casaco")
+lathe(TORSO, ell=0.78, weight_fn=torso_weights, mat="Casaco")
+# forro: parede de dentro da saia (aberta embaixo; o tampo antigo era atravessado pelas pernas)
+lathe([(hip_z - 0.02, 0.138), (hip_z - 0.12, 0.158), (hip_z - 0.24, 0.206), (hip_z - 0.302, 0.234)], ell=0.78, weight_fn=torso_weights, mat="CasacoEscuro")
 def torso_y(x, z):   # frente da capa (y) no ponto x, z: pra pregar botao e bolso na superficie
     for (z0, r0), (z1, r1) in zip(TORSO, TORSO[1:]):
         if z0 <= z <= z1:
@@ -223,18 +234,18 @@ def torso_y(x, z):   # frente da capa (y) no ponto x, z: pra pregar botao e bols
             return 0.78 * r * math.sqrt(max(1 - (x / r) ** 2, 0.0))
     return 0.1
 # barra da capa (bainha mais escura)
-lathe([(hip_z - 0.31, 0.0), (hip_z - 0.31, 0.261), (hip_z - 0.27, 0.252), (hip_z - 0.27, 0.0)], ell=0.8,
+lathe([(hip_z - 0.27, 0.216), (hip_z - 0.31, 0.230), (hip_z - 0.31, 0.261), (hip_z - 0.27, 0.252)], ell=0.8,
       weight_fn=torso_weights, mat="CasacoEscuro")
 # botoes de pino (toggle) de madeira, descendo pelo centro
 for i, z in enumerate((hip_z + 0.27, hip_z + 0.2, hip_z - 0.02, hip_z - 0.12)):
     y = torso_y(0.0, z) + 0.004
     sphere((0.0, y, z), (0.017, 0.007, 0.017), rot=(90, 0, 0))
-    finish(bpy.context.object, "BotaoTrocado" if i == 2 and IZZY else "Botao", {"DEF-spine.002" if z > hip_z + 0.1 else "DEF-hips": 1.0})   # um botao trocado, mais escuro
+    finish(bpy.context.object, "BotaoTrocado" if i == 2 and IZZY else "Botao", torso_weights(Vector((0, y, z))) if z < hip_z + 0.1 else {"DEF-spine.002": 1.0})   # um botao trocado, mais escuro
 if IZZY:
     zb = hip_z + 0.1   # cinto marrom com fivela dourada
     rb = next(r0 + (r1 - r0) * (zb - z0) / (z1 - z0) for (z0, r0), (z1, r1) in zip(TORSO, TORSO[1:]) if z0 <= zb <= z1)
-    lathe([(zb - 0.024, 0.0), (zb - 0.024, rb + 0.007), (zb + 0.024, rb + 0.007), (zb + 0.024, 0.0)], ell=0.78, weight_fn=torso_weights, mat="Cinto")
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(0.0, torso_y(0.0, zb) + 0.012, zb)); fv = bpy.context.object; fv.scale = (0.05, 0.012, 0.044)
+    lathe([(zb - 0.024, 0.0), (zb - 0.024, rb + 0.014), (zb + 0.024, rb + 0.014), (zb + 0.024, 0.0)], ell=0.78, weight_fn=torso_weights, mat="Cinto")
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0.0, torso_y(0.0, zb) + 0.018, zb)); fv = bpy.context.object; fv.scale = (0.05, 0.012, 0.044)
     finish(fv, "Metal", torso_weights(Vector((0, 0, zb))))
 # bolsos com aba
 for sx in (-1, 1):
@@ -242,7 +253,7 @@ for sx in (-1, 1):
     pk = bpy.context.object; pk.scale = (0.085, 0.02, 0.075)
     bv = pk.modifiers.new("bv", "BEVEL"); bv.width = 0.012; bv.segments = 3
     bpy.context.view_layer.objects.active = pk; bpy.ops.object.modifier_apply(modifier="bv")
-    finish(pk, "CasacoEscuro", torso_weights(Vector((sx * 0.13, 0, hip_z - 0.13))))
+    finish(pk, "CasacoEscuro", torso_weights(Vector((sx * 0.13, torso_y(0.13, hip_z - 0.13), hip_z - 0.13))))
 # capuz abaixado: rolo atras do pescoco
 sphere((0, -0.085, neck_z - 0.035), (0.13, 0.075, 0.06)); finish(bpy.context.object, "Casaco", {"DEF-spine.003": 1.0})
 

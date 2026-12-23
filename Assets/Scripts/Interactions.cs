@@ -1,0 +1,678 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Whiskers
+{
+    // Conduz as acoes da Izzy com os gatos: carinho, comida, brinquedo, cura e caixa. Uma por vez.
+    // Cada acao e uma sequencia (IEnumerator) que este componente avanca quadro a quadro; pode ser largada em qualquer
+    // ponto, e Finish devolve tudo ao lugar: item reservado, objeto na mao, caixa nas costas, gato livre, Izzy andando.
+    // Os momentos (pega, solta, contato, consumo) vem de eventos dos clipes (IzzyAnimSetup.Actions); se um evento nao
+    // chega, o prazo dele segue a acao. O que ja foi gasto no evento nunca volta atras nem gasta de novo.
+    [DefaultExecutionOrder(50)]
+    public class Interactions : MonoBehaviour
+    {
+        public enum Phase { Livre, Iniciando, EmAndamento, Concluida, Cancelada, Falhou }
+
+        public Phase State { get; private set; }
+        public CatPartner Cat { get; private set; }
+        public bool Running => stack.Count > 0;
+        /// <summary>O que ela esta fazendo, pro HUD (nulo = nada que precise dizer).</summary>
+        public string Doing { get; private set; }
+
+        [Tooltip("Distancia maxima pra comecar uma interacao (m).")]
+        public float range = 2.4f;
+        [Tooltip("Confianca minima pra aceitar carinho. Metade do que pede a caixa.")]
+        public float petTrust = 35f;
+
+        sealed class Stop : Exception { public Stop(string m) : base(m) { } }
+
+        readonly Stack<IEnumerator> stack = new();
+        readonly HashSet<string> fired = new();
+        Izzy izzy; Inventory inv; IzzyHands hands; IzzyFace face; Animator anim; Carrier box;
+        string reserved;         // item separado pra esta acao e ainda nao gasto
+        Action settle;           // o que falta pro resultado ficar coerente se parar depois do gasto
+        GameObject extra;        // objeto solto da acao (estojo, pena)
+        bool handed;             // o gato segue sozinho daqui
+        bool canWalkAway;        // andar cancela
+        float pushing;
+        string cause;            // so pro log
+        Vector3 last;
+
+        void Awake() { izzy = GetComponent<Izzy>(); inv = GetComponent<Inventory>(); }
+
+        void Start()
+        {
+            anim = GetComponentInChildren<Animator>();
+            hands = anim.gameObject.AddComponent<IzzyHands>();
+            face = anim.gameObject.AddComponent<IzzyFace>();
+            anim.gameObject.AddComponent<IzzyBody>();
+            anim.gameObject.AddComponent<AnimRelay>().Fired += e => fired.Add(e);
+            box = inv.carrierModel != null ? inv.carrierModel.GetComponent<Carrier>() : null;
+        }
+
+        // ================= o que da pra fazer =================
+        public sealed class Option
+        {
+            public string id, icon, label, detail, reason;   // reason != null: aparece desligada, com o motivo
+            public List<Option> sub;
+            public Func<bool> run;
+        }
+
+        static readonly List<Option> none = new();
+
+        /// <summary>Opcoes validas agora pra este gato (null = so a caixa ocupada).</summary>
+        public List<Option> Options(CatPartner cat)
+        {
+            var list = new List<Option>();
+            var inside = CatPartner.InCarrier;
+            if (cat == null || cat.Boxed)
+            {
+                if (inside == null) return none;
+                list.Add(new Option { id = "caixa", icon = "inventory_2", label = $"Tirar {inside.Name} da caixa", detail = "Sai do seu lado, no chão", run = TakeOut });
+                list.Add(new Option { id = "carinho", icon = "favorite", label = "Fazer carinho", reason = "Tire da caixa primeiro" });
+                if (Hurt(inside) > Injury.Nenhum) list.Add(new Option { id = "cuidar", icon = "healing", label = "Cuidar de ferimento", reason = "Tire da caixa primeiro" });
+                return list;
+            }
+            string scared = cat.Scared ? $"{cat.Name} se assustou. Espere um pouco, sem correr" : null;
+            string shy = cat.Trusts(petTrust) ? null : "Ainda não confia em você. Agache por perto ou ofereça comida";
+
+            list.Add(new Option { id = "carinho", icon = "favorite", label = "Fazer carinho", detail = cat.Trusts(70f) ? "Ele adora" : "Devagar, ainda está te conhecendo", reason = scared ?? shy, run = () => Pet(cat) });
+
+            var food = new List<Option>();
+            var toys = new List<Option>();
+            foreach (var it in Items.All)
+            {
+                if (inv.Owned(it.id) == 0) continue;
+                string busy = inv.Count(it.id) == 0 ? "Em uso" : null;
+                if (it.food) food.Add(new Option { id = it.id, icon = it.icon, label = it.name, detail = $"x{inv.Count(it.id)}", reason = busy, run = () => Feed(cat, it) });
+                if (it.toy != null)
+                    toys.Add(new Option { id = it.id, icon = it.icon, label = it.name, detail = it.toy.kind == PlayKind.Buscar ? "jogar, ele traz" : it.toy.kind == PlayKind.Bater ? "jogar, ele brinca lá" : "você mexe a pena",
+                                          reason = busy ?? (inv.Tired(cat) ? "Cansou de brincar" : null), run = () => Play(cat, it) });
+            }
+            if (food.Count > 0) list.Add(new Option { id = "comida", icon = "rice_bowl", label = "Dar comida", detail = "Escolha o alimento", reason = scared, sub = food });
+            if (toys.Count > 0) list.Add(new Option { id = "brincar", icon = "bolinha", label = "Brincar", detail = "Escolha o brinquedo", reason = scared, sub = toys });
+
+            var level = Hurt(cat);
+            if (level > Injury.Nenhum)
+            {
+                var cure = CureFor(level, inv);
+                list.Add(new Option { id = "cuidar", icon = "healing", label = "Cuidar de ferimento", detail = cure != null ? $"Usa 1 {cure.name.ToLower()} (tem {inv.Count(cure.id)})" : null,
+                    reason = cure == null ? (level > Injury.Leve ? $"Este ferimento precisa de uma {Items.CureName(level)}" : "Falta uma cura leve. Compre no veterinário")
+                           : scared ?? (cat.Trusts(70f) ? null : "Só deixa tratar quem já ganhou a confiança"), run = () => Treat(cat, cure) });
+            }
+
+            if (inside != null) list.Add(new Option { id = "caixa", icon = "inventory_2", label = $"Tirar {inside.Name} da caixa", detail = "A caixa leva um gato por vez", run = TakeOut });
+            else if (inv.Owned("caixa") == 0) list.Add(new Option { id = "caixa", icon = "inventory_2", label = "Caixa de transporte", reason = "Você não tem caixa. Compre no pet shop" });
+            else if (!inv.BoxEquipped) list.Add(new Option { id = "caixa", icon = "inventory_2", label = "Equipar caixa", detail = "Põe a caixa nas costas", run = () => { inv.EquipBox(true); return true; } });
+            else list.Add(new Option { id = "caixa", icon = "inventory_2", label = "Colocar na caixa", detail = $"{inv.UsesLeft("caixa")} usos restantes", reason = scared ?? (cat.Trusts(70f) ? null : "Ainda não confia o bastante pra entrar"), run = () => PutIn(cat) });
+            return list;
+        }
+
+        static Injury Hurt(CatPartner c) => c.Street != null ? c.Street.injury : Injury.Nenhum;
+
+        /// <summary>Cura mais fraca da mochila que resolve este ferimento (null = nenhuma serve).</summary>
+        public static Item CureFor(Injury level, Inventory inv)
+        {
+            Item best = null;
+            if (level == Injury.Nenhum) return null;
+            foreach (var it in Items.All)
+                if (it.heals >= level && inv.Count(it.id) > 0 && (best == null || it.heals < best.heals)) best = it;
+            return best;
+        }
+
+        /// <summary>Gato mais perto da Izzy com quem da pra comecar algo.</summary>
+        public CatPartner Nearest()
+        {
+            CatPartner best = null;
+            float bd = range;
+            foreach (var c in FindObjectsByType<CatPartner>())
+            {
+                if (!c.Free) continue;
+                var d = c.transform.position - transform.position;
+                if (Mathf.Abs(d.y) > 0.6f) continue;
+                d.y = 0f;
+                if (d.magnitude < bd) { bd = d.magnitude; best = c; }
+            }
+            return best;
+        }
+
+        /// <summary>Item rapido (R): mesma acao da roda. Devolve o motivo se nao der.</summary>
+        public string Quick(Item item)
+        {
+            var cat = Nearest();
+            if (cat == null) return $"Nenhum gato perto pra usar {item.name}.";
+            foreach (var o in Options(cat))
+                if (o.sub != null && o.sub.Find(s => s.id == item.id) is { } pick)
+                {
+                    string why = o.reason ?? pick.reason;
+                    if (why == null) pick.run();
+                    return why;
+                }
+            return $"{item.name} não serve pra isso.";
+        }
+
+        // ================= acoes =================
+        public bool Pet(CatPartner cat) => Begin(cat, null, PetFlow(), $"Fazendo carinho em {cat.Name}");
+        public bool Feed(CatPartner cat, Item food) => Begin(cat, food.id, FeedFlow(food), $"Dando {food.name.ToLower()} para {cat.Name}");
+        public bool Play(CatPartner cat, Item toy) => Begin(cat, toy.id, toy.toy.kind == PlayKind.Puxar ? PullFlow(toy) : ThrowFlow(toy), $"Brincando com {cat.Name}");
+        public bool Treat(CatPartner cat, Item cure) => Begin(cat, cure.id, TreatFlow(cure), $"Cuidando de {cat.Name}");
+        public bool PutIn(CatPartner cat) => inv.BoxEquipped && CatPartner.InCarrier == null && Begin(cat, null, PutInFlow(), $"Colocando {cat.Name} na caixa");
+        public bool TakeOut() => CatPartner.InCarrier != null && Begin(null, null, TakeOutFlow(), $"Tirando {CatPartner.InCarrier.Name} da caixa");
+        public bool Sit(Bench bench) => Begin(null, null, SitFlow(bench));
+        public bool PickUp(ToyItem toy) => Begin(null, null, PickUpFlow(toy));
+
+        IEnumerator PetFlow()
+        {
+            Cat.FaceIzzy(true);
+            yield return Approach(Cat.transform.position, 0.54f);
+            yield return Present(-65f);   // de lado, cabeca pra mao direita dela
+            var street = Cat.Street;
+            bool wary = !Cat.Trusts(70f);
+            Act("Carinho");
+            hands.LookAt(() => Cat.PetPoint(0f));
+            hands.Shape(Grip.Tocar);
+            face.Show(wary ? Mood.Concentrada : Mood.Acolhedora);
+            if (wary)   // cheira a mao antes; as vezes ainda nao e hora
+            {
+                Cat.Pose(7);
+                hands.ReachFor(() => Cat.Body.Muzzle + Cat.transform.forward * 0.05f + Vector3.up * 0.05f);
+                yield return Wait(1.3f);
+                if (UnityEngine.Random.value < 0.35f * (1f - street.Trust / 70f) * 2f)
+                {
+                    hands.ReachFor(null);
+                    Cat.FaceIzzy(false);
+                    Cat.Pose(3);
+                    face.Show(Mood.Triste, 2.5f);
+                    var back = Cat.transform.position - Flat(transform.position - Cat.transform.position) * 0.4f;
+                    for (float t = 0f; t < 0.8f; t += Time.deltaTime) { if (CatBody.Free(back)) Cat.transform.position = Vector3.MoveTowards(Cat.transform.position, back, 0.55f * Time.deltaTime); yield return null; }
+                    Cat.Say("*recua um pouco*");
+                    throw new Stop($"{Cat.Name} ainda está com receio. Tente de novo com calma.");
+                }
+                Act("Carinho");
+            }
+            float stroke = -1f;
+            hands.ReachFor(() => Cat.PetPoint(stroke < 0f ? 0f : 0.22f - 0.22f * Mathf.Cos((Time.time - stroke) * 2.6f)));
+            yield return On("contato", 1.6f);
+            State = Phase.EmAndamento;
+            stroke = Time.time;
+            face.Show(Mood.Feliz);
+            Cat.Pose(6);
+            Sound("ronrom", 0.5f);
+            Cat.Hearts(3);
+            yield return On("solta", 4f);
+            float touched = Time.time - stroke;
+            hands.ReachFor(null);
+            // Mesmo ritmo de ficar calma perto dele: ganho por segundo de contato, so no fim e so se ele ficou.
+            if (street != null) street.Offer(street.trustGainWalk * touched, "*ronrona*"); else Cat.Say("*ronrona*");
+            yield return On("carinho_fim", 0.8f);
+        }
+
+        IEnumerator FeedFlow(Item food)
+        {
+            Cat.FaceIzzy(true);
+            yield return Approach(Cat.transform.position, 1.3f);
+            Act("Oferecer");
+            hands.LookAt(() => Cat.PetPoint(0f));
+            var dir = Flat(Cat.transform.position - transform.position);
+            var spot = transform.position + dir * 0.52f;
+            yield return On("pega", 0.8f);
+            var bowl = hands.Hold(Props.Spawn("Pote"), Grip.Aberta, 0.03f);
+            face.Show(Mood.Acolhedora);
+            Props.Spawn(food.prop, bowl.transform).transform.localPosition = Vector3.zero;
+            hands.ReachFor(() => spot + Vector3.up * 0.07f);
+            yield return On("oferece", 1.6f);
+            bowl = hands.Release();
+            Spend();
+            State = Phase.EmAndamento;
+            StartCoroutine(SetDown(bowl, spot));
+            Sound("patinha", 0.3f);
+            hands.ReachFor(null);
+            handed = true;
+            Cat.StartMeal(bowl, food);
+            face.Show(Mood.Curiosa);
+            for (float t = 0f; t < 6f && Cat.Engaged && !Cat.Ate; t += Time.deltaTime) yield return null;
+            face.Show(Mood.Feliz, 2f);
+            yield return Wait(0.6f);
+        }
+
+        // Pote desce os ultimos centimetros da mao ate o chao.
+        static IEnumerator SetDown(GameObject g, Vector3 to)
+        {
+            to.y = GroundAt(to, to.y);
+            for (float t = 0f; t < 1f && g != null; t += Time.deltaTime * 3.5f) { g.transform.SetPositionAndRotation(Vector3.Lerp(g.transform.position, to, t), Quaternion.identity); yield return null; }
+            if (g != null) g.transform.position = to;
+        }
+
+        IEnumerator ThrowFlow(Item item)
+        {
+            Cat.FaceIzzy(true);
+            hands.Hold(Props.Spawn(item.prop), Grip.Brinquedo, item.toy.radius);
+            face.Show(Mood.Concentrada);
+            hands.ReachFor(() => transform.TransformPoint(0.22f, 1.0f, 0.32f));
+            hands.LookAt(() => aim.Point);
+            Sound("patinha", 0.2f);
+            izzy.ActFace = Flat(Cat.transform.position - transform.position);
+            yield return Aiming(item.toy, true);
+            var target = aim.Point;
+            aim.Hide();
+            for (float t = 0f; t < 0.6f && Vector3.Angle(transform.forward, izzy.ActFace) > 8f; t += Time.deltaTime) yield return null;
+            Act("Arremesso");
+            hands.ReachFor(null);
+            yield return On("arremessa", 1.0f);
+            var held = hands.Release(Grip.Lancar);
+            face.Show(Mood.Feliz, 3f);
+            State = Phase.EmAndamento;
+            reserved = null;   // daqui em diante quem devolve e o proprio brinquedo
+            var toy = ToyItem.Throw(held, item, inv, Aim.Launch(held.transform.position, target + Vector3.up * item.toy.radius, item.toy.throwSpeed));
+            Sound("vento", 0.3f);
+            hands.LookAt(() => toy != null ? toy.transform.position : target);
+            handed = true;
+            Cat.StartChase(toy, inv);
+            yield return On("arremesso_fim", 1.0f);
+            if (toy != null) hands.PointAt(toy.transform.position, 1.1f);   // "ali, vai!": o resto segue sem ela
+        }
+
+        IEnumerator PullFlow(Item item)
+        {
+            Cat.FaceIzzy(true);
+            hands.Hold(Props.Spawn(item.prop), Grip.Agarrar, 0.012f);
+            face.Show(Mood.Feliz);
+            extra = Props.Spawn("Pena");
+            var lure = extra.transform;
+            var tip = new Func<Vector3>(() => hands.Held != null ? hands.Held.transform.TransformPoint(0f, 0.012f, 0.50f) : hands.Palm);
+            var line = extra.AddComponent<LineRenderer>();
+            Aim.Style(line, 0.006f, new Color(0.98f, 0.95f, 0.9f));
+            line.positionCount = 7;
+            lure.position = transform.position + transform.forward * 0.9f + Vector3.up * 0.2f;
+            hands.ReachFor(() => transform.TransformPoint(0.16f, 0.98f, 0.42f));
+            hands.pointAt = () => lure.position + Vector3.up * 1.15f;
+            hands.LookAt(() => lure.position);
+            aim.Begin(transform, Vector3.Lerp(transform.position, Cat.transform.position, 0.6f), item.toy.reach, 0.55f);
+            canWalkAway = false;
+            var chase = Cat.ChaseLure(lure, item.toy);
+            State = Phase.EmAndamento;
+            var vel = Vector3.zero;
+            bool paid = false;
+            float open = Time.time;
+            try
+            {
+                for (float t = 0f; t < item.toy.seconds; t += Time.deltaTime)
+                {
+                    aim.Tick(null);
+                    if (Time.time - open > 0.4f && Aim.Confirm) break;
+                    izzy.ActFace = Flat(aim.Point - transform.position);
+                    var want = aim.Point + Vector3.up * (0.13f + 0.05f * Mathf.Sin(Time.time * 7f));
+                    vel += (want - lure.position) * 60f * Time.deltaTime;
+                    vel *= Mathf.Exp(-9f * Time.deltaTime);
+                    lure.position += vel * Time.deltaTime;
+                    lure.rotation = Quaternion.Euler(vel.z * 14f, Time.time * 40f, -vel.x * 14f);
+                    var a = tip();
+                    for (int i = 0; i < 7; i++) { float u = i / 6f; line.SetPosition(i, Vector3.Lerp(a, lure.position, u) - Vector3.up * (0.12f * Mathf.Sin(u * Mathf.PI))); }
+                    chase.MoveNext();
+                    aim.PromptAbove("phishing", "Parar de brincar");
+                    if (Cat.Taps > 0 && !paid) { paid = true; inv.Played(Cat, item); Cat.Hearts(2); }   // so ganha quando ele brincou de verdade
+                    yield return null;
+                }
+            }
+            finally { (chase as IDisposable)?.Dispose(); aim.Hide(); }
+            Cat.Pose(1);
+            if (!paid) Cat.Say("*perdeu o interesse*");
+            hands.ReachFor(null);
+            yield return Wait(0.4f);
+        }
+
+        IEnumerator TreatFlow(Item cure)
+        {
+            Cat.FaceIzzy(true);
+            yield return Approach(Cat.transform.position, 0.56f);
+            Cat.Pose(1);
+            yield return Present(38f);   // sentado, meio de lado: a pata ferida fica pra ela
+            var toMe = Flat(transform.position - Cat.transform.position);
+            Act("Tratar");
+            face.Show(Mood.Concentrada);
+            hands.LookAt(() => Cat.HurtPaw.position);
+            yield return On("abre", 1.0f);
+            extra = Props.Spawn("Estojo");
+            var side = transform.position + transform.right * 0.42f + transform.forward * 0.28f;
+            side.y = GroundAt(side, transform.position.y);
+            extra.transform.SetPositionAndRotation(side, Quaternion.LookRotation(-transform.right + transform.forward * 0.6f));
+            Sound("trinco", 0.35f);
+            hands.Hold(Props.Spawn(cure.prop), Grip.Pinca, 0.015f);
+            hands.ReachFor(() => extra != null ? extra.transform.position + Vector3.up * 0.15f : hands.Palm);
+            yield return On("aplica", 1.8f);
+            Spend();
+            State = Phase.EmAndamento;
+            var street = Cat.Street;
+            settle = () => street.Heal(cure.heals);   // gastou: o curativo vale mesmo se parar no meio
+            var paw = Cat.HurtPaw;
+            hands.ReachFor(() => paw.position - Vector3.up * 0.03f + toMe * 0.03f + new Vector3(Mathf.Sin(Time.time * 7f), Mathf.Cos(Time.time * 5f), 0f) * 0.018f);
+            Sound("pano", 0.4f);
+            yield return Wait(1.1f);
+            Sound("pano", 0.4f);
+            yield return On("faixa", 3f);
+            Cat.Bandage();
+            Sound("patinha", 0.25f);
+            yield return On("tratar_fim", 2f);
+            Settle();
+            Cat.Hearts(2);
+            face.Show(Mood.Feliz, 2f);
+            hands.ReachFor(null);
+            yield return Wait(0.5f);
+        }
+
+        IEnumerator PutInFlow()
+        {
+            Cat.FaceIzzy(true);
+            yield return Approach(Cat.transform.position, 1.6f);
+            var dir = Flat(Cat.transform.position - transform.position);
+            yield return BoxDown(dir);
+            Cat.FaceIzzy(false);
+            box.Door(true);
+            hands.LookAt(() => Cat.Body.Crown);
+            yield return Wait(0.35f);
+            yield return Cat.WalkInto(box);
+            if (!inv.BoxIn(Cat)) throw new Stop(null);   // ja avisou o motivo
+            State = Phase.EmAndamento;
+            Cat.EnterBox();
+            Cat.Say($"*{Cat.Name} confiou em você!*", 2.5f);
+            box.Door(false);
+            yield return Wait(0.45f);
+            yield return BoxUp();
+        }
+
+        IEnumerator TakeOutFlow()
+        {
+            if (!ExitSpot(out var dir, out var exit)) throw new Stop("Aqui não tem espaço livre pro gato sair. Vá pra um lugar mais aberto.");
+            izzy.ActFace = dir;
+            for (float t = 0f; t < 0.9f && Vector3.Angle(transform.forward, dir) > 5f; t += Time.deltaTime) yield return null;
+            yield return BoxDown(dir);
+            canWalkAway = false;
+            var cat = CatPartner.InCarrier;
+            box.Door(true);
+            hands.LookAt(() => cat.Body.Crown);
+            yield return Wait(0.4f);
+            State = Phase.EmAndamento;
+            cat.ExitBox();
+            settle = () => inv.BoxOut();
+            Cat = cat;
+            cat.Engage();
+            yield return cat.StepOut(box, exit);
+            cat.FaceIzzy(true);
+            cat.Say("*se espreguiça*");
+            cat.Pose(4);
+            box.Door(false);
+            yield return BoxUp();
+            Settle();
+        }
+
+        IEnumerator BoxDown(Vector3 dir)
+        {
+            var at = transform.position + dir * 0.70f;
+            at.y = GroundAt(at, transform.position.y);
+            Act("Caixa");
+            yield return On("tira", 0.8f);
+            Grab();
+            Sound("pano", 0.3f);
+            yield return box.ToGround(at, Quaternion.LookRotation(dir), 0.75f);
+            Sound("patinha", 0.35f);
+            LetGo();
+        }
+
+        IEnumerator BoxUp()
+        {
+            Act("CaixaCostas");
+            Grab();
+            yield return On("levanta", 0.7f);
+            box.ToBack(0.8f);
+            Sound("pano", 0.3f);
+            yield return Wait(0.3f);
+            LetGo();
+            yield return On("costas", 1f);
+        }
+
+        // Uma mao de cada lado da caixa.
+        void Grab()
+        {
+            hands.Shape(Grip.Agarrar, Grip.Agarrar);
+            hands.ReachBoth(() => BoxSide(1f), () => BoxSide(-1f));
+        }
+        Vector3 BoxSide(float side)
+        {
+            var c = box.transform.TransformPoint(0f, 0.24f, 0f);
+            var across = Vector3.ProjectOnPlane(transform.right, Vector3.up).normalized;
+            return c + across * (side * 0.20f) - transform.forward * 0.10f;
+        }
+        void LetGo() { hands.ReachBoth(null, null); hands.Shape(Grip.Relaxada, Grip.Relaxada); }
+
+        // De costas pro banco, senta; andar levanta (o Esc tambem).
+        IEnumerator SitFlow(Bench bench)
+        {
+            var seat = bench.transform;
+            float side = Mathf.Clamp(Vector3.Dot(transform.position - seat.position, seat.right), -0.45f, 0.45f);
+            Vector3 Ahead(float d) { var p = seat.position + seat.right * side + seat.forward * d; p.y = transform.position.y; return p; }
+            Solid(bench, false);   // senao ela sobe no assento como se fosse degrau
+            try
+            {
+                yield return StepTo(Ahead(SeatAhead));
+                if (FlatDist(Ahead(SeatAhead)) > 0.3f) throw new Stop("Tem algo no caminho até o banco.");
+                izzy.ActFace = seat.forward;
+                for (float t = 0f; t < 1f && Vector3.Angle(transform.forward, seat.forward) > 4f; t += Time.deltaTime) yield return null;
+                canWalkAway = false;
+                Act("Sentar");
+                face.Show(Mood.Acolhedora);
+                yield return On("sentou", 2.5f);
+                State = Phase.EmAndamento;
+                face.Free();
+                while (izzy.RawMove < 0.3f) yield return null;
+                Act("Levantar");
+                yield return On("levantou", 2.5f);
+                anim.CrossFadeInFixedTime("Parada", 0.25f, 0);
+                yield return StepTo(Ahead(0.62f));
+            }
+            finally { Solid(bench, true); }
+        }
+        IEnumerator StepTo(Vector3 p)
+        {
+            izzy.ActGoal = p;
+            for (float t = 0f; t < 2.2f && FlatDist(p) > 0.04f; t += Time.deltaTime) yield return null;
+            izzy.ActGoal = null;
+        }
+        void Solid(Bench bench, bool on) { if (bench != null) foreach (var c in bench.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(GetComponent<CharacterController>(), c, !on); }
+        const float SeatAhead = 0.18f;   // onde ela para antes de sentar: o quadril do clipe recua isto (IzzyGaits.Seat)
+
+        IEnumerator PickUpFlow(ToyItem toy)
+        {
+            izzy.ActFace = Flat(toy.transform.position - transform.position);
+            yield return Approach(toy.transform.position, 0.7f);
+            Act("Pegar");
+            var at = toy.transform.position;
+            hands.LookAt(() => at);
+            hands.ReachFor(() => at);
+            hands.Shape(Grip.Aberta);
+            yield return On("recolhe", 1f);
+            hands.Shape(Grip.Agarrar);
+            if (toy != null)
+            {
+                Sound("patinha", 0.3f);
+                Ui.Toast(toy.item.icon, $"{toy.item.name} de volta na mochila.");
+                toy.Return();
+            }
+            hands.ReachFor(null);
+            yield return On("pegar_fim", 0.8f);
+        }
+
+        // ================= passos comuns =================
+        IEnumerator Approach(Vector3 center, float dist)
+        {
+            var away = transform.position - center; away.y = 0f;
+            var dir = away.sqrMagnitude < 0.01f ? -transform.forward : away.normalized;
+            var goal = Mathf.Abs(away.magnitude - dist) < 0.1f ? transform.position : center + dir * dist;
+            izzy.ActFace = -dir;
+            izzy.ActGoal = goal;
+            float best = float.MaxValue, stuck = 0f;
+            for (float t = 0f; t < 2.2f && stuck < 0.35f; t += Time.deltaTime)
+            {
+                float left = FlatDist(goal);
+                if (left < best - 0.02f) { best = left; stuck = 0f; } else if (left > 0.035f) stuck += Time.deltaTime;   // bateu em algo: nao fica marcando passo
+                if (FlatDist(goal) < 0.035f && Vector3.Angle(transform.forward, -dir) < 7f) break;
+                yield return null;
+            }
+            izzy.ActGoal = null;
+            if (FlatDist(goal) > 0.35f) throw new Stop("Tem algo no caminho. Tente por outro lado.");
+        }
+
+        // O gato se vira, no lugar, pra ficar neste angulo em relacao a Izzy.
+        IEnumerator Present(float yaw)
+        {
+            Cat.FaceIzzy(false);
+            var dir = Quaternion.Euler(0f, yaw, 0f) * Flat(transform.position - Cat.transform.position);
+            for (float t = 0f; t < 1f && Cat.Body.Face(dir, 170f) > 3f; t += Time.deltaTime) yield return null;
+        }
+
+        IEnumerator Aiming(Toy toy, bool arc)
+        {
+            aim.Begin(transform, Cat.transform.position + Flat(Cat.transform.position - transform.position) * 1.2f, toy.reach, 1.1f);
+            canWalkAway = false;   // WASD e o analogico movem a mira
+            for (float t = 0f; ; t += Time.deltaTime)
+            {
+                aim.Tick(arc ? () => hands.Palm + Vector3.up * 0.35f : null, toy);
+                izzy.ActFace = Flat(aim.Point - transform.position);
+                aim.Prompt(aim.Valid ? "flag" : "close", aim.Valid ? "Jogar aqui" : "Aqui não dá", aim.Valid);
+                if (t > 0.25f && aim.Valid && Aim.Confirm) yield break;
+                yield return null;
+            }
+        }
+
+        readonly Aim aim = new();
+
+        IEnumerator On(string e, float max)
+        {
+            for (float t = 0f; t < max; t += Time.deltaTime) { if (fired.Contains(e)) yield break; yield return null; }
+            Debug.LogWarning($"[Interacao] evento '{e}' nao veio em {max:F1} s: segui pelo tempo.");
+        }
+
+        static IEnumerator Wait(float s) { for (float t = 0f; t < s; t += Time.deltaTime) yield return null; }
+
+        void Act(string state) { fired.Clear(); anim.CrossFadeInFixedTime(state, state == "Arremesso" ? 0.12f : 0.4f, 0, 0f); }
+
+        void Spend() { inv.Consume(reserved); reserved = null; }
+        void Settle() { var s = settle; settle = null; s?.Invoke(); }
+
+        // Lado livre pra apoiar a caixa e o gato sair: tenta a frente e vai abrindo.
+        bool ExitSpot(out Vector3 dir, out Vector3 exit)
+        {
+            for (int i = 0; i < 12; i++)
+            {
+                dir = Quaternion.Euler(0f, (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 30f, 0f) * transform.forward;
+                exit = transform.position + dir * 1.55f;
+                exit.y = GroundAt(exit, -99f);
+                if (Mathf.Abs(exit.y - transform.position.y) < 0.2f && CatBody.Free(transform.position + dir * 0.75f, 0.12f) && CatBody.Free(exit) && CatBody.Free(Vector3.Lerp(transform.position, exit, 0.75f))) return true;
+            }
+            dir = exit = default;
+            return false;
+        }
+
+        internal static float GroundAt(Vector3 p, float fallback) =>
+            Physics.Raycast(new Vector3(p.x, p.y < -50f ? 3f : p.y + 0.6f, p.z), Vector3.down, out var h, 1.6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && h.collider is not CharacterController ? h.point.y : fallback;
+
+        float FlatDist(Vector3 p) { p -= transform.position; p.y = 0f; return p.magnitude; }
+        static Vector3 Flat(Vector3 v) { v.y = 0f; return v.sqrMagnitude < 1e-6f ? Vector3.forward : v.normalized; }
+
+        // ================= conducao =================
+        bool Begin(CatPartner cat, string item, IEnumerator flow, string what = null)
+        {
+            if (Running || izzy.Acting) return false;
+            if (item != null && !inv.Reserve(item)) return false;
+            if (cat != null && !cat.Engage()) { if (item != null) inv.Unreserve(item); return false; }
+            Doing = what;
+            reserved = item;
+            Cat = cat;
+            handed = false;
+            canWalkAway = true;
+            pushing = 0f;
+            settle = null;
+            last = transform.position;
+            izzy.Acting = true;
+            izzy.ActGoal = null;
+            izzy.ActFace = transform.forward;
+            State = Phase.Iniciando;
+            stack.Push(flow);
+            return true;
+        }
+
+        void Update()
+        {
+            if (!Running) return;
+            string why = null;
+            cause = "gato";
+            if (Interrupted(ref why)) { Finish(Phase.Cancelada, why); return; }
+            last = transform.position;
+            try
+            {
+                while (stack.Count > 0)
+                {
+                    var top = stack.Peek();
+                    if (!top.MoveNext()) { stack.Pop(); continue; }
+                    if (top.Current is IEnumerator inner) { stack.Push(inner); continue; }
+                    return;
+                }
+                Finish(Phase.Concluida, null);
+            }
+            catch (Stop s) { Finish(Phase.Falhou, s.Message); }
+            catch (Exception e) { Debug.LogException(e, this); Finish(Phase.Falhou, null); }   // nunca deixa a Izzy presa
+        }
+
+        bool Interrupted(ref string why)
+        {
+            if (Vector3.Distance(transform.position, last) > 1.5f) { cause = "teleporte"; return true; }   // foi levada pra casa
+            if (!ReferenceEquals(Cat, null) && (Cat == null || !Cat.isActiveAndEnabled)) { why = "O gato foi embora."; return true; }
+            if (Cat != null && !handed && !Cat.Boxed && FlatDist(Cat.transform.position) > 4.5f) { why = $"{Cat.Name} se afastou."; return true; }
+            if (Controls.Cancel.WasPressedThisFrame() || (aim.Active && Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame)) { cause = "botao"; return true; }
+            pushing = canWalkAway && izzy.RawMove > 0.5f ? pushing + Time.deltaTime : 0f;   // sair andando tambem cancela
+            cause = "andou";
+            return pushing > 0.18f;
+        }
+
+        /// <summary>Larga a acao atual e devolve tudo ao lugar.</summary>
+        public void Cancel() { if (Running) Finish(Phase.Cancelada, null); }
+
+        void Finish(Phase how, string message)
+        {
+            while (stack.Count > 0) (stack.Pop() as IDisposable)?.Dispose();   // roda os finally de quem ficou no meio
+            State = how;
+            Doing = null;
+            aim.Hide();
+            hands.Clear(how == Phase.Concluida);
+            if (how == Phase.Falhou) face.Show(Mood.Preocupada, 1.8f); else if (how == Phase.Cancelada) face.Free();
+            else face.Show(Mood.Acolhedora, 1.5f);
+            if (extra != null) Destroy(extra);
+            extra = null;
+            Settle();
+            if (reserved != null) inv.Unreserve(reserved);
+            reserved = null;
+            if (box != null) box.ToBack(0.5f);
+            if (Cat != null && !handed) Cat.Disengage();
+            Cat = null;
+            izzy.ActGoal = null;
+            izzy.Acting = false;
+            if (anim != null) anim.CrossFadeInFixedTime("Parada", 0.5f, 0);
+            if (!string.IsNullOrEmpty(message)) Ui.Toast("pets", message);
+            Debug.Log($"[Interacao] {how} {(how == Phase.Cancelada ? cause : "")} {message}");
+        }
+
+        void OnDisable() { if (Running) Finish(Phase.Cancelada, null); }
+
+        // Sons curtos (Art/sfx_build.py), 2D e baixinhos: a camera fica longe demais pra som posicional.
+        static AudioSource speaker;
+        public static void Sound(string name, float volume)
+        {
+            var clip = Resources.Load<AudioClip>("Sfx/" + name);
+            if (clip == null) return;
+            if (speaker == null) speaker = new GameObject("Sons das interacoes").AddComponent<AudioSource>();
+            speaker.PlayOneShot(clip, volume * Prefs.Now.effects / 100f);
+        }
+    }
+}

@@ -29,6 +29,9 @@ namespace Whiskers
         [Tooltip("Brisa na mesma onda das arvores; so as pontas sentem (0 = sem vento).")]
         public float wind = 1.2f;
 
+        [Tooltip("Raio da mecha contra o chao: o rabo deita nele em vez de entrar (0 = sem chao).")]
+        public float floorRadius;
+
         const float Step = 1f / 60f;
 
         class Node
@@ -47,10 +50,12 @@ namespace Whiskers
         readonly List<Collider> colliders = new();
         float acc;
         Vector3 lastRoot;
+        CatBody body;
 
         void Start()
         {
             var anim = GetComponent<Animator>();
+            body = GetComponentInParent<CatBody>();
             if (headRadius > 0f && anim != null && anim.isHuman)
             {
                 if (head == null) head = anim.GetBoneTransform(HumanBodyBones.Head);
@@ -146,6 +151,16 @@ namespace Whiskers
                 float ang = Vector3.Angle(restDir, dir);
                 if (ang > n.maxAngle) dir = Vector3.Slerp(restDir, dir, n.maxAngle / ang);
                 n.tip = root + dir * n.length;   // mecha nao estica
+                float floor = body != null && floorRadius > 0f ? body.transform.position.y + floorRadius : float.MinValue;
+                if (n.tip.y < floor)
+                {
+                    // encosta no chao e estica o resto na horizontal
+                    float dy = Mathf.Clamp((floor - root.y) / n.length, -1f, 1f);
+                    var flat = new Vector3(dir.x, 0f, dir.z);
+                    if (flat.sqrMagnitude < 1e-6f) flat = -body.transform.forward;
+                    dir = flat.normalized * Mathf.Sqrt(1f - dy * dy) + Vector3.up * dy;
+                    n.tip = root + dir * n.length;
+                }
 
                 n.bone.rotation = Quaternion.FromToRotation(restDir, dir) * n.bone.rotation;
             }

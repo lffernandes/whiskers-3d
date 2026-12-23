@@ -59,6 +59,7 @@ Material:
     - _Fade: 0
     - _Hair: 0
     - _HairSpecCut: 0.88
+    - _OutlineTangent: 0
     - _OutlineWidth: 0.008
     - _PaintScale: 0.8
     - _PaintStrength: 0

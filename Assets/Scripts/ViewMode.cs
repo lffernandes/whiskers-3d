@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 namespace Whiskers
@@ -39,22 +38,19 @@ namespace Whiskers
 
         void Update()
         {
-            var kb = Keyboard.current;
-            var pad = Gamepad.current;
             if (!Active)
             {
                 near = izzy.Busy ? null : Viewable.Nearest(transform.position);
-                bool view = (kb != null && kb.vKey.wasPressedThisFrame) || (pad != null && pad.dpad.down.wasPressedThisFrame);
-                if (view && near != null) Begin(near);
+                if (Controls.Inspect.WasPressedThisFrame() && near != null) Begin(near);
                 return;
             }
             // F: o modo foto assume daqui (ele mesmo congela a Izzy e desliga a camera de seguir)
             if (photo != null && photo.Active) { Active = false; SetIzzyVisible(true); Ui.Show(panel, false); return; }
             if (target == null || !target.Available) { End(); return; }
 
-            if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame)) { End(); return; }
-            if ((kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame)) Snap();
-            if (shot.HasValue && ((kb != null && kb.pKey.wasPressedThisFrame) || (pad != null && pad.rightShoulder.wasPressedThisFrame))) Post();
+            if (Controls.Cancel.WasPressedThisFrame()) { End(); return; }
+            if (Controls.Shoot.WasPressedThisFrame()) Snap();
+            if (shot.HasValue && Controls.Post.WasPressedThisFrame()) Post();
         }
 
         void Begin(Viewable v)
@@ -84,7 +80,7 @@ namespace Whiskers
         float Clearance(Vector3 from, Vector3 dir, float max)
         {
             float dist = max;
-            int count = Physics.SphereCastNonAlloc(from, 0.15f, dir, hits, max, ~0, QueryTriggerInteraction.Ignore);
+            int count = Physics.SphereCastNonAlloc(from, 0.15f, dir, hits, max, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 var h = hits[i];
@@ -124,7 +120,7 @@ namespace Whiskers
             float e = blend * blend * (3f - 2f * blend);
             focus = Vector3.Lerp(focus, target.Focus, 1f - Mathf.Exp(-4f * dt));   // gato andando: o quadro acompanha macio
             // giro comeca parado e ganha velocidade devagar (ease in)
-            float yaw = yaw0 + orbitDegreesPerSecond * (t - 1.5f * (1f - Mathf.Exp(-t / 1.5f)));
+            float yaw = yaw0 + (Prefs.Now.cameraSway ? orbitDegreesPerSecond : 0f) * (t - 1.5f * (1f - Mathf.Exp(-t / 1.5f)));
             // nao atravessa casinha, placa, fonte: se tem algo no caminho, sobe o angulo pra ver por cima;
             // se nem assim, encosta antes. Angulo muda macio (sem pulo de camera).
             float want = target.viewPitch, dist = target.viewDistance;
@@ -149,7 +145,9 @@ namespace Whiskers
         {
             prompt ??= new Ui.Prompt();
             if (near == null || izzy.Frozen) { prompt.Hide(); return; }
-            prompt.Set(near.Focus + Vector3.up * 0.9f, near.Cat != null || near.GetComponent<HouseCat>() != null ? "pets" : "star", "Ver", true, "V");
+            var picked = InteractionWheel.Target;   // gato com etiqueta: a dica entra embaixo dela
+            bool under = picked != null && picked.gameObject == near.gameObject;
+            prompt.Set(under ? picked.transform.position + Vector3.up * 0.9f : near.Focus + Vector3.up * 0.9f, near.Cat != null || near.GetComponent<HouseCat>() != null ? "pets" : "star", "Ver", true, "Inspect", under ? 40 : 0);
         }
 
         void Snap()
@@ -175,12 +173,12 @@ namespace Whiskers
             var info = Ui.Chip("camera", "", "vf__info", panel);
             title = info.Q<Label>();
             var keys = Ui.El("vf__keys", panel);
-            foreach (var (k, label) in new[] { ("E", "Fotografar"), ("P", "Postar"), ("F", "Câmera livre"), ("Esc", "Voltar") })
+            foreach (var (k, label) in new[] { ("Shoot", "Fotografar"), ("Post", "Publicar"), ("Photo", "Câmera livre"), ("Cancel", "Voltar") })
             {
                 var h = Ui.El("chip hint", keys);
                 Ui.Key(k, h);
                 Ui.Text(label, "", h);
-                if (k == "P") postHint = h;
+                if (k == "Post") postHint = h;
             }
             Ui.Show(panel, false);
             return panel;

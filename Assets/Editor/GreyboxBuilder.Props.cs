@@ -1,0 +1,77 @@
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace Whiskers.EditorTools
+{
+    // Objetos das interacoes (Art/props_build.py -> Assets/Art/Props): prefab com material toon por nome, em Resources/Props.
+    public static partial class GreyboxBuilder
+    {
+        const string PropsArt = "Assets/Art/Props", PropsOut = "Assets/Art/Props/Resources/Props";
+
+        // Mesmas cores do props_build.py; claros demais puxados pro creme do guia.
+        static readonly (string name, string hex)[] PropColors =
+        {
+            ("Caixa", "#5A9BD8"), ("CaixaCreme", "#F1E2C9"), ("CaixaForro", "#E9A0BA"), ("Couro", "#7A4A32"), ("Metal", "#F2C14E"), ("Novelo", "#C9402F"), ("NoveloFio", "#E2664F"),
+            ("Feltro", "#A9A3B8"), ("FeltroRosa", "#E9A0BA"), ("Olho", "#2E1C1A"), ("Bambu", "#C99A5E"), ("Pena", "#6FB3A8"), ("PenaClara", "#F6D25C"), ("Pote", "#C9674A"),
+            ("Racao", "#8A5633"), ("Pate", "#D98F7A"), ("Branco", "#FBF3E6"), ("Cruz", "#C9674A"), ("Gaze", "#FBF3E6"),
+        };
+
+        [MenuItem("Whiskers/Setup Objetos")]
+        public static void SetupProps()
+        {
+            AssetDatabase.Refresh();
+            Directory.CreateDirectory(PropsOut);
+            AssetDatabase.Refresh();
+            var mats = PropColors.ToDictionary(c => c.name, c => Mat("Prop_" + c.name, c.hex, 0.0035f, painted: false));
+            foreach (var file in Directory.GetFiles(PropsArt, "*.fbx"))
+            {
+                string path = file.Replace('\\', '/'), name = Path.GetFileNameWithoutExtension(path);
+                var imp = (ModelImporter)AssetImporter.GetAtPath(path);
+                imp.importAnimation = false; imp.animationType = ModelImporterAnimationType.None; imp.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+                imp.SaveAndReimport();
+                var root = new GameObject(name);
+                var art = (GameObject)Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path), root.transform);
+                art.name = "Modelo";
+                foreach (var r in root.GetComponentsInChildren<Renderer>())
+                    r.sharedMaterials = r.sharedMaterials.Select(m => mats[m.name.Split('.')[0]]).ToArray();
+                if (name == "Caixa") Fit(root);
+                PrefabUtility.SaveAsPrefabAsset(root, $"{PropsOut}/{name}.prefab");
+                Object.DestroyImmediate(root);
+            }
+            // linha da mira e do fio da varinha: cor por vertice, sem luz
+            string line = $"{PropsOut}/Linha.mat";
+            if (AssetDatabase.LoadAssetAtPath<Material>(line) == null) AssetDatabase.CreateAsset(new Material(Shader.Find("Sprites/Default")), line);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Props] prontos.");
+        }
+
+        static void Fit(GameObject root)
+        {
+            var c = root.AddComponent<Carrier>();
+            c.door = root.GetComponentsInChildren<Transform>().First(t => t.name == "Caixa_Porta");
+            c.seat = new GameObject("Assento").transform;
+            c.seat.SetParent(root.transform, false);
+            c.seat.localPosition = new Vector3(0f, 0.092f, -0.02f);
+        }
+
+        // Nas costas: presa ao osso do peito, com a porta (e o gato) virada pra quem vem atras.
+        static GameObject CarrierOn(GameObject izzy)
+        {
+            var anim = izzy.GetComponentInChildren<Animator>();
+            var bone = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.UpperChest) ?? anim.GetBoneTransform(HumanBodyBones.Chest) ?? anim.GetBoneTransform(HumanBodyBones.Spine) : null;
+            var socket = new GameObject("CarrierSocket").transform;
+            socket.SetParent(bone != null ? bone : izzy.transform, false);
+            socket.SetPositionAndRotation(izzy.transform.TransformPoint(CarrierOffset), izzy.transform.rotation * Quaternion.Euler(CarrierTurn));
+            var s = socket.lossyScale;
+            socket.localScale = new Vector3(1f / s.x, 1f / s.y, 1f / s.z);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PropsOut}/Caixa.prefab");
+            if (prefab == null) { SetupProps(); prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PropsOut}/Caixa.prefab"); }
+            var box = (GameObject)PrefabUtility.InstantiatePrefab(prefab, socket);
+            box.name = "Caixa de transporte";
+            return box;
+        }
+        static readonly Vector3 CarrierOffset = new(0f, 1.04f, -0.52f), CarrierTurn = new(0f, 180f, 0f);
+    }
+}

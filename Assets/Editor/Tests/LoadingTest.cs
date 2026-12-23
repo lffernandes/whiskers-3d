@@ -1,0 +1,31 @@
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Whiskers.Tests
+{
+    public class LoadingTest
+    {
+        [Test]
+        public void FioNuncaPassaDoProgressoReal()
+        {
+            float s = 0f;
+            foreach (float real in new[] { 0f, 0.1f, 0.1f, 0.45f, 0.9f, 0.9f, 0.9f, 0.9f })
+                for (int i = 0; i < 20; i++) { s = Loading.Follow(s, real, false, 0.016f); Assert.LessOrEqual(s, real); }
+            for (int i = 0; i < 500; i++) s = Loading.Follow(s, 1f, false, 0.05f);
+            Assert.AreEqual(0.9f, s, 1e-4f, "espera a ativacao sem chegar ao fim");
+            for (int i = 0; i < 50; i++) s = Loading.Follow(s, 1f, true, 0.05f);
+            Assert.AreEqual(1f, s);
+        }
+
+        // Izzy e gatos ocupam de 42% a 90% da largura e de 33% a 93% da altura da ilustracao.
+        [TestCase(1920, 1080)] [TestCase(1280, 800)] [TestCase(1024, 768)] [TestCase(2560, 1080)] [TestCase(3440, 1440)] [TestCase(3840, 1080)]
+        public void PersonagensInteirosELadoDoTituloLivre(int w, int h)
+        {
+            var r = TitleArt.Fit(w, h);
+            Assert.GreaterOrEqual(r.y + r.height * 0.33f, 0f); Assert.LessOrEqual(r.y + r.height * 0.93f, h + 0.5f);
+            Assert.LessOrEqual(r.x + r.width * 0.90f, w + 0.5f);
+            Assert.Greater(r.x + r.width * 0.42f, w * 0.36f, "coluna do menu");
+            Assert.LessOrEqual(r.y, 0.01f); Assert.GreaterOrEqual(r.yMax, h - 0.01f);
+        }
+    }
+}

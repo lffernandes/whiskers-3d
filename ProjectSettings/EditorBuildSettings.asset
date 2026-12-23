@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Titulo.unity
+    guid: 85710ebbfda5dfd4d8dffc3bfc6add94
+  - enabled: 1
     path: Assets/Scenes/Greybox_Rua.unity
     guid: b12947e41c717174facc7361d9df697c
   m_configObjects:

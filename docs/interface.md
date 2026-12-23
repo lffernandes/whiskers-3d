@@ -1,0 +1,52 @@
+# Interface, controles e menus
+
+Capturas: `Art/Interface_previas/`. UI Toolkit montado por código (`Ui.cs` + `Assets/UI/Whiskers.uss`), como já era no projeto.
+
+## Onde fica cada coisa
+
+| Arquivo | Papel |
+|---|---|
+| `Controls.cs` | Comandos por intenção, símbolo da tecla em uso, troca e restauração |
+| `Prefs.cs` | Preferências de quem joga (`settings.json`, separado do save) |
+| `Ui.cs` | Peças prontas, pilha de telas, foco, avisos |
+| `Menus.cs` | Menu principal, primeira abertura, pausa, configurações, créditos |
+| `TitleArt.cs` | Ilustração da tela inicial em camadas (fonte em `Art/Titulo`) |
+| `Loading.cs` | Única troca de cena do jogo e a tela do gatinho com o novelo |
+| `Hud.cs` | HUD da exploração |
+| `BagScreen.cs` | Tela da mochila (as regras seguem em `Inventory.cs`) |
+| `Dialogue.cs` | Conversa |
+| `Journal.cs` | Gatos conhecidos e falas ouvidas (vão no save); aparecem no app Diário do celular |
+
+## Regras
+
+- Nenhum script lê tecla direto: use `Controls`. Texto com tecla: `Controls.Fill("Aperte {Inventory}")`.
+- Tela nova: `Ui.NewScreen(icone, titulo, voltar)` e `Show(true/false)`. Voltar, foco e rodapé já vêm prontos.
+- O aperto que abre uma tela nunca escolhe algo nela (`Ui.Gate`).
+- Fio vermelho separa o título em toda tela. Estado nunca é só cor: tem palavra, ícone ou contorno junto.
+- Letra mínima 18 px em 1080p; margem do HUD 40 px.
+
+## Tela inicial e carregamento
+
+- Duas cenas: `Titulo` (câmera, painel e `Menus`, sem 3D) e `Greybox_Rua`. Trocar de cena é só por `Loading.Go`.
+- Play na Unity abre sempre no título, qualquer que seja a cena aberta. Para cair direto na cidade: `Whiskers > Play abre na tela inicial` (desmarcar).
+- Continuar só aparece quando `SaveGame.Peek()` consegue ler o save. Novo jogo com save pergunta antes de apagar.
+- Na primeira abertura as configurações vêm antes do menu (`Prefs.welcomed`), uma vez só.
+- O fio mostra o progresso da Unity: até 90% enquanto lê, e 100% só com a cidade pronta. A suavização pode atrasar, nunca adiantar.
+- `Reduzir animações` ou `Balanço da câmera` desligado param a tela inicial. Fora de foco ela também para.
+- Volumes: geral, efeitos e ambiente. Música e voz ganham linha própria quando existirem.
+
+## Controles padrão
+
+| Ação | Teclado | Controle (Xbox) |
+|---|---|---|
+| Andar | W A S D | Analógico esquerdo |
+| Interagir | E | A |
+| Correr / Agachar | Shift / Ctrl | RT / LT |
+| Item rápido: usar, anterior, próximo | R, 1, 2 | B, LB, RB |
+| Mochila / Celular / Diário | Tab / Q / J | View / Y / direcional esquerdo |
+| Câmera / Ver de perto / Lanterna | F / V / L | X / direcional baixo / direcional cima |
+| Pausa | Esc | Menu |
+| Câmera: fotografar, publicar, aproximar, afastar | E, P, =, - | A, Y, RB, LB |
+| Menus: escolher, voltar, trocar aba | Enter ou E, Esc, PgUp/PgDn | A, B, LB/RB |
+
+Tudo acima da linha "Menus" pode ser trocado, menos os analógicos e o mouse. Tecla já usada: as duas ações trocam entre si.

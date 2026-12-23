@@ -689,6 +689,126 @@ ModelImporter:
       position: {x: -0.000000013849785, y: 0.15421684, z: -0.000000007566996}
       rotation: {x: 0.00012610831, y: 0.96994543, z: -0.24332218, w: 0.0005020873}
       scale: {x: 1, y: 1.0000004, z: 1.0000001}
+    - name: Skirt_0
+      parentName: DEF-hips
+      position: {x: 9.2045754e-10, y: 0.023376442, z: 0.04232135}
+      rotation: {x: 0.89215326, y: 0.35911676, z: 0.27403307, w: 0.0019098732}
+      scale: {x: 1.0000005, y: 1.0000005, z: 1.0000001}
+    - name: Skirt_0_tip
+      parentName: Skirt_0
+      position: {x: -0.000000050710476, y: 0.4599858, z: -0.0000000031276457}
+      rotation: {x: -0.11692796, y: -0.31942034, z: 0.31942046, w: 0.8844598}
+      scale: {x: 1, y: 0.9999999, z: 1}
+    - name: Skirt_1
+      parentName: DEF-hips
+      position: {x: 9.2045754e-10, y: 0.023376442, z: 0.04232135}
+      rotation: {x: 0.87553614, y: 0.36779752, z: 0.28065732, w: 0.13925855}
+      scale: {x: 0.99999976, y: 0.99999976, z: 0.9999998}
+    - name: Skirt_1_tip
+      parentName: Skirt_1
+      position: {x: -0.000000029802322, y: 0.45035145, z: 0.000000026077032}
+      rotation: {x: 0.021410145, y: -0.32714185, z: 0.32714185, w: 0.8862833}
+      scale: {x: 1, y: 1, z: 0.9999999}
+    - name: Skirt_2
+      parentName: DEF-hips
+      position: {x: 9.2045754e-10, y: 0.023376442, z: 0.04232135}
+      rotation: {x: 0.8919618, y: 0.26083073, z: 0.19903354, w: 0.3110581}
+      scale: {x: 1.0000001, y: 1.0000002, z: 1.0000005}
+    - name: Skirt_2_tip
+      parentName: Skirt_2
+      position: {x: 0.000000052154064, y: 0.43086776, z: 0.000000044703484}
+      rotation: {x: 0.18949161, y: -0.23199882, z: 0.231999, w: 0.92544365}
+      scale: {x: 0.99999994, y: 1.0000001, z: 1}
+    - name: Skirt_3
+      parentName: DEF-hips
+      position: {x: 9.2045754e-10, y: 0.023376442, z: 0.04232135}
+      rotation: {x: 0.9129988, y: 0.00000004151599, z: 0.000000015955148, w: 0.4079623}
+      scale: {x: 1, y: 0.99999994, z: 0.99999976}
+    - name: Skirt_3_tip
+      parentName: Skirt_3
+      position: {x: -0, y: 0.42082196, z: -1.1324275e-14}
+      rotation: {x: 0.28273085, y: 9.86429e-16, z: 0.00000004269115, w: 0.9591993}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Skirt_4
+      parentName: DEF-hips
+      position: {x: 9.2045754e-10, y: 0.023376442, z: 0.04232135}
+      rotation: {x: 0.8919618, y: -0.2608307, z: -0.19903365, w: 0.31105804}
+      scale: {x: 1.0000001, y: 1.0000002, z: 1.0000005}
+    - name: Skirt_4_tip
+      parentName: Skirt_4
+      position: {x: -0, y: 0.43086776, z: 0.000000007450581}
+      rotation: {x: 0.18949164, y: 0.23199888, z: -0.23199897, w: 0.92544365}
+      scale: {x: 1, y: 0.9999999, z: 1}
+    - name: Skirt_5
+      parentName: DEF-hips
+      position: {x: 9.2045754e-10, y: 0.023376442, z: 0.04232135}
+      rotation: {x: 0.8755361, y: -0.36779764, z: -0.28065738, w: 0.13925849}
+      scale: {x: 0.99999994, y: 0.99999994, z: 0.99999994}
+    - name: Skirt_5_tip
+      parentName: Skirt_5
+      position: {x: -0, y: 0.45035148, z: 0.000000014901161}
+      rotation: {x: 0.0214102, y: 0.32714182, z: -0.32714188, w: 0.8862833}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Skirt_6
+      parentName: DEF-hips
+      position: {x: 9.2045754e-10, y: 0.023376442, z: 0.04232135}
+      rotation: {x: 0.8921533, y: -0.35911673, z: -0.27403304, w: 0.0019100452}
+      scale: {x: 1.0000007, y: 1.0000006, z: 1}
+    - name: Skirt_6_tip
+      parentName: Skirt_6
+      position: {x: 0.000000020908125, y: 0.45998585, z: -0.000000003127603}
+      rotation: {x: -0.11692792, y: 0.3194204, z: -0.31942046, w: 0.8844598}
+      scale: {x: 1, y: 0.9999999, z: 1.0000001}
+    - name: Skirt_7
+      parentName: DEF-hips
+      position: {x: 9.2045754e-10, y: 0.023376442, z: 0.04232135}
+      rotation: {x: 0.93020654, y: -0.2832797, z: -0.21616417, w: -0.08798576}
+      scale: {x: 0.9999991, y: 0.9999995, z: 0.99999994}
+    - name: Skirt_7_tip
+      parentName: Skirt_7
+      position: {x: -0.000000029802322, y: 0.45100194, z: 0.000000029802322}
+      rotation: {x: -0.21109073, y: 0.2519665, z: -0.25196636, w: 0.9102014}
+      scale: {x: 1, y: 0.99999994, z: 1}
+    - name: Skirt_8
+      parentName: DEF-hips
+      position: {x: 9.2045754e-10, y: 0.023376442, z: 0.04232135}
+      rotation: {x: 0.97013986, y: -0.15826899, z: -0.12076998, w: -0.138543}
+      scale: {x: 0.99999964, y: 1, z: 0.9999999}
+    - name: Skirt_8_tip
+      parentName: Skirt_8
+      position: {x: 0.000000007450581, y: 0.4320447, z: 0.000000024214387}
+      rotation: {x: -0.2665161, y: 0.14077398, z: -0.1407746, w: 0.94304526}
+      scale: {x: 1, y: 0.99999994, z: 0.9999999}
+    - name: Skirt_9
+      parentName: DEF-hips
+      position: {x: 9.2045754e-10, y: 0.023376442, z: 0.04232135}
+      rotation: {x: 0.9879187, y: -0.000000008157908, z: -0.00000012485263, w: -0.15497337}
+      scale: {x: 1, y: 0.99999994, z: 0.99999803}
+    - name: Skirt_9_tip
+      parentName: Skirt_9
+      position: {x: -5.3290705e-15, y: 0.42221302, z: -0.000000044703473}
+      rotation: {x: -0.28516853, y: 0.000000030466637, z: 0.00000003399472, w: 0.9584774}
+      scale: {x: 1, y: 0.9999999, z: 1}
+    - name: Skirt_10
+      parentName: DEF-hips
+      position: {x: 9.2045754e-10, y: 0.023376442, z: 0.04232135}
+      rotation: {x: 0.97013986, y: 0.15826893, z: 0.120770365, w: -0.13854302}
+      scale: {x: 1.0000004, y: 1.0000002, z: 1.0000002}
+    - name: Skirt_10_tip
+      parentName: Skirt_10
+      position: {x: 0.000000018626451, y: 0.43204474, z: -0.000000026077032}
+      rotation: {x: -0.26651618, y: -0.14077385, z: 0.1407744, w: 0.9430453}
+      scale: {x: 0.99999994, y: 0.9999998, z: 1}
+    - name: Skirt_11
+      parentName: DEF-hips
+      position: {x: 9.2045754e-10, y: 0.023376442, z: 0.04232135}
+      rotation: {x: 0.93020654, y: 0.28327975, z: 0.21616401, w: -0.08798572}
+      scale: {x: 0.99999976, y: 0.99999976, z: 1.0000001}
+    - name: Skirt_11_tip
+      parentName: Skirt_11
+      position: {x: -0.000000029802322, y: 0.45100203, z: -0.000000014901161}
+      rotation: {x: -0.21109083, y: -0.2519666, z: 0.25196645, w: 0.9102013}
+      scale: {x: 0.99999994, y: 1, z: 1}
     armTwist: 0
     foreArmTwist: 0
     upperLegTwist: 0

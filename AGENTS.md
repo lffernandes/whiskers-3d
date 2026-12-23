@@ -16,8 +16,8 @@ Se dois arquivos divergirem, aponte o conflito e siga a hierarquia. Não altere 
 ## Modelos e exports
 
 - Altere a fonte Blender ou o builder em Art/, não apenas o FBX importado.
-- Para personagens, a linha atual é V3: Art/izzy_v3_build.py, Art/cat_v3_build.py, Art/Izzy_V3.blend e Art/Cat_V3_*.blend.
-- V1/V2 e arquivos .blend1 são histórico ou backups; não os trate como produção vigente sem pedido específico.
+- Personagens em uso no jogo: Izzy V4 (Art/izzy_v4_build.py, Art/Izzy_V4.blend; arte aguardando aprovação), gatos V6 (Art/PrototypeV6/cat_v6_build.py, cat_v6_anim.py, Cat_V6_*.blend) e Cida V3 (Art/Cida_V3.blend).
+- Versões anteriores e arquivos .blend1 são histórico ou backups; não os trate como produção vigente sem pedido específico.
 - Preserve a hierarquia e os nomes dos bones consumidos pelos controllers da Unity.
 - Preserve as fichas individuais dos gatos. Reutilize o padrão-base para novos gatos.
 - Após exportar, confira escala, orientação, materiais, rig, animações e leitura em gameplay.

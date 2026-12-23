@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace Whiskers
 {
@@ -21,25 +20,18 @@ namespace Whiskers
         void Update()
         {
             if (izzy == null) return;
-            var kb = Keyboard.current;
-            if (screen != null && screen.Visible)
-            {
-                bool e = kb != null && kb.eKey.wasPressedThisFrame || Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame;
-                if (e || kb != null && kb.escapeKey.wasPressedThisFrame) Open(false);
-                return;
-            }
+            if (screen != null && screen.Visible) { if (Time.frameCount != openFrame && Controls.Confirm) Open(false); return; }
             if (!izzy.Frozen && Near && izzy.UseInteract()) Open(true);
         }
 
+        int openFrame;
         void Open(bool on)
         {
+            openFrame = Time.frameCount;
             if (screen == null)
             {
-                screen = Ui.NewScreen("chat_bubble", title);
+                screen = Ui.NewScreen("chat_bubble", title, () => Open(false));
                 Ui.Text(text, "body", screen.body).style.whiteSpace = UnityEngine.UIElements.WhiteSpace.Normal;
-                Ui.Key("E", screen.foot);
-                Ui.Text("fechar", "caption grow", screen.foot);
-                Ui.Btn("close", "Fechar", () => Open(false), "", screen.foot);
             }
             screen.Show(on);
             izzy.Frozen = on;

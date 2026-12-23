@@ -18,6 +18,11 @@ namespace Whiskers
         public Bounds horizonZone = new(Vector3.one * 9999f, Vector3.zero);
         public float horizonYaw = 90f, horizonPitch = 6f, horizonDistance = 8f;   // pitch baixo: farol e ceu cabem na tela
         float k;
+        /// <summary>Com quem ela conversa: enquadra as duas, acima da caixa de fala.</summary>
+        [System.NonSerialized] public Transform talkingTo;
+        /// <summary>Menu principal: metros que ela fica pra direita do centro, longe dos botoes.</summary>
+        [System.NonSerialized] public float aside;
+        Vector3 talk;
         public float smooth = 6f;
         [Header("Antecipacao: mira um pouco a frente da Izzy andando")]
         public float leadSeconds = 0.35f, leadMax = 1.2f, leadSmooth = 2.5f;
@@ -44,6 +49,7 @@ namespace Whiskers
         {
             foreach (var kv in fading)
             {
+                if (kv.Key == null) continue;   // saindo do Play a cena some antes
                 kv.Key.sharedMaterials = kv.Value.opaque;
                 kv.Key.GetPropertyBlock(mpb);
                 mpb.SetFloat(FadeId, 0f);
@@ -69,12 +75,14 @@ namespace Whiskers
 
             // respiracao: entra devagar depois de alguns segundos parada, sai na hora que ela anda
             still = vel.sqrMagnitude < 0.01f ? still + dt : 0f;
-            breath = Mathf.MoveTowards(breath, still > breathAfter ? 1f : 0f, dt * (still > breathAfter ? 0.3f : 2f));
+            breath = Mathf.MoveTowards(breath, still > breathAfter && Prefs.Now.cameraSway ? 1f : 0f, dt * (still > breathAfter ? 0.3f : 2f));
             float t = Time.time;
             var sway = new Vector3(Mathf.Sin(t * 0.5f), Mathf.Sin(t * 0.37f + 1f) * 0.7f, 0f) * breathMeters * breath;
 
             var rot = Quaternion.Euler(Mathf.Lerp(pitch, horizonPitch, e), Mathf.LerpAngle(0f, horizonYaw, e), Mathf.Sin(t * 0.29f) * breathDegrees * breath);
-            var goal = target.position + lead + Vector3.up * lookHeight - rot * Vector3.forward * Mathf.Lerp(distance, horizonDistance, e) + rot * sway;
+            var pair = talkingTo != null ? (talkingTo.position - target.position) * 0.5f - rot * Vector3.up * 1.7f : rot * Vector3.left * aside;
+            talk = Vector3.Lerp(talk, pair, 1f - Mathf.Exp(-3f * dt));
+            var goal = target.position + talk + lead + Vector3.up * lookHeight - rot * Vector3.forward * Mathf.Lerp(distance, horizonDistance, e) + rot * sway;
             float a = 1f - Mathf.Exp(-smooth * dt);   // amortecimento igual em 30 ou 144 fps
             transform.SetPositionAndRotation(Vector3.Lerp(transform.position, goal, a), Quaternion.Slerp(transform.rotation, rot, a));
             // FOV volta pro da camera com ease (ex.: saindo do modo foto)

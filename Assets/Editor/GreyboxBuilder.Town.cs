@@ -199,7 +199,7 @@ namespace Whiskers.EditorTools
                     f.transform.localPosition = new Vector3(x, 0.07f, z0 - len / 2f - 0.2f);
                     f.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     if (x + 2.5f <= hw)   // batente de roda no fundo de cada vaga
-                        Part(b, "Batente", Mat("Calcada", "#E3D9C8"), new Vector3(x + 1.25f, 0.08f, z0 - 0.5f), new Vector3(1.1f, 0.1f, 0.2f), false);
+                        Part(b, "Batente", Mat("Calcada", "#E3D9C8"), new Vector3(x + 1.25f, 0.08f, z0 - 0.5f), new Vector3(1.1f, 0.1f, 0.2f));
                 }
             }
             if (next < lugares.Count) Debug.LogWarning($"[Greybox] {lugares.Count - next} lugares sem vaga na rua");
@@ -490,7 +490,7 @@ namespace Whiskers.EditorTools
                 Part(casa, "Casinha", Mat($"Casinha{i}", cores[i]), new Vector3(0f, 0.3f, 0f), new Vector3(0.8f, 0.6f, 0.7f));
                 foreach (float sx in new[] { -1f, 1f })
                 {
-                    var t = Part(casa, "Casinha telhado", madeira, new Vector3(sx * 0.22f, 0.72f, 0f), new Vector3(0.55f, 0.07f, 0.8f), false);
+                    var t = Part(casa, "Casinha telhado", madeira, new Vector3(sx * 0.22f, 0.72f, 0f), new Vector3(0.55f, 0.07f, 0.8f));
                     t.transform.localRotation = Quaternion.Euler(0f, 0f, -sx * 35f);
                 }
                 Part(casa, "Porta", Mat("Door", "#6B4A3A"), new Vector3(0f, 0.22f, 0.351f), new Vector3(0.3f, 0.32f, 0.02f), false);
@@ -498,7 +498,7 @@ namespace Whiskers.EditorTools
             foreach (float a in new[] { 60f, 300f })
             {
                 var p = c + Quaternion.Euler(0f, a, 0f) * Vector3.forward * 3.2f * s;
-                Part(root, "Caminha", feltro, p + new Vector3(0f, 0.08f, 0f), new Vector3(0.7f, 0.16f, 0.55f), false).transform.SetParent(root, true);
+                Part(root, "Caminha", feltro, p + new Vector3(0f, 0.08f, 0f), new Vector3(0.7f, 0.16f, 0.55f)).transform.SetParent(root, true);
             }
             var pote = c + Vector3.right * 2.4f * s + Vector3.back * 1.6f * s;
             Part(root, "Comedouro", Mat("Racao", "#6A9FD4"), pote + new Vector3(0f, 0.06f, 0f), new Vector3(0.32f, 0.12f, 0.32f), false);
@@ -521,11 +521,11 @@ namespace Whiskers.EditorTools
             Fence(yard, new Vector3(0.9f, 0f, -hd), new Vector3(hw, 0f, -hd));
             Fence(yard, new Vector3(-hw, 0f, -hd), new Vector3(-hw, 0f, hd));
             Fence(yard, new Vector3(-hw, 0f, hd), new Vector3(hw, 0f, hd));
-            Part(yard, "Caminha", Mat("Feltro", "#C9746A"), new Vector3(2.2f, 0.08f, 2.4f), new Vector3(0.8f, 0.16f, 0.6f), false);
-            Part(yard, "Pote", Mat("Racao", "#6A9FD4"), new Vector3(2.9f, 0.06f, 1.6f), new Vector3(0.3f, 0.12f, 0.3f), false);
+            Part(yard, "Caminha", Mat("Feltro", "#C9746A"), new Vector3(2.2f, 0.08f, 2.4f), new Vector3(0.8f, 0.16f, 0.6f));
+            Part(yard, "Pote", Mat("Racao", "#6A9FD4"), new Vector3(2.9f, 0.06f, 1.6f), new Vector3(0.3f, 0.12f, 0.3f), false).AddComponent<BoxCollider>().size = new Vector3(1f, 5f, 1f);   // alto: gato contorna o pote em vez de pisar nele
             var arranhador = Mat("Sisal", "#D9B98C");
             Cyl(yard, "Arranhador", arranhador, new Vector3(-2.6f, 0.5f, 2.3f), new Vector3(0.22f, 0.5f, 0.22f), true);
-            Part(yard, "Arranhador topo", Mat("Feltro", "#C9746A"), new Vector3(-2.6f, 1.05f, 2.3f), new Vector3(0.6f, 0.08f, 0.6f), false);
+            Part(yard, "Arranhador topo", Mat("Feltro", "#C9746A"), new Vector3(-2.6f, 1.05f, 2.3f), new Vector3(0.6f, 0.08f, 0.6f));
             Tree(yard.TransformPoint(new Vector3(-2.4f, 0f, -0.2f)), trunk, leaf, "Arvore_Florida", Mat("LeafFlor", "#F0AFC6")).transform.SetParent(yard, true);
             izzyYard = new Bounds(yard.position + new Vector3(0.6f, 0f, 0f), new Vector3(2 * hw - 1.6f, 1f, 2 * hd - 1.4f));
 
@@ -554,7 +554,7 @@ namespace Whiskers.EditorTools
             var varanda = new GameObject("Evolucao 3 - Varanda").transform;
             varanda.SetParent(house, false);
             var madeira = Mat("Cerca", "#F3EBDD");
-            Part(varanda, "Deck", Mat("FloorWood", "#C99B6D"), new Vector3(0f, 0.08f, -D / 2 - 0.7f), new Vector3(W, 0.16f, 1.2f), false);
+            Part(varanda, "Deck", Mat("FloorWood", "#C99B6D"), new Vector3(0f, 0.08f, -D / 2 - 0.7f), new Vector3(W, 0.16f, 1.2f));
             Part(varanda, "Banco", Mat("Banco", "#A9714B"), new Vector3(2.1f, 0.3f, -D / 2 - 0.45f), new Vector3(1.3f, 0.1f, 0.4f), false);
             Part(varanda, "Toldo", madeira, new Vector3(0f, 2.55f, -D / 2 - 0.6f), new Vector3(W, 0.1f, 1.2f), false);
             stages.Add(varanda.gameObject);
@@ -563,7 +563,7 @@ namespace Whiskers.EditorTools
 
         static void FlowerPatchLocal(Transform root, Vector3 at, int i)
         {
-            Part(root, "Canteiro", Mat("Canteiro", "#7DB36B"), at + new Vector3(0f, 0.1f, 0f), new Vector3(0.8f, 0.2f, 0.4f), false);
+            Part(root, "Canteiro", Mat("Canteiro", "#7DB36B"), at + new Vector3(0f, 0.1f, 0f), new Vector3(0.8f, 0.2f, 0.4f));
             Flowers(root, at + new Vector3(0f, 0.2f, 0f), new Vector2(0.35f, 0.15f), 5, i * 17 + 3, i % FlowerKinds.Length, (i + 1) % FlowerKinds.Length, 0.16f);
         }
 
@@ -581,7 +581,7 @@ namespace Whiskers.EditorTools
             Part(p, "Tela", MatUnlit("Tela", "#BFE3E8"), new Vector3(-1.6f, 0.63f, 2.06f), new Vector3(0.6f, 0.33f, 0.02f), false);
             Part(p, "Cadeira", Mat("Sofa", "#7FA6C9"), new Vector3(-1.6f, 0.25f, 1.3f), new Vector3(0.5f, 0.5f, 0.5f));
             // cantinho dos gatos: caminha, arranhador e potes (resgatado em tratamento fica aqui)
-            Part(p, "Caminha", Mat("Feltro", "#C9746A"), new Vector3(-2.1f, 0.08f, -1.4f), new Vector3(0.8f, 0.16f, 0.6f), false);
+            Part(p, "Caminha", Mat("Feltro", "#C9746A"), new Vector3(-2.1f, 0.08f, -1.4f), new Vector3(0.8f, 0.16f, 0.6f));
             Cyl(p, "Arranhador", Mat("Sisal", "#D9B98C"), new Vector3(-0.9f, 0.45f, -1.6f), new Vector3(0.2f, 0.45f, 0.2f), true);
             Part(p, "Pote", Mat("Racao", "#6A9FD4"), new Vector3(-1.4f, 0.06f, -0.6f), new Vector3(0.28f, 0.12f, 0.28f), false);
             Part(p, "Vaso", Mat("Vaso", "#B5654A"), new Vector3(2.4f, 0.2f, -1.9f), new Vector3(0.35f, 0.4f, 0.35f));
@@ -741,6 +741,7 @@ namespace Whiskers.EditorTools
                 // calcadinha da loja ate a calcada da rua, caixotes e um vaso na fachada
                 var apron = Flat("Calcada", Mat("Calcada", "#E3D9C8"), Vector3.zero, new Vector3(W + 0.6f, 0.12f, 1.4f));
                 apron.transform.SetParent(root, false);
+                apron.AddComponent<BoxCollider>();
                 apron.transform.localPosition = new Vector3(0f, 0.06f, -D / 2 - 0.7f);
                 var crate = Mat("Caixote", "#B88A5C");
                 Part(root, "Caixote", crate, new Vector3(2.25f, 0.4f, -D / 2 - 0.4f), new Vector3(0.55f, 0.55f, 0.55f));
@@ -866,7 +867,7 @@ namespace Whiskers.EditorTools
             foreach (float sx in new[] { -1f, 1f })
             {
                 var c = new Vector3(sx * 1.75f, 0f, -D / 2 - 0.4f);
-                Part(root, "Canteiro", bed, c + new Vector3(0f, 0.15f, 0f), new Vector3(1.1f, 0.3f, 0.45f), false);
+                Part(root, "Canteiro", bed, c + new Vector3(0f, 0.15f, 0f), new Vector3(1.1f, 0.3f, 0.45f));
                 for (int k = 0; k < 3; k++)
                     Part(root, "Flor", Mat($"Flor{k}", flowers[k]), c + new Vector3(-0.35f + k * 0.35f, 0.36f, 0f), Vector3.one * 0.14f, false);
             }
@@ -877,7 +878,7 @@ namespace Whiskers.EditorTools
         {
             var root = new GameObject("Praca").transform;
             var stone = Mat("PedraFonte", "#B8B2AA");   // nao o piso: com a mesma textura a fonte sumia no chao
-            Cyl(root, "Piso", Mat("Caminho", "#D9C6A5"), c + new Vector3(0f, 0.03f, 0f), new Vector3(15f * s, 0.03f, 15f * s));
+            Cyl(root, "Piso", Mat("Caminho", "#D9C6A5"), c + new Vector3(0f, 0.03f, 0f), new Vector3(15f * s, 0.03f, 15f * s), true);
             Cyl(root, "Fonte base", stone, c + new Vector3(0f, 0.25f, 0f), new Vector3(3.2f, 0.25f, 3.2f), true);
             Cyl(root, "Fonte agua", Mat("Agua", "#8FD0E8"), c + new Vector3(0f, 0.46f, 0f), new Vector3(2.8f, 0.03f, 2.8f));
             Cyl(root, "Fonte coluna", stone, c + new Vector3(0f, 0.9f, 0f), new Vector3(0.4f, 0.6f, 0.4f));
@@ -893,6 +894,7 @@ namespace Whiskers.EditorTools
                 {
                     Part(spot, "Banco", bench, new Vector3(0f, 0.25f, 0f), new Vector3(1.6f, 0.12f, 0.5f));
                     Part(spot, "Banco encosto", bench, new Vector3(0f, 0.55f, -0.22f), new Vector3(1.6f, 0.45f, 0.08f));
+                    spot.gameObject.AddComponent<Bench>();
                 }
                 else
                 {
@@ -996,7 +998,8 @@ namespace Whiskers.EditorTools
             g.transform.SetParent(root, false);
             g.transform.localPosition = local;
             g.transform.localScale = size;
-            if (!collider) Object.DestroyImmediate(g.GetComponent<Collider>());
+            Object.DestroyImmediate(g.GetComponent<Collider>());   // capsula do Unity: num disco baixo vira uma cupula invisivel
+            if (collider) g.AddComponent<MeshCollider>().convex = true;
             return g;
         }
 
@@ -1048,7 +1051,7 @@ namespace Whiskers.EditorTools
             Part(p, "Arranhador base", felt, new Vector3(1.9f, 0.08f, 1.6f), new Vector3(0.9f, 0.16f, 0.9f));
             Part(p, "Arranhador poste", sisal, new Vector3(1.9f, 0.8f, 1.6f), new Vector3(0.2f, 1.4f, 0.2f));
             Part(p, "Arranhador plataforma", felt, new Vector3(1.9f, 1.55f, 1.6f), new Vector3(0.7f, 0.12f, 0.7f), false);
-            Care(Sell(Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.6f), new Vector3(1.3f, 1f, 0.8f)), "Pet Shop", "caixa", "racao", "sache", "varinha"), CareMenu.Place.PetShop);
+            Care(Sell(Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.6f), new Vector3(1.3f, 1f, 0.8f)), "Pet Shop", "caixa", "racao", "sache", "bolinha", "ratinho", "varinha"), CareMenu.Place.PetShop);
             Part(p, "Aquario", Mat("Aquario", "#8FD0E8"), new Vector3(-1.85f, 1.25f, -0.6f), new Vector3(0.9f, 0.5f, 0.45f), false);
             Part(p, "Potes", Mat("Produto3", ProductHex[3]), new Vector3(1.7f, 0.08f, -0.4f), new Vector3(0.6f, 0.16f, 0.3f), false);
         }

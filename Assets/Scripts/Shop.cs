@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 namespace Whiskers
@@ -34,13 +33,7 @@ namespace Whiskers
         void Update()
         {
             if (inv == null) return;
-            if (open == this)
-            {
-                var kb = Keyboard.current;
-                if (kb != null && kb.escapeKey.wasPressedThisFrame) Close();
-                return;
-            }
-            if (open == null && Near && !inv.IsOpen && izzy.UseInteract())
+            if (open == null && Near && !izzy.Busy && izzy.UseInteract())
             {
                 var cat = CatHere();
                 if (cat != null) izzy.GetComponent<CareMenu>().Open(cat, careAt);
@@ -70,7 +63,7 @@ namespace Whiskers
         {
             var item = Items.Get(id);
             bool ok = item != null && inv.Buy(item);
-            message = ok ? $"Comprou {item.name}!" : $"Falta dinheiro pra {item?.name}.";
+            message = ok ? $"Comprou {item.name}!" : $"Falta dinheiro para {item?.name}.";
             return ok;
         }
 
@@ -91,7 +84,6 @@ namespace Whiskers
         Ui.Prompt prompt;
         Label note;
         int focusRow;
-        Button closeBtn;
 
         void LateUpdate()
         {
@@ -105,10 +97,19 @@ namespace Whiskers
 
         void Build()
         {
-            screen = Ui.NewScreen("storefront", shopName);
+            screen = Ui.NewScreen("storefront", shopName, Close);
             screen.head.Add(Ui.Chip("payments", "", "chip--honey"));
-            note = Ui.Text("", "caption grow", screen.foot);
-            closeBtn = Ui.Btn("close", "Fechar", Close, "", screen.foot);
+            note = Ui.Text("", "caption");
+            screen.foot.Insert(0, note);
+        }
+
+        // GDD §15.2: confirmar so compra cara. O resto compra direto.
+        const int Expensive = 20;
+        void Ask(Item item, int row)
+        {
+            void Do() { focusRow = row; Buy(item.id); Refresh(); }
+            if (item.price < Expensive) { Do(); return; }
+            Ui.Confirm(item.icon, $"Comprar {item.name}?", $"Custa R$ {item.price}. Você tem R$ {inv.Money} e vai ficar com R$ {inv.Money - item.price}.", "Comprar", "Agora não", Do);
         }
 
         void Refresh()
@@ -116,27 +117,30 @@ namespace Whiskers
             Ui.SetChip(screen.head.Q(className: "chip"), $"R$ {inv.Money}");
             note.text = message ?? "Escolha o que levar.";
             screen.body.Clear();
-            Button first = null, again = null;
+            Button target = null;
+            int at = 0;
+            Items.Category? section = null;
             for (int i = 0; i < stock.Length; i++)
             {
                 var id = stock[i];
                 int row_ = i;
                 var item = Items.Get(id);
-                bool owned = item.kind == ItemKind.Ferramenta && inv.Count(id) > 0;
+                bool owned = item.kind == ItemKind.Ferramenta && inv.Owned(id) > 0;
+                if (section != Items.CategoryOf(item)) Ui.Text(Items.NameOf((section = Items.CategoryOf(item)).Value), "section", screen.body);
                 var row = Ui.El("card card--dim shop-row", screen.body);
                 Ui.Icon(item.icon, "", row);
                 var col = Ui.El("grow", row);
                 Ui.Text(item.name, "strong", col);
-                Ui.Text(item.description, "caption", col);
-                Ui.Chip(owned ? "check" : "backpack", owned ? "já tem" : $"tem {inv.Count(id)}", owned ? "chip--leaf" : "", row);
-                var b = Ui.Btn("sell", $"R$ {item.price}", () => { focusRow = row_; Buy(id); Refresh(); }, "btn--primary", row);
+                Ui.Text(Controls.Fill(item.description), "caption", col);
+                int missing = item.price - inv.Money;
+                Ui.Chip(owned ? "check" : "backpack", owned ? "já tem" : $"tem {inv.Owned(id)}", owned ? "chip--leaf" : "", row);
+                if (!owned && missing > 0) Ui.Chip("payments", $"faltam R$ {missing}", "chip--rose", row);
+                var b = Ui.Btn("sell", $"R$ {item.price}", () => Ask(item, row_), "btn--primary", row);
                 b.SetEnabled(inv.Money >= item.price && !owned);
                 if (!b.enabledSelf) continue;
-                if (first == null) first = b;
-                if (i == focusRow) again = b;
+                if (target == null || Mathf.Abs(i - focusRow) < Mathf.Abs(at - focusRow)) { target = b; at = i; }
             }
-            // Depois de comprar, o foco fica na mesma linha (controle nao "pula" pro topo).
-            var target = again ?? first ?? closeBtn;
+            // Depois de comprar, o foco fica na mesma linha ou na vizinha (controle nao "pula" pro topo).
             target?.schedule.Execute(() => target.Focus());
         }
     }

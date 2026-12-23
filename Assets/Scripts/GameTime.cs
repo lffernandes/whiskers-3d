@@ -35,6 +35,9 @@ namespace Whiskers
         /// <summary>Hora continua do dia: 0 = inicio da manha, 1 = inicio da tarde, 2 = inicio da noite, 3 = fim.</summary>
         public float DayTime => (int)Current + Mathf.Clamp01(Progress);
 
+        /// <summary>Mochila, celular ou conversa aberta: o dia espera (GDD §15.2).</summary>
+        [System.NonSerialized] public bool Hold;
+
         float elapsed;
 
         // Curva do dia (GDD §14.3): o sol anda e a luz muda o tempo todo, nao so na troca de periodo.
@@ -68,6 +71,7 @@ namespace Whiskers
         void Update()
         {
             UpdateLight();
+            if (Menus.Open || Hold) return;
             elapsed += Time.deltaTime;
             if (elapsed < periodSeconds) return;
             Advance();   // shortcut: fim da noite so vira o dia (sem levar a Izzy pra casa); voltar ao fail-soft do GDD §10.2 quando decidir
@@ -80,6 +84,9 @@ namespace Whiskers
             else Current++;
             Apply();
         }
+
+        public void Write(SaveData d) { d.day = Day; d.period = Current; d.progress = Progress; }
+        public void Read(SaveData d) { Day = d.day; Current = d.period; elapsed = d.progress * periodSeconds; }
 
         public void SkipToMorning()
         {
@@ -193,13 +200,15 @@ namespace Whiskers
                 clockIcon.EnableInClassList("icon--terracotta", icon == "wb_twilight");
                 clockIcon.EnableInClassList("icon--lilac", icon == "dark_mode");
                 dayLabel.text = WeekDay(Day);   // o periodo ja aparece no simbolo
+                periodLabel.text = $"dia {Day}";
             }
-            periodLabel.text = Day.ToString();
+            
             Ui.Fill(barFill, 1f - Progress);
             // Fim do periodo: barra fica terracota e pulsa (GDD §15.3).
             bool ending = Progress > 0.85f;
             bar.EnableInClassList("bar--terracotta", ending);
-            barFill.style.opacity = ending ? 0.6f + 0.4f * Mathf.Sin(Time.time * 8f) : 1f;
+            Ui.Show(bar, !Prefs.Now.calmClock);
+            barFill.style.opacity = ending && !Prefs.Now.reduceMotion ? 0.6f + 0.4f * Mathf.Sin(Time.time * 8f) : 1f;
             // A noite os paineis pegam a luz quente das janelas (classe .night no guia).
             Ui.Root.EnableInClassList("night", LightsOn);
         }

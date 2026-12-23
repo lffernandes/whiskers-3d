@@ -10,12 +10,18 @@ namespace Whiskers
         public float lieAfter = 14f;
         [Tooltip("Abaixo desta Confianca, com a Izzy perto, o gato fica agachado em alerta.")]
         public float alertBelowTrust = 30f;
-        [Tooltip("Pose pedida por quem controla o gato (HouseCat): -1 = automatico. 0 em pe, 1 sentado, 2 deitado, 3 agachado.")]
+        [Tooltip("Pose pedida por quem controla o gato (HouseCat): -1 = automatico. 0 em pe, 1 sentado, 2 deitado, 3 agachado (espreita se andar), 4 espreguicando, 5 encolhido pro pulo; com a Izzy: 6 carinho, 7 cheirando, 8 comendo, 9 patadas no brinquedo, 10 na caixa.")]
         public int poseOverride = -1;
+
+        /// <summary>Ocupado com a Izzy: nao inventa banho nem miado no meio.</summary>
+        [System.NonSerialized] public bool quiet;
+        /// <summary>Eventos dos clipes (CatSetup.Events): cheirou, mordida, patadaE, patadaD.</summary>
+        public event System.Action<string> Event;
 
         StreetCat cat;
         Animator anim;
         Vector3 lastPos;
+        float lastYaw;
         float speed, stillFor;
         float nextActionAt, actionResetAt;
 
@@ -23,7 +29,9 @@ namespace Whiskers
         {
             cat = GetComponent<StreetCat>();
             anim = GetComponentInChildren<Animator>();
+            if (anim != null) anim.gameObject.AddComponent<AnimRelay>().Fired += e => Event?.Invoke(e);
             lastPos = transform.position;
+            lastYaw = transform.eulerAngles.y;
             nextActionAt = Time.time + Random.Range(6f, 12f);
         }
 
@@ -33,7 +41,11 @@ namespace Whiskers
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
             var d = transform.position - lastPos; d.y = 0f;
             lastPos = transform.position;
-            speed = Mathf.Lerp(speed, d.magnitude / dt, 1f - Mathf.Exp(-10f * dt));
+            // virar no lugar tambem mexe as patas (raio do corpo ~0,2 m)
+            float yaw = transform.eulerAngles.y, turn = Mathf.Abs(Mathf.DeltaAngle(lastYaw, yaw)) * Mathf.Deg2Rad * 0.2f;
+            lastYaw = yaw;
+            speed = Mathf.Lerp(speed, Mathf.Max(d.magnitude, turn) / dt, 1f - Mathf.Exp(-10f * dt));
+            if (poseOverride == 10) speed = 0f;   // na caixa quem anda e a Izzy
             bool moving = speed > 0.08f;
             stillFor = moving ? 0f : stillFor + dt;
 
@@ -50,7 +62,7 @@ namespace Whiskers
                 anim.SetInteger("Action", 0);
                 actionResetAt = 0f;
             }
-            if (!moving && stillFor > 3.5f && Time.time >= nextActionAt &&
+            if (!quiet && !moving && stillFor > 3.5f && Time.time >= nextActionAt &&
                 (cat == null || cat.CurrentState == StreetCat.State.Idle) && pose != 3)
             {
                 PlayAction(Random.Range(1, 4)); // higiene, brincadeira de pata ou miado
@@ -60,11 +72,19 @@ namespace Whiskers
             anim.SetInteger("Pose", pose);
         }
 
+        /// <summary>Ritmo dos clipes (1 = normal): o pulo alto dura mais que o bote.</summary>
+        public float Pace { set { if (anim != null) anim.speed = value; } }
+
+        public const string ActionTag = "Acao";
+
+        /// <summary>No meio do banho, da brincadeira ou do miado.</summary>
+        public bool Busy => anim != null && (actionResetAt > 0f || anim.GetCurrentAnimatorStateInfo(0).IsTag(ActionTag) || anim.GetNextAnimatorStateInfo(0).IsTag(ActionTag));
+
         public void PlayAction(int action)
         {
             if (anim == null || action < 1 || action > 4) return;
             anim.SetInteger("Action", action);
-            actionResetAt = Time.time + (action == 1 ? 2.55f : action == 2 ? 1.8f : action == 3 ? 1.55f : 1.65f);
+            actionResetAt = Time.time + 0.25f;   // so dispara: o clipe toca ate o fim e nao repete
         }
     }
 }

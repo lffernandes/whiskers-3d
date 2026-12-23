@@ -10,7 +10,6 @@ namespace Whiskers
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatic() => Instance = null;   // Play rapido: sem restos do Play anterior
 
-        // shortcut: nivel vive so na sessao (o jogo ainda nao tem save), persistir junto com o save quando ele existir.
         public int Level { get; private set; }
 
         void Awake()
@@ -24,5 +23,8 @@ namespace Whiskers
             if (Level >= stages.Length) return;
             stages[Level++].SetActive(true);
         }
+
+        public void Write(SaveData d) => d.homeLevel = Level;
+        public void Read(SaveData d) { for (int i = 0; i < d.homeLevel; i++) Grow(); }
     }
 }

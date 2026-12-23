@@ -23,4 +23,4 @@ Use este índice para localizar a regra aplicável antes de alterar o projeto.
 
 ## Versões
 
-Os modelos e builders V3 são a linha atual de produção de personagens. Versões V1/V2 são histórico. Prompts devem apontar para V3 e para os documentos de estilo; quando um prompt divergir, atualize-o em vez de duplicar a regra.
+Personagens em uso no jogo: Izzy V4 (Art/izzy_v4_build.py, Art/Izzy_V4.blend; arte aguardando aprovação), gatos V6 (Art/PrototypeV6/cat_v6_build.py, cat_v6_anim.py, Cat_V6_*.blend) e Cida V3 (Art/Cida_V3.blend). Versões anteriores são histórico; os prompts desta pasta ainda citam os builders V3. Prompts devem apontar para a versão em uso e para os documentos de estilo; quando um prompt divergir, atualize-o em vez de duplicar a regra.

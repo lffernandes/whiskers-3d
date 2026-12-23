@@ -18,7 +18,7 @@ Whiskers é um cozy game 3D sobre resgate e cuidado de gatos. O projeto usa Unit
 - Modelos Blender e builders: Art/.
 - Exports, materiais e texturas usados pelo jogo: Assets/Art/.
 
-Os personagens vigentes são da linha V3. Preserve V1/V2 como histórico; não os use como fonte para novos exports sem decisão explícita.
+Personagens em uso no jogo: Izzy V4 (Art/izzy_v4_build.py, Art/Izzy_V4.blend; arte aguardando aprovação), gatos V6 (Art/PrototypeV6/cat_v6_build.py, cat_v6_anim.py, Cat_V6_*.blend) e Cida V3 (Art/Cida_V3.blend). Preserve as versões anteriores como histórico; não as use como fonte para novos exports sem decisão explícita.
 
 ## Estrutura principal
 

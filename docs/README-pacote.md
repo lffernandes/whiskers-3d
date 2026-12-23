@@ -12,4 +12,4 @@ Esta documentação já faz parte do repositório. Use docs/README.md como índi
 
 ## Fonte técnica atual
 
-A linha atual de personagens está nos builders izzy_v3_build.py e cat_v3_build.py em Art/. V1/V2 e arquivos .blend1 são versões anteriores ou backups. Confirme a fonte antes de exportar para Unity.
+Personagens em uso no jogo: Izzy V4 (Art/izzy_v4_build.py, Art/Izzy_V4.blend; arte aguardando aprovação), gatos V6 (Art/PrototypeV6/cat_v6_build.py, cat_v6_anim.py, Cat_V6_*.blend) e Cida V3 (Art/Cida_V3.blend). As demais versões e arquivos .blend1 são versões anteriores ou backups. Confirme a fonte antes de exportar para Unity.

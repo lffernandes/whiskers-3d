@@ -105,6 +105,7 @@ namespace Whiskers.EditorTools
             var g = new GameObject(name);
             g.AddComponent<MeshFilter>().sharedMesh = mesh;
             g.AddComponent<MeshRenderer>().sharedMaterial = m;
+            if (y > 0.03f) g.AddComponent<MeshCollider>().sharedMesh = mesh;   // calcada e meio-fio: pisa em cima, nao dentro
             return g;
         }
 
@@ -360,9 +361,9 @@ namespace Whiskers.EditorTools
                     {
                         // grupinho: uma pedra grande com 1 ou 2 menores encostadas
                         float big = 0.85f + h % 5 * 0.2f;
-                        Rock(p, big, h, h % 5 >= 2).transform.SetParent(root, true);
-                        Rock(p + Quaternion.Euler(0f, h % 360, 0f) * new Vector3(big * 0.6f, 0f, 0.1f), big * 0.4f, h / 7, false).transform.SetParent(root, true);
-                        if (h % 2 == 0) Rock(p + Quaternion.Euler(0f, h % 360 + 130f, 0f) * new Vector3(big * 0.55f, 0f, 0f), big * 0.28f, h / 13, false).transform.SetParent(root, true);
+                        Rock(p, big, h, true).transform.SetParent(root, true);
+                        Rock(p + Quaternion.Euler(0f, h % 360, 0f) * new Vector3(big * 0.6f, 0f, 0.1f), big * 0.4f, h / 7, true).transform.SetParent(root, true);
+                        if (h % 2 == 0) Rock(p + Quaternion.Euler(0f, h % 360 + 130f, 0f) * new Vector3(big * 0.55f, 0f, 0f), big * 0.28f, h / 13, true).transform.SetParent(root, true);
                     }
                     else if (roll < 52) FlowerPatch(p, h);
                     if (g != null) g.transform.SetParent(root, true);

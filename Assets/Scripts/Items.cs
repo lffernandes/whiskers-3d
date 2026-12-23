@@ -1,7 +1,25 @@
+using UnityEngine;
+
 namespace Whiskers
 {
     // Itens do jogo (GDD §9.2 Trilha 2, §15.1 inventario; prototipo pede ~10 itens essenciais).
     public enum ItemKind { Consumivel, Ferramenta, Chave }
+
+    // Ferimento em ordem de gravidade: um item cura ate o nivel dele. Nivel novo entra no fim (o save guarda o numero).
+    public enum Injury { Nenhum, Leve, Medio }
+
+    // Buscar: traz de volta. Bater: brinca onde caiu. Puxar: a Izzy segura e mexe.
+    public enum PlayKind { Buscar, Bater, Puxar }
+
+    public sealed class Toy
+    {
+        public PlayKind kind;
+        public float radius = 0.05f;        // m, contra o cenario
+        public float reach = 6f;            // ate onde a Izzy joga (ou a pena alcanca)
+        public float throwSpeed = 6.5f;     // m/s no plano
+        public float chaseSpeed = 2.2f;     // m/s do gato atras dele
+        public float seconds = 4f;          // tempo brincando depois de pegar (Puxar: duracao da brincadeira)
+    }
 
     public sealed class Item
     {
@@ -10,6 +28,10 @@ namespace Whiskers
         public int price;          // 0 = nao se compra
         public float trust;        // > 0: usar perto de um gato aumenta a confianca dele
         public int uses;           // > 0: vida util; cada uso gasta 1 e no fim o item quebra
+        public bool food;          // da pra oferecer a um gato
+        public Injury heals;       // trata ferimento ate este nivel
+        public Toy toy;            // da pra brincar
+        public string prop;        // Resources/Props: objeto que aparece na mao da Izzy
 
         public string KindLabel => kind == ItemKind.Consumivel ? "Consumível" : kind == ItemKind.Ferramenta ? "Ferramenta" : "Item-chave";
     }
@@ -19,20 +41,38 @@ namespace Whiskers
     {
         public static readonly Item[] All =
         {
-            new Item { id = "racao", name = "Ração", icon = "rice_bowl", kind = ItemKind.Consumivel, price = 8, trust = 25f,
+            new Item { id = "racao", name = "Ração", icon = "rice_bowl", kind = ItemKind.Consumivel, price = 8, trust = 25f, food = true, prop = "Comida_racao",
                        description = "Um punhado de ração. Gato de rua confia mais em quem chega com comida." },
-            new Item { id = "sache", name = "Sachê", icon = "set_meal", kind = ItemKind.Consumivel, price = 14, trust = 45f,
+            new Item { id = "sache", name = "Sachê", icon = "set_meal", kind = ItemKind.Consumivel, price = 14, trust = 45f, food = true, prop = "Comida_sache",
                        description = "Sachê cheiroso. Quase nenhum gato resiste." },
-            new Item { id = "varinha", name = "Varinha de pena", icon = "phishing", kind = ItemKind.Ferramenta, price = 25, trust = 15f,
-                       description = "Brinquedo que não acaba. Cada gato brinca de novo depois de um tempinho." },
+            new Item { id = "varinha", name = "Varinha de pena", icon = "phishing", kind = ItemKind.Ferramenta, price = 25, trust = 15f, prop = "Varinha",
+                       toy = new Toy { kind = PlayKind.Puxar, reach = 2.2f, chaseSpeed = 1.7f, seconds = 14f },
+                       description = "Você mexe a pena e o gato corre atrás. Cada gato brinca de novo depois de um tempinho." },
+            new Item { id = "bolinha", name = "Bolinha de lã", icon = "bolinha", kind = ItemKind.Ferramenta, price = 18, trust = 15f, prop = "Bolinha",
+                       toy = new Toy { kind = PlayKind.Buscar, radius = 0.055f, reach = 6.5f, seconds = 3.5f },
+                       description = "Jogue longe: o gato corre, pega e traz de volta." },
+            new Item { id = "ratinho", name = "Ratinho de feltro", icon = "ratinho", kind = ItemKind.Ferramenta, price = 20, trust = 15f, prop = "Ratinho",
+                       toy = new Toy { kind = PlayKind.Bater, radius = 0.04f, reach = 5f, throwSpeed = 5.5f, seconds = 5f },
+                       description = "O gato persegue e brinca com ele onde cair. Depois é só recolher." },
             new Item { id = "caixa", name = "Caixa de transporte", icon = "inventory_2", kind = ItemKind.Ferramenta, price = 35, uses = 6,
-                       description = "Sem ela não dá pra levar gato. Cada vez que um gato entra gasta 1 uso; no último, ela quebra quando o gato sair." },
-            new Item { id = "curativo", name = "Curativo", icon = "healing", kind = ItemKind.Consumivel, price = 12,
-                       description = "Pra ferimento leve, em casa. Gato doente ou machucado feio vai pro veterinário." },
+                       description = "Vai nas costas da Izzy. Sem ela não dá pra levar gato. Cada vez que um gato entra gasta 1 uso; no último, ela quebra quando o gato sair." },
+            new Item { id = "curativo", name = "Cura leve", icon = "healing", kind = ItemKind.Consumivel, price = 12, heals = Injury.Leve, prop = "Gaze",
+                       description = "Gaze e faixa pra ferimento leve. Ferimento médio precisa de uma cura média ou do veterinário." },
+            // Ainda sem loja (price 0): a regra ja vale quando ela aparecer na mochila.
+            new Item { id = "cura_media", name = "Cura média", icon = "medical_services", kind = ItemKind.Consumivel, heals = Injury.Medio, prop = "Gaze",
+                       description = "Trata ferimento médio, e leve também." },
             new Item { id = "lanterna", name = "Lanterna", icon = "flashlight", kind = ItemKind.Chave,
-                       description = "Ilumina a rua à noite. [L] liga e desliga; a bateria recarrega quando a Izzy dorme." },
+                       description = "Ilumina a rua à noite. {Lantern} liga e desliga; a bateria recarrega quando a Izzy dorme." },
         };
 
+        // Secoes da mochila e da loja, na ordem em que aparecem.
+        public enum Category { Comida, Brinquedos, Cuidados, Equipamento }
+        public static Category CategoryOf(Item i) => i.food ? Category.Comida : i.toy != null ? Category.Brinquedos : i.heals > Injury.Nenhum ? Category.Cuidados : Category.Equipamento;
+        public static string NameOf(Category c) => c.ToString();
+
         public static Item Get(string id) => System.Array.Find(All, i => i.id == id);
+
+        /// <summary>Nome da cura que um ferimento pede ("cura média").</summary>
+        public static string CureName(Injury level) => level == Injury.Leve ? "cura leve" : "cura média";
     }
 }

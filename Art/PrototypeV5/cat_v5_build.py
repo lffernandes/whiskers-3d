@@ -5,6 +5,7 @@
 import bpy, bmesh, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bake_finish import bake_textures
+from cat_v5_anim import make_actions, export_fbx
 from mathutils import Vector
 
 OUT_DIR, PREVIEW_DIR, *NAMES = sys.argv[sys.argv.index("--") + 1:]
@@ -573,181 +574,13 @@ def build_cat(name, cfg):
     cat.data.materials.clear(); cat.data.materials.append(final)
     rig.data.pose_position = "POSE"
 
-    make_actions(rig)
+    make_actions(rig, cat)
 
     path_fbx = os.path.join(OUT_DIR, f"{name}.fbx")
-    bpy.ops.object.select_all(action="DESELECT")
-    rig.select_set(True); cat.select_set(True)
-    bpy.ops.export_scene.fbx(filepath=path_fbx, use_selection=True, object_types={"ARMATURE", "MESH"},
-                             add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=True,
-                             bake_anim_use_nla_strips=False, bake_anim_force_startend_keying=True,
-                             bake_anim_simplify_factor=0.0, mesh_smooth_type="FACE",
-                             apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y")
+    export_fbx(rig, cat, path_fbx)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), f"Cat_V5_{name}.blend"))
     print(f"[cat] {name}: verts={len(cat.data.vertices)} acoes={[a.name for a in bpy.data.actions]} -> {path_fbx}")
     render_previews(name, rig)
-
-# ---------------- animacoes ----------------
-LEGS = [("front", "L", 0.0), ("front", "R", math.pi), ("back", "L", math.pi), ("back", "R", 0.0)]   # andar em diagonal
-
-def make_actions(rig):
-    rig.animation_data_create()
-    pb = rig.pose.bones
-    for b in pb:
-        b.rotation_mode = "XYZ"
-
-    def clip(name, frames, fn):
-        act = bpy.data.actions.new(name)
-        rig.animation_data.action = act
-        for f in range(frames + 1):
-            t = (f % frames) / frames
-            for b in pb:
-                b.location = (0, 0, 0); b.rotation_euler = (0, 0, 0); b.scale = (1, 1, 1)
-            fn(t)
-            for b in pb:
-                b.keyframe_insert("rotation_euler", frame=f + 1)
-                if b.name == "root":
-                    b.keyframe_insert("location", frame=f + 1)
-        act.use_fake_user = True
-
-    def R(bone, x=0.0, y=0.0, z=0.0):
-        pb[bone].rotation_euler = (math.radians(x), math.radians(y), math.radians(z))
-    def tail(sway, lift, phase=0.0, curl=0.0):
-        for i in range(4):
-            R(f"Tail_{i + 1}", lift * (1 if i == 0 else 0.3), 0, sway * math.sin(phase - i * 0.7) + curl * i)
-
-    def fur_motion(amount, phase):
-        for idx, (n, *_rest) in enumerate(FUR_CHAINS):
-            R(n + "_1", 0, amount * math.sin(phase - idx * 0.65), amount * 0.25 * math.cos(phase - idx * 0.7))
-            R(n + "_2", 0, amount * 0.35 * math.sin(phase - idx * 0.65), 0)
-
-    def idle(t):
-        p = 2 * math.pi * t
-        R("chest", 1.5 * math.sin(p)); R("neck", 0, 0, 6 * math.sin(p))
-        R("head", 2 * math.sin(2 * p))
-        tail(14, 0, p)
-        fur_motion(2.0, p)
-        twitch = 25 * smoothstep(0.30, 0.33, t) * smoothstep(0.40, 0.37, t)
-        R("ear.L", -twitch)
-    clip("Idle", 60, idle)
-
-    def gait(t, amp, lift, bob, tail_lift):
-        p = 2 * math.pi * t
-        for kind, s, off in LEGS:
-            q = p + off
-            if kind == "front":
-                R(f"front_upper.{s}", -amp * math.sin(q))
-                R(f"front_lower.{s}", lift * max(0.0, math.sin(q + 0.8)))
-                R(f"front_paw.{s}", -lift * 0.5 * max(0.0, math.sin(q + 0.8)))
-            else:
-                R(f"back_upper.{s}", -amp * math.sin(q))
-                R(f"back_lower.{s}", -lift * max(0.0, math.sin(q + 0.8)))
-                R(f"back_paw.{s}", lift * 0.6 * max(0.0, math.sin(q + 0.8)))
-        pb["root"].location = (0, 0, bob * math.sin(2 * p))
-        R("neck", -3 * math.sin(2 * p)); R("spine", 0, 0, 2 * math.sin(p))
-        tail(10, tail_lift, p)
-        fur_motion(4.0 if amp < 30 else 7.0, p)
-    clip("Walk", 30, lambda t: gait(t, 24, 35, 0.006, 0))
-    clip("Trot", 20, lambda t: gait(t, 32, 45, 0.012, -25))
-
-    def run(t):   # galope: frente junta, tras junta, coluna dobra
-        p = 2 * math.pi * t
-        for kind, s, _ in LEGS:
-            q = p + (0 if kind == "front" else math.pi * 0.85) + (0.25 if s == "R" else 0)
-            sign = -1
-            R(f"{kind}_upper.{s}", sign * 42 * math.sin(q))
-            R(f"{kind}_lower.{s}", (1 if kind == "front" else -1) * 50 * max(0.0, math.sin(q + 0.9)))
-        R("hips", 9 * math.sin(p)); R("chest", -9 * math.sin(p))
-        pb["root"].location = (0, 0, 0.025 * abs(math.sin(p)))
-        R("neck", 8 * math.sin(p))
-        tail(6, -55, p)
-        R("ear.L", -20); R("ear.R", -20)
-    clip("Run", 16, run)
-
-    def sit(t):
-        p = 2 * math.pi * t
-        # quadril gira 25 graus (frente sobe), corpo desce ate o traseiro tocar o chao,
-        # patas da frente voltam pra vertical, patas de tras dobram pra frente no chao.
-        pb["root"].location = (0, 0, -0.1)
-        R("hips", -25)
-        R("spine", -5); R("chest", -3)
-        R("neck", 22 + 1.5 * math.sin(p)); R("head", 8)
-        for s in ("L", "R"):
-            R(f"front_upper.{s}", 33); R(f"front_lower.{s}", 0); R(f"front_paw.{s}", -5)
-            R(f"back_upper.{s}", -55); R(f"back_lower.{s}", 120); R(f"back_paw.{s}", -65)
-        tail(4, 75, p, curl=-25)
-        R("ear.R", -18 * smoothstep(0.6, 0.63, t) * smoothstep(0.7, 0.67, t))
-    clip("Sit", 60, sit)
-
-    def lie(t):   # deitada dormindo, respiracao lenta, rabo enrolado
-        p = 2 * math.pi * t
-        pb["root"].location = (0, 0, -0.105 + 0.004 * math.sin(p))
-        R("chest", 2 * math.sin(p)); R("neck", 8); R("head", -4, 0, 10)
-        for s in ("L", "R"):
-            R(f"front_upper.{s}", -72); R(f"front_lower.{s}", 70); R(f"front_paw.{s}", 20)
-            R(f"back_upper.{s}", 70); R(f"back_lower.{s}", -80); R(f"back_paw.{s}", 40)
-        tail(3, -35, p * 0.5, curl=24)   # rabo no chao, enrolando pro lado
-        R("ear.L", -10); R("ear.R", -10)
-    clip("Lie", 90, lie)
-
-    def alert(t):   # agachada, orelhas pra tras, rabo baixo mexendo a ponta
-        p = 2 * math.pi * t
-        pb["root"].location = (0, 0, -0.05)
-        for s in ("L", "R"):
-            R(f"front_upper.{s}", -25); R(f"front_lower.{s}", 50); R(f"front_paw.{s}", -25)
-            R(f"back_upper.{s}", 30); R(f"back_lower.{s}", -55); R(f"back_paw.{s}", 25)
-        R("neck", 18); R("head", -14)
-        R("ear.L", -50, 0, 15); R("ear.R", -50, 0, -15)
-        tail(18, 45, p * 2)
-        fur_motion(12.0, p * 2)
-    clip("Alert", 40, alert)
-
-    def groom(t):   # lambe a pata e limpa o focinho
-        p = 2 * math.pi * t
-        R("hips", -20); R("spine", -4); R("chest", 8); R("neck", 24 + 2 * math.sin(p))
-        R("head", -18 + 2 * math.sin(p))
-        R("front_upper.L", 72); R("front_lower.L", 105); R("front_paw.L", -90 + 5 * math.sin(p))
-        R("front_upper.R", 8); R("front_lower.R", 5); R("front_paw.R", -4)
-        R("back_upper.L", -42); R("back_lower.L", 88); R("back_paw.L", -45)
-        R("back_upper.R", -42); R("back_lower.R", 88); R("back_paw.R", -45)
-        pb["root"].location = (0, 0, -0.045)
-        tail(5, 55, p * 0.5, curl=-18); fur_motion(2.5, p)
-    clip("Groom", 72, groom)
-
-    def bat(t):   # golpes alternados de pata no novelo
-        p = 2 * math.pi * t
-        R("head", 3 * math.sin(p), 0, 8 * math.sin(p)); R("neck", 4 * math.sin(p)); R("spine", -2)
-        for s, ph in (("L", 0), ("R", math.pi)):
-            q = p + ph
-            R(f"front_upper.{s}", 18 + 38 * max(0, math.sin(q)))
-            R(f"front_lower.{s}", 8 + 25 * max(0, math.sin(q + 0.5)))
-            R(f"front_paw.{s}", -18 * max(0, math.sin(q + 0.5)))
-            R(f"back_upper.{s}", -20); R(f"back_lower.{s}", 48)
-        tail(14, 30, p); fur_motion(6, p)
-    clip("BatToy", 48, bat)
-
-    def meow(t):   # respira, ergue a cabeca e mexe o focinho
-        p = 2 * math.pi * t
-        R("neck", 5 + 3 * math.sin(p)); R("head", -5 + 2 * math.sin(p))
-        R("ear.L", -5 + 4 * math.sin(p)); R("ear.R", -5 - 4 * math.sin(p))
-        for s in ("L", "R"):
-            R(f"front_upper.{s}", 0); R(f"back_upper.{s}", -5)
-        tail(10, 25, p * 0.5); fur_motion(2, p)
-    clip("Meow", 42, meow)
-
-    def pounce(t):   # prepara, recolhe as patas, salta em arco e amortece a aterrissagem
-        p = 2 * math.pi * t
-        crouch = smoothstep(0, 0.22, t) * (1 - smoothstep(0.76, 1, t))
-        leap = math.sin(math.pi * smoothstep(0.24, 0.72, t)) if 0.24 < t < 0.72 else 0
-        pb["root"].location = (0, 0, 0.03 * math.sin(2 * p) + 0.03 * leap)
-        R("hips", -22 * crouch + 14 * leap); R("spine", -10 * crouch - 16 * leap)
-        R("chest", 8 * crouch + 14 * leap); R("neck", 12 * crouch - 8 * leap); R("head", -8 * crouch)
-        for s in ("L", "R"):
-            R(f"front_upper.{s}", 42 * crouch - 48 * leap); R(f"front_lower.{s}", -72 * crouch + 38 * leap)
-            R(f"front_paw.{s}", 24 * leap); R(f"back_upper.{s}", -50 * crouch + 42 * leap)
-            R(f"back_lower.{s}", 95 * crouch - 28 * leap); R(f"back_paw.{s}", -35 * leap)
-        tail(16, -30 + 75 * crouch, p); fur_motion(10 * leap + 4, p)
-    clip("Pounce", 48, pounce)
 
 def render_previews(name, rig):
     scene = bpy.context.scene

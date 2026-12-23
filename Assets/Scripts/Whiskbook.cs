@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 namespace Whiskers
@@ -19,7 +18,7 @@ namespace Whiskers
             public RequestState state;
         }
 
-        public class Post { public string author, text; public Texture2D image; }
+        public class Post { public string author, text; public Texture2D image; public int photo; }
 
         public float replyDelay = 3f;
 
@@ -52,13 +51,9 @@ namespace Whiskers
 
         void Update()
         {
-            var kb = Keyboard.current;
-            var pad = Gamepad.current;
-            bool toggle = (kb != null && kb.qKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame);
-            if (toggle && (Open || !izzy.Busy)) SetOpen(!Open);
-            // Esc / B: volta pra tela inicial; na tela inicial, guarda o celular.
-            bool back = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
-            if (Open && back) { if (App != "home") Show("home"); else SetOpen(false); }
+            if (Controls.Phone.WasPressedThisFrame() && (Open || !izzy.Busy)) SetOpen(!Open);
+            else if (Controls.Journal.WasPressedThisFrame() && !Dialogue.IsOpen) { if (Open && App == "diario") SetOpen(false); else if (Open || !izzy.Busy) OpenAt("diario"); }
+            if (Open && App == "diario") { if (Controls.TabNext.WasPressedThisFrame()) Page((page + 1) % 3); else if (Controls.TabPrevious.WasPressedThisFrame()) Page((page + 2) % 3); }
 
             // Resposta do dono chega depois de um tempo, como notificacao (GDD §7.1 feedback 2).
             for (int i = pending.Count - 1; i >= 0; i--)
@@ -77,16 +72,22 @@ namespace Whiskers
             Open = on;
             izzy.Frozen = on;
             if (phone == null) Build();
-            phone.EnableInClassList("phone--in", on);
-            if (on) Show("home");
-            else Ui.Root.focusController?.focusedElement?.Blur();
+            Ui.Show(phone, true);
+            phone.schedule.Execute(() => phone.EnableInClassList("phone--in", Open)).StartingIn(20);
+            if (on) { Show("home"); Ui.Push(phone, Back); }
+            else { Ui.Pop(phone); phone.schedule.Execute(() => { if (!Open) Ui.Show(phone, false); }).StartingIn(400); }   // guardado, nao recebe foco
         }
+
+        // Voltar: da pagina pra tela inicial; da tela inicial, guarda o celular.
+        void Back() { if (App != "home") Show("home"); else SetOpen(false); }
+
+        public void OpenAt(string app) { if (!Open) SetOpen(true); if (Open) Show(app); }
 
         public void Publish(PhotoMode.Photo photo)
         {
             // Mesma foto duas vezes nao gera pedido/resposta duplicada.
             if (!published.Add(photo.image)) { Notify("Essa foto já foi publicada", "photo_camera"); return; }
-            Feed.Add(new Post { author = "Izzy", text = photo.catName != null ? "Achei esse gatinho na rua. É de alguém?" : "Olha que foto :)", image = photo.image });
+            Feed.Add(new Post { author = "Izzy", text = photo.catName != null ? "Achei esse gatinho na rua. É de alguém?" : "Olha que foto :)", image = photo.image, photo = photo.file });
             Notify("Foto publicada no Whiskbook", "photo_camera");
 
             foreach (var req in Requests)
@@ -103,6 +104,35 @@ namespace Whiskers
             }
         }
 
+        public void Write(SaveData d)
+        {
+            d.feedSeen = seenFeed;
+            foreach (var r in Requests) d.requests.Add(new SaveData.Request { cat = r.catName, state = r.state });
+            foreach (var p in Feed) d.feed.Add(new SaveData.Post { author = p.author, text = p.text, photo = p.photo });
+            foreach (var (at, req, reply, recognized) in pending)
+                d.replies.Add(new SaveData.Reply { cat = req.catName, text = reply, recognized = recognized, wait = Mathf.Max(0f, at - Time.time) });
+        }
+
+        public void Read(SaveData d)
+        {
+            seenFeed = d.feedSeen;
+            Feed.Clear();
+            foreach (var p in d.feed)
+            {
+                var image = PhotoMode.ImageOf(p.photo);
+                if (image != null) published.Add(image);
+                Feed.Add(new Post { author = p.author, text = p.text, image = image, photo = p.photo });
+            }
+            foreach (var r in Requests)
+            {
+                int i = d.requests.FindIndex(s => s.cat == r.catName);
+                if (i >= 0) r.state = d.requests[i].state;
+                else Feed.Add(new Post { author = r.owner, text = r.text });   // pedido novo, que nao existia nesse save
+            }
+            foreach (var s in d.replies)
+                if (Find(s.cat) is { } req) pending.Add((Time.time + s.wait, req, s.text, s.recognized));
+        }
+
         public void Notify(string text, string icon = "notifications") => Ui.Toast(icon, text);
 
         // ---------- interface do celular ----------
@@ -110,6 +140,7 @@ namespace Whiskers
         Label clock, title, money;
         ScrollView body;
         int seenFeed, shownFeed = -1, shownAlbum = -1;
+        (int, GameTime.Period, int) shownStamp;
 
         void Build()
         {
@@ -123,10 +154,10 @@ namespace Whiskers
             homeBtn = Ui.Btn("arrow_back", null, () => Show("home"), "btn--round", head);
             title = Ui.Text("", "title grow", head);
             Ui.Btn("close", null, () => SetOpen(false), "btn--round", head);
-            body = new ScrollView(ScrollViewMode.Vertical) { verticalScrollerVisibility = ScrollerVisibility.Hidden, horizontalScrollerVisibility = ScrollerVisibility.Hidden };
-            body.AddToClassList("phone__body");
-            screen.Add(body);
-            Ui.El("phone__pill", Ui.El("phone__foot", screen));
+            body = Ui.Scroll(screen, "phone__body");
+            var foot = Ui.El("phone__foot", screen);
+            Ui.Hint("Submit", "Abrir", foot); Ui.Hint("Cancel", "Voltar", foot);
+            Ui.Show(phone, false);
         }
 
         void LateUpdate()
@@ -134,9 +165,14 @@ namespace Whiskers
             if (phone == null) Build();
             if (!Open) return;
             var gt = GameTime.Instance;
-            clock.text = gt != null ? $"{GameTime.WeekDay(gt.Day)} · {gt.Day} · {GameTime.Name(gt.Current)}" : "";
             var wallet = GetComponent<Inventory>();
-            money.text = $"R$ {(wallet != null ? wallet.Money : 0)}";
+            var stamp = (gt.Day, gt.Current, wallet.Money);
+            if (stamp != shownStamp)
+            {
+                shownStamp = stamp;
+                clock.text = $"{GameTime.WeekDay(gt.Day)} · dia {gt.Day} · {GameTime.Name(gt.Current)}";
+                money.text = $"R$ {wallet.Money}";
+            }
             // Post novo ou foto nova com o app aberto: redesenha a tela atual.
             if (shownFeed != Feed.Count || shownAlbum != PhotoMode.Taken) Show(App);
         }
@@ -158,16 +194,19 @@ namespace Whiskers
                     int recognized = Requests.FindAll(r => r.state == RequestState.Recognized).Count;
                     focus = AppButton(apps, "forum", "Whiskbook", "app--rose", "feed", Feed.Count - seenFeed);
                     AppButton(apps, "task_alt", "Pedidos", "app--honey", "pedidos", recognized);
+                    AppButton(apps, "book", "Diário", "app--lilac", "diario", 0);
                     AppButton(apps, "photo_camera", "Fotos", "app--sky", "fotos", 0);
                     AppButton(apps, "backpack", "Mochila", "app--leaf", "mochila", 0);
                     break;
+
+                case "diario": title.text = "Diário"; focus = BuildJournal(); break;
 
                 case "feed":
                     title.text = "Whiskbook";
                     for (int i = Feed.Count - 1; i >= 0; i--)
                     {
                         var p = Feed[i];
-                        var card = Ui.El("card post", body);
+                        var card = Card(body);
                         var h = Ui.El("post__head", card);
                         Ui.Text(p.author.Substring(0, 1), "avatar" + (p.author == "Izzy" ? " avatar--izzy" : ""), h);
                         Ui.Text(p.author, "strong", h);
@@ -180,7 +219,7 @@ namespace Whiskers
                     title.text = "Pedidos";
                     foreach (var r in Requests)
                     {
-                        var card = Ui.El("card post", body);
+                        var card = Card(body);
                         var h = Ui.El("post__head", card);
                         Ui.Text(r.owner.Substring(0, 1), "avatar", h);
                         Ui.Text($"{r.owner} procura a {r.catName}", "strong grow", h);
@@ -195,8 +234,8 @@ namespace Whiskers
 
                 case "fotos":
                     title.text = "Fotos";
-                    if (PhotoMode.Album.Count == 0) { Ui.Text("Nenhuma foto ainda. Aperte F na rua pra fotografar um gato.", "body", body); break; }
-                    Ui.Text("Toque numa foto pra publicar no Whiskbook.", "caption", body).style.marginBottom = 10;
+                    if (PhotoMode.Album.Count == 0) { Ui.Text(Controls.Fill("Nenhuma foto ainda. Aperte {Photo} na rua para fotografar um gato."), "body", body); break; }
+                    Ui.Text("Escolha uma foto para publicar no Whiskbook.", "caption", body).style.marginBottom = 10;
                     var album = Ui.El("album", body);
                     for (int i = PhotoMode.Album.Count - 1; i >= 0; i--)
                     {
@@ -212,12 +251,69 @@ namespace Whiskers
 
                 case "mochila":
                     SetOpen(false);
-                    GetComponent<Inventory>()?.SetOpen(true);
+                    GetComponent<BagScreen>().SetOpen(true);
                     return;
             }
-            focus ??= homeBtn.style.display == DisplayStyle.None ? null : (Button)homeBtn;
-            var target = focus;
-            target?.schedule.Execute(() => target.Focus());
+            VisualElement target = focus ?? (VisualElement)body.Q(className: "post") ?? homeBtn;
+            target.schedule.Execute(() => target.Focus());
+        }
+
+        // Cartao que recebe foco: e assim que o controle e o teclado rolam a lista.
+        static VisualElement Card(VisualElement parent) { var c = Ui.El("card post", parent); c.focusable = true; return c; }
+
+        // ---------- diario: so o que a Izzy ja viveu ----------
+        int page;
+        static readonly string[] Pages = { "Agora", "Gatos", "Conversas" };
+        void Page(int k) { page = k; Show("diario"); }
+
+        Button BuildJournal()
+        {
+            var tabs = Ui.El("tabs tabs--phone", body);
+            Button on = null;
+            for (int i = 0; i < Pages.Length; i++) { int k = i; var b = Ui.Btn(null, Pages[i], () => Page(k), "tab" + (i == page ? " tab--on" : ""), tabs); if (i == page) on = b; }
+            var journal = GetComponent<Journal>();
+            if (page == 0)
+            {
+                bool any = false;
+                foreach (var o in FindObjectsByType<Owner>())
+                {
+                    if (o.Goal is not { } g) continue;
+                    any = true;
+                    var c = Card(body);
+                    Ui.Text(g.title, "strong", c); Ui.Text(g.step, "body", c);
+                }
+                if (!any) Ui.Text("Nada marcado por enquanto.", "body", body);
+            }
+            else if (page == 1)
+            {
+                foreach (var cat in FindObjectsByType<StreetCat>(FindObjectsInactive.Include))
+                {
+                    if (!journal.Met.Contains(cat.catName)) continue;
+                    var c = Card(body);
+                    Ui.Text(cat.catName, "title", c);
+                    var r = Find(cat.catName);
+                    if (cat.CurrentState == StreetCat.State.Delivered) { Ui.Text($"Voltou para casa{(r != null ? $", com {r.owner}" : "")}.", "body", c); continue; }
+                    Ui.Text(r != null ? $"{r.owner} está procurando." : "Gato de rua. Ninguém procurou ainda.", "body", c);
+                    var tags = Ui.El("row wrap", c);
+                    Ui.Chip("favorite", cat.TrustWord, "", tags);
+                    Ui.Chip("healing", cat.HealthLabel, cat.Healthy ? "chip--leaf" : "chip--rose", tags);
+                    Ui.Bar("", c, out var fill); Ui.Fill(fill, cat.Trust / 100f);
+                }
+                Ui.Text("Os de casa", "section", body);
+                foreach (var (n, about) in Journal.Home) { var c = Card(body); Ui.Text(n, "title", c); Ui.Text(about, "body", c); }
+            }
+            else
+            {
+                if (journal.Talks.Count == 0) Ui.Text("Nenhuma conversa ainda.", "body", body);
+                for (int i = journal.Talks.Count - 1, day = 0; i >= 0; i--)
+                {
+                    var l = journal.Talks[i];
+                    if (l.day != day) Ui.Text($"{GameTime.WeekDay(day = l.day)}, dia {day}", "section", body);
+                    var c = Card(body);
+                    Ui.Text(l.who, "caption strong", c); Ui.Text(l.text, "body", c);
+                }
+            }
+            return on;
         }
 
         Button AppButton(VisualElement parent, string icon, string label, string cls, string app, int badge)

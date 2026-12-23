@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.UIElements;
-using UnityEngine.InputSystem;
 
 namespace Whiskers
 {
@@ -31,15 +30,15 @@ namespace Whiskers
         // Amanhecer = Izzy dormiu (na porta ou cansada): bateria carregada de novo.
         void OnPeriod(GameTime.Period p)
         {
-            if (p == GameTime.Period.Manha && GameTime.Instance != null && GameTime.Instance.Day > 1) Battery = 100f;
+            if (p == GameTime.Period.Manha && GameTime.Instance != null && GameTime.Instance.Progress == 0f) Battery = 100f;   // progresso > 0: save carregado no meio da manha
         }
+
+        public void Write(SaveData d) => d.battery = Battery;
+        public void Read(SaveData d) => Battery = d.battery;
 
         void Update()
         {
-            var kb = Keyboard.current;
-            var pad = Gamepad.current;
-            bool toggle = (kb != null && kb.lKey.wasPressedThisFrame) || (pad != null && pad.dpad.up.wasPressedThisFrame);
-            if (toggle && (izzy == null || !izzy.Frozen)) Set(!On);
+            if (Controls.Lantern.WasPressedThisFrame() && (izzy == null || !izzy.Frozen)) Set(!On);
 
             if (On)
             {
@@ -51,7 +50,7 @@ namespace Whiskers
             {
                 lightSource.enabled = On;
                 // Pisca fraco quando a bateria esta no fim (aviso diegetico, sem popup).
-                float flicker = On && Battery < lowBattery && Mathf.PerlinNoise(Time.time * 6f, 0f) < 0.35f ? 0.35f : 1f;
+                float flicker = On && Battery < lowBattery && !Prefs.Now.reduceMotion && Mathf.PerlinNoise(Time.time * 6f, 0f) < 0.35f ? 0.35f : 1f;
                 lightSource.intensity = baseIntensity * flicker;
             }
         }
@@ -80,7 +79,7 @@ namespace Whiskers
                 bar = Ui.Bar("", chip, out fill);
             }
             bool night = GameTime.Instance != null && GameTime.Instance.LightsOn;
-            Ui.Show(chip, night || On || Battery < 100f);
+            Ui.Show(chip, On || night && Battery < 100f);
             Ui.SetIcon(icon, Battery > 0f ? "flashlight" : "flashlight_off");
             chip.EnableInClassList("chip--honey", On);
             bar.EnableInClassList("bar--terracotta", Battery < lowBattery);

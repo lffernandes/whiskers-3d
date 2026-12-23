@@ -82,12 +82,12 @@ namespace Whiskers
             lastClip = k;
             float loud = izzy.IsCrouching ? 0.35f : izzy.IsRunning ? 1.25f : 1f;
             source.pitch = Random.Range(0.92f, 1.08f);
-            source.PlayOneShot(set[k], volume * loud);
+            source.PlayOneShot(set[k], volume * loud * Prefs.Now.effects / 100f);
         }
 
         Surface Under()
         {
-            if (!Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.down, out var hit, 1.5f, ~0, QueryTriggerInteraction.Ignore))
+            if (!Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.down, out var hit, 1.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 return Surface.Pedra;
             var r = hit.collider.GetComponent<Renderer>();
             return r != null && r.sharedMaterial != null ? Of(r.sharedMaterial.name) : Surface.Pedra;
