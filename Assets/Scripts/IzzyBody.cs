@@ -17,7 +17,7 @@ namespace Whiskers
             public Vector3 side, pose; public float clear;    // ponta na animacao no quadro passado; folga do pe que passa rente ao chao
         }
 
-        const float StepTime = 0.15f, MaxDrift = 0.09f, MaxTwist = 28f, MaxPivot = 40f, ElbowBack = 0.17f;
+        const float StepTime = 0.15f, MaxDrift = 0.09f, MaxTwist = 28f, MaxPivot = 40f, ElbowBack = 0.09f;
 
         Animator anim; Izzy izzy; Transform hips, spine, chest, neck;
         readonly Foot[] feet = { new Foot(), new Foot() };

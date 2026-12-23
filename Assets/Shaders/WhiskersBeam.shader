@@ -1,5 +1,5 @@
 // Luz do farol (aditiva). Modo feixe: cone que some com a distancia (uv.y) e e mais forte no miolo.
-// Modo halo: quadrado virado pra camera em volta da lanterna; acende forte quando um feixe aponta pra camera.
+// Modo halo: quadrado virado pra camera em volta da lanterna; cresce um pouco quando um feixe aponta pra camera.
 Shader "Whiskers/Beam"
 {
     Properties
@@ -64,7 +64,7 @@ Shader "Whiskers/Beam"
                 half k;
                 #if defined(_HALO)
                     float r = length(i.uv * 2.0 - 1.0);
-                    k = exp(-r * r * 9.0) * (0.35 + 2.2 * i.flash) + exp(-r * r * 60.0) * 1.2;   // gaussiana: sem borda de disco
+                    float w = saturate(1.0 - r); k = w * w * w * (0.12 + 0.22 * i.flash);   // cai ate zero na beira e nunca satura: clarao, nao disco
                 #else
                     float3 Vd = normalize(GetCameraPositionWS() - i.posWS);
                     half edge = pow(abs(dot(normalize(i.normalWS), Vd)), 1.6);   // borda do cone some, miolo forte

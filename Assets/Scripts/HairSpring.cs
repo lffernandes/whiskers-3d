@@ -37,7 +37,7 @@ namespace Whiskers
         [Tooltip("Mecha mais curta que isso (m) sente menos o tranco: franja nao vira chicote (0 = todas iguais).")]
         public float fullLength;
         [Tooltip("Meia espessura da mecha contra a caixa de transporte.")]
-        public float thickness = 0.055f;
+        public float thickness = 0.02f;
 
         const float Step = 1f / 60f;
 
@@ -219,17 +219,14 @@ namespace Whiskers
             }
         }
 
-        // Caixa nas costas: a parede da frente, que recua suave nas laterais. Uma saida so (pro lado da Izzy) e sem quina:
-        // com quina a mecha fica pulando de uma face pra outra.
+        // Caixa nas costas: a ponta que cairia dentro dela pousa no topo.
         Vector3 AroundBox(Vector3 world)
         {
             var p = box.transform.InverseTransformPoint(world);
             var v = Carrier.Volume;
-            if (p.y < v.min.y - 0.3f || p.y > v.max.y + 0.2f) return world;
-            float side = Mathf.InverseLerp(v.extents.x - 0.08f, v.extents.x + 0.2f, Mathf.Abs(p.x));
-            float limit = v.min.z - thickness + side * side * (3f - 2f * side) * 0.3f;
-            if (p.z <= limit || p.z > v.max.z) return world;
-            p.z = limit;
+            float top = v.max.y + thickness;
+            if (p.y >= top || p.y < v.center.y || Mathf.Abs(p.x) > v.extents.x + thickness || p.z < v.min.z || p.z > v.max.z) return world;
+            p.y = top;
             return box.transform.TransformPoint(p);
         }
     }

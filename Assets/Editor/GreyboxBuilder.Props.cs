@@ -13,7 +13,7 @@ namespace Whiskers.EditorTools
         // Mesmas cores do props_build.py; claros demais puxados pro creme do guia.
         static readonly (string name, string hex)[] PropColors =
         {
-            ("Caixa", "#5A9BD8"), ("CaixaCreme", "#F1E2C9"), ("CaixaForro", "#E9A0BA"), ("Couro", "#7A4A32"), ("Metal", "#F2C14E"), ("Novelo", "#C9402F"), ("NoveloFio", "#E2664F"),
+            ("Caixa", "#8A5A3C"), ("CaixaCreme", "#F1E2C9"), ("CaixaForro", "#E9A0BA"), ("Couro", "#7A4A32"), ("Metal", "#F2C14E"), ("Novelo", "#C9402F"), ("NoveloFio", "#E2664F"), ("NoveloChave", "#E8B53A"),
             ("Feltro", "#A9A3B8"), ("FeltroRosa", "#E9A0BA"), ("Olho", "#2E1C1A"), ("Bambu", "#C99A5E"), ("Pena", "#6FB3A8"), ("PenaClara", "#F6D25C"), ("Pote", "#C9674A"),
             ("Racao", "#8A5633"), ("Pate", "#D98F7A"), ("Branco", "#FBF3E6"), ("Cruz", "#C9674A"), ("Gaze", "#FBF3E6"),
         };
@@ -47,20 +47,21 @@ namespace Whiskers.EditorTools
             Debug.Log("[Props] prontos.");
         }
 
+        static readonly Vector3 SeatAt = new(0f, 0.092f, 0.03f);   // perto da porta: a cabeca do gato fica livre do cabelo
         static void Fit(GameObject root)
         {
             var c = root.AddComponent<Carrier>();
             c.door = root.GetComponentsInChildren<Transform>().First(t => t.name == "Caixa_Porta");
             c.seat = new GameObject("Assento").transform;
             c.seat.SetParent(root.transform, false);
-            c.seat.localPosition = new Vector3(0f, 0.092f, -0.02f);
+            c.seat.localPosition = SeatAt;
         }
 
-        // Nas costas: presa ao osso do peito, com a porta (e o gato) virada pra quem vem atras.
+        // Vestida como mochila: presa ao mesmo osso da mochila de couro, com a porta (e o gato) virada pra quem vem atras.
         static GameObject CarrierOn(GameObject izzy)
         {
             var anim = izzy.GetComponentInChildren<Animator>();
-            var bone = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.UpperChest) ?? anim.GetBoneTransform(HumanBodyBones.Chest) ?? anim.GetBoneTransform(HumanBodyBones.Spine) : null;
+            var bone = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Chest) ?? anim.GetBoneTransform(HumanBodyBones.Spine) : null;
             var socket = new GameObject("CarrierSocket").transform;
             socket.SetParent(bone != null ? bone : izzy.transform, false);
             PlaceSocket(socket, izzy.transform);
@@ -73,7 +74,7 @@ namespace Whiskers.EditorTools
             return box;
         }
         public static void PlaceSocket(Transform socket, Transform izzy) => socket.SetPositionAndRotation(izzy.TransformPoint(CarrierOffset), izzy.rotation * Quaternion.Euler(CarrierTurn));
-        // encostada na mochila, com o cabelo caindo entre a caixa e as costas
-        static readonly Vector3 CarrierOffset = new(0f, 0.95f, -0.665f), CarrierTurn = new(0f, 180f, 0f);
+        // painel de couro colado no casaco, topo logo abaixo das pontas do cabelo
+        static readonly Vector3 CarrierOffset = new(0f, 0.50f, -0.41f), CarrierTurn = new(0f, 180f, 0f);
     }
 }

@@ -94,18 +94,20 @@ namespace Whiskers.EditorTools
             Part(casa, "Telhado", telhado, new Vector3(0f, 2.4f, 0f), new Vector3(4.0f, 0.4f, 3.2f), false);
             Part(casa, "Porta", porta, new Vector3(0f, 0.75f, -1.42f), new Vector3(0.7f, 1.4f, 0.06f), false);
             foreach (float x in new[] { -1.81f, 1.81f }) Part(casa, "Janela", janela, new Vector3(x, 1.2f, 0f), new Vector3(0.06f, 0.6f, 0.7f), false);
-            // luz de noite: lampada que brilha e dois feixes girando
+            LighthouseLight(f, topY);
+        }
+
+        // Luz de noite: o vidro da lanterna aceso, dois feixes girando e um clarao fraco em volta.
+        static void LighthouseLight(Transform f, float topY)
+        {
             var luz = new GameObject("Luz").transform;
             luz.SetParent(f, false); luz.localPosition = new Vector3(0f, topY + 1.3f, 0f);
             luz.gameObject.AddComponent<NightLight>();
-            var bulbo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            bulbo.name = "Brilho"; Object.DestroyImmediate(bulbo.GetComponent<Collider>());
-            bulbo.GetComponent<Renderer>().sharedMaterial = MatUnlit("Glow", "#FFD58A");
-            bulbo.transform.SetParent(luz, false); bulbo.transform.localScale = Vector3.one * 2.4f;   // passa do vidro: a lanterna inteira brilha
+            Cyl(luz, "Brilho", MatUnlit("FarolAceso", "#E9B765"), Vector3.zero, new Vector3(2.24f, 1.0f, 2.24f)).GetComponent<Renderer>().enabled = false;   // mesma forma do vidro: esfera aparecia como um disco
             var giro = new GameObject("Giro").transform;
             giro.SetParent(luz, false);
             giro.gameObject.AddComponent<Drift>().spin = 36f;   // uma volta a cada 10 s
-            var feixe = BeamMat("Feixe do farol", false, 1.4f);
+            var feixe = BeamMat("Feixe do farol", false, 0.8f);
             var cone = BeamCone();
             foreach (float yaw in new[] { 0f, 180f })
             {
@@ -115,16 +117,16 @@ namespace Whiskers.EditorTools
                 b.transform.SetParent(giro, false);
                 b.transform.localRotation = Quaternion.Euler(-2f, yaw, 0f);   // um tiquinho pra baixo: varre o mar
             }
-            // halo em volta da lanterna: pisca forte quando um feixe passa virado pra camera
+            // clarao em volta da lanterna: cresce um pouco quando um feixe passa virado pra camera
             var halo = GameObject.CreatePrimitive(PrimitiveType.Quad);
             halo.name = "Brilho halo"; Object.DestroyImmediate(halo.GetComponent<Collider>());
-            var hr = halo.GetComponent<Renderer>(); hr.sharedMaterial = BeamMat("Halo do farol", true, 1.6f); hr.enabled = false;
+            var hr = halo.GetComponent<Renderer>(); hr.sharedMaterial = BeamMat("Halo do farol", true, 1f); hr.enabled = false;
             halo.transform.SetParent(giro, false);
-            halo.transform.localScale = Vector3.one * 9f;
+            halo.transform.localScale = Vector3.one * 16f;
             // reflexo da lanterna no mar: faixa de brilho que tremula abaixo do farol
             var refl = GameObject.CreatePrimitive(PrimitiveType.Quad);
             refl.name = "Brilho reflexo"; Object.DestroyImmediate(refl.GetComponent<Collider>());
-            var rr = refl.GetComponent<Renderer>(); rr.sharedMaterial = BeamMat("Reflexo do farol", true, 0.5f); rr.enabled = false;
+            var rr = refl.GetComponent<Renderer>(); rr.sharedMaterial = BeamMat("Reflexo do farol", true, 0.8f); rr.enabled = false;
             refl.transform.SetParent(luz, false);   // dentro da luz: o NightLight acende e apaga junto
             refl.transform.position = f.position + Vector3.up * 0.2f - pierDir * 14f;
             refl.transform.localScale = new Vector3(5f, 4f, 1f);

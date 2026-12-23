@@ -31,6 +31,20 @@ namespace Whiskers.Tests
             Assert.That(skins[2].sharedMesh.triangles.Length, Is.LessThan(skins[1].sharedMesh.triangles.Length * 0.6f));
         }
 
+        // A caixa de transporte entra no lugar da mochila de couro: ela precisa de osso so dela (com o chaveiro) pra sumir.
+        [Test]
+        public void MochilaTemOssoProprio()
+        {
+            var bag = go.GetComponentsInChildren<Transform>().Single(t => t.name == "Mochila");
+            Assert.AreEqual(anim.GetBoneTransform(HumanBodyBones.Chest), bag.parent);
+            Assert.IsNotNull(bag.Find("Hair_lanterna_1"));
+            foreach (var s in go.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                int bone = System.Array.IndexOf(s.bones, bag);
+                Assert.That(s.sharedMesh.GetAllBoneWeights().Count(w => w.boneIndex == bone && w.weight > 0.99f), Is.GreaterThan(100), s.name);
+            }
+        }
+
         [Test]
         public void MaoFechaNaPalmaEAbre([Values(true, false)] bool left)
         {

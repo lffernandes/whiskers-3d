@@ -27,7 +27,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Halo: 1
-    - _Intensity: 0.5
+    - _Intensity: 0.8
     m_Colors:
     - _Color: {r: 1, g: 0.86, b: 0.55, a: 1}
   m_BuildTextureStacks: []

@@ -53,6 +53,7 @@ for i in range(SKIRT_N):
     a = 2 * math.pi * i / SKIRT_N
     tip = Vector((math.cos(a) * HEM_X, math.sin(a) * HEM_X * ELL, HEM_Z))
     bone(f"Skirt_{i}", SKIRT_PIVOT, tip, "DEF-hips"); bone(f"Skirt_{i}_tip", tip, tip + Vector((0, 0, -0.03)), f"Skirt_{i}")
+bone("Mochila", (0, -0.142, 0.71), (0, -0.142, 0.96), "DEF-spine.002")
 # pontos de encaixe: centro da pega nas duas maos (a caixa das costas usa o peito, GreyboxBuilder.Props)
 for s, sx in (("L", -1), ("R", 1)):
     h = J[f"DEF-f_middle.01.{s}"][0]
@@ -535,7 +536,7 @@ for LOD in LODS:
     tube(spline([SC[-1] + Vector((-0.040, 0.004, 0.01)), SC[-1] + Vector((-0.062, 0.012, -0.025)), SC[-1] + Vector((-0.052, 0.018, -0.065)), SC[-1] + Vector((-0.078, 0.020, -0.090))], 7), [0.0032] * 7, "Linha", {"Hair_cachecol_2": 1.0}, n=5)   # fiozinho solto
 
     # ================= mochila de couro e chaveiro de novelo =================
-    BK = {"DEF-spine.002": 0.6, "DEF-spine.003": 0.4}; by = -0.205
+    BK = {"Mochila": 1.0}; by = -0.205   # osso so dela: some (escala 0) quando a caixa de transporte vai nas costas
     box((0, by, 0.835), (0.235, 0.125, 0.250), "Mochila", BK, bevel=0.022)
     fl = [[Vector((x * w_, y, z)) for x in (-1, -0.8, 0.8, 1)] for y, z, w_ in ((-0.145, 0.968, 0.112), (-0.215, 0.972, 0.124), (-0.273, 0.950, 0.126), (-0.284, 0.900, 0.124), (-0.284, 0.852, 0.100))]
     n_ = len(fl); fv_ = [v for r_ in fl for v in r_]; inn = [v + Vector((0, 0.010 if i >= 8 else 0, -0.010 if i < 12 else 0)) for i, v in enumerate(fv_)]
@@ -561,7 +562,7 @@ bpy.ops.object.mode_set(mode="EDIT"); eb = rig.data.edit_bones
 for s, c in EYES.items():
     n = Vector((c.x / 0.222 ** 2, (c.y + 0.004) / 0.207 ** 2, (c.z - 1.40) / 0.30 ** 2)).normalized(); bone(f"Face_Olho.{s}", c - n * 0.20, c, "DEF-head")   # girar em volta do centro da cabeca faz o olho deslizar na pele
 for nm, pts in {**SPRINGS, "cachecol": SC, "lanterna": LT}.items():
-    par = {"cachecol": "DEF-spine.003", "lanterna": "DEF-spine.002"}.get(nm, "DEF-head")
+    par = {"cachecol": "DEF-spine.003", "lanterna": "Mochila"}.get(nm, "DEF-head")
     for k in range(len(pts) - 1): bone(f"Hair_{nm}_{k + 1}", pts[k], pts[k + 1], par, k > 0); par = f"Hair_{nm}_{k + 1}"
 bpy.ops.object.mode_set(mode="OBJECT")
 

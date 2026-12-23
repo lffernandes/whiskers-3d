@@ -75,7 +75,7 @@ Transform:
   m_GameObject: {fileID: 5712078491715545102}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0.21, y: 0.16, z: 0.21}
+  m_LocalPosition: {x: 0.19, y: 0.16, z: 0.2}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -210,6 +210,8 @@ MeshRenderer:
   - {fileID: 2100000, guid: ddab801abfc4262439db405e29139e77, type: 2}
   - {fileID: 2100000, guid: 73c1cb95485298349a86249cee445ccc, type: 2}
   - {fileID: 2100000, guid: 761c581433fb16144bbfc0acf088596b, type: 2}
+  - {fileID: 2100000, guid: 1f9c0df19bc4fc4409c4a3db38d979ed, type: 2}
+  - {fileID: 2100000, guid: 669060ff5eb462a45b459069a9e9a6af, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -258,7 +260,7 @@ Transform:
   m_GameObject: {fileID: 6497368247248682749}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.092, z: -0.02}
+  m_LocalPosition: {x: 0, y: 0.092, z: 0.03}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

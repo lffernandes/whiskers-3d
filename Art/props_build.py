@@ -5,7 +5,7 @@ import bpy, math, sys, os
 from mathutils import Vector
 
 out, *rest = sys.argv[sys.argv.index("--") + 1:]
-COLORS = {"Caixa": "#8FB4D6", "CaixaCreme": "#F1E2C9", "CaixaForro": "#E9A0BA", "Couro": "#7A4A32", "Metal": "#F2C14E", "Novelo": "#C9402F", "NoveloFio": "#E2664F",
+COLORS = {"Caixa": "#8FB4D6", "CaixaCreme": "#F1E2C9", "CaixaForro": "#E9A0BA", "Couro": "#7A4A32", "Metal": "#F2C14E", "Novelo": "#C9402F", "NoveloFio": "#E2664F", "NoveloChave": "#E8B53A",
           "Feltro": "#A9A3B8", "FeltroRosa": "#E9A0BA", "Olho": "#2E1C1A", "Bambu": "#C99A5E", "Pena": "#6FB3A8", "PenaClara": "#F6D25C", "Pote": "#C9674A", "Racao": "#8A5633",
           "Pate": "#D98F7A", "Branco": "#FBF3E6", "Cruz": "#C9674A", "Gaze": "#FFFFFF"}
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -46,15 +46,16 @@ def join(name, parts, origin=(0, 0, 0)):
     bpy.context.scene.cursor.location = origin; bpy.ops.object.origin_set(type="ORIGIN_CURSOR"); return o
 
 # ---- caixa de transporte: bandeja funda, quatro colunas e aro. Aberta em cima e dos lados: o gato aparece de qualquer angulo.
-W, D, H = .50, .46, .43
+W, D, H = .46, .44, .42
 def frame(z, r, m): x, y = W / 2 - .02, D / 2 - .02; k = .06; return tube([(-x + k, -y, z), (x - k, -y, z), (x, -y + k, z), (x, y - k, z), (x - k, y, z), (-x + k, y, z), (-x, y - k, z), (-x, -y + k, z)], r, m, True, straight=True)
 p = [box((0, 0, .035), (W, D, .07), "Caixa", .03), box((0, 0, .078), (W - .07, D - .07, .025), "CaixaForro", .012), box((0, D / 2 - .02, .20), (W, .035, .34), "Caixa", .016)]
 for s in (-1, 1):
     p += [box((s * (W / 2 - .02), .0, .125), (.035, D, .15), "Caixa", .016), tube([(s * (W / 2 - .02), -D / 2 + .035, .06), (s * (W / 2 - .02), -D / 2 + .035, H)], .013, "CaixaCreme"), tube([(s * (W / 2 - .02), D / 2 - .035, .06), (s * (W / 2 - .02), D / 2 - .035, H)], .013, "CaixaCreme"),
-          tube([(s * .15, D / 2 - .01, .36), (s * .17, D / 2 + .05, .33), (s * .17, D / 2 + .06, .18), (s * .15, D / 2 - .01, .08)], .014, "Couro")]
+          box((s * (W / 2 + .004), .06, .125), (.012, .034, .165), "Couro", .004), box((s * (W / 2 + .010), .06, .150), (.010, .044, .034), "Metal", .004)]   # cinta com fivela
     x = s * (W / 2 + .001)          # patinha da marca nas laterais
     p += [ball((x, 0, .115), (.006, .030, .024), "CaixaCreme")] + [ball((x, y, z), (.006, .011, .014), "CaixaCreme") for y, z in ((-.030, .147), (-.010, .158), (.012, .158), (.032, .147))]
-p += [frame(H, .015, "CaixaCreme"), tube([(-.09, D / 2 - .02, H), (-.07, D / 2 - .02, H + .055), (.07, D / 2 - .02, H + .055), (.09, D / 2 - .02, H)], .013, "Couro")]
+p += [frame(H, .015, "CaixaCreme"), box((0, D / 2 + .008, .20), (.30, .030, .32), "Couro", .014)]   # costas acolchoadas: e uma mochila, encosta na Izzy
+p += [box((0, -D / 2 - .012, .045), (.24, .03, .05), "Couro", .012), ball((W / 2 + .035, -.10, .035), .040, "NoveloChave"), tube([(W / 2 + .004, -.10, .13), (W / 2 + .030, -.10, .07)], .005, "Metal")]
 corpo = join("Caixa_Corpo", p)
 dw = W - .08                        # porta: grade baixa, some abaixo do queixo do gato
 hx = -dw / 2

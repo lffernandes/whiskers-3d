@@ -60,7 +60,7 @@ Material:
     - _DstBlend: 1
     - _DstBlendAlpha: 1
     - _Halo: 0
-    - _Intensity: 1.4
+    - _Intensity: 0.8
     - _QueueOffset: 0
     - _SampleGI: 0
     - _SrcBlend: 5
