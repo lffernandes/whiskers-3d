@@ -20,7 +20,7 @@ namespace Whiskers
 
         Izzy izzy; SaveGame save; TopDownCamera view;
         VisualElement title;
-        AudioSource purr;
+        AudioSource purr, theme;
         Ui.Screen pause, settings, credits;
         bool wasFrozen;
         float pitch, distance;
@@ -68,7 +68,13 @@ namespace Whiskers
                 Loading.Trouble = null;
                 Ui.Confirm("close", why.title, why.text, "Tentar de novo", save == null ? "Ficar no menu" : "Continuar jogando", save == null ? SaveGame.Again : save.Leave);
             }
-            if (save == null) purr.volume = Mathf.MoveTowards(purr.volume, Loading.Busy || !Ui.Awake ? 0f : 0.35f * Prefs.Now.ambience / 100f, Time.unscaledDeltaTime);
+            if (save == null)
+            {
+                bool quiet = Loading.Busy || !Ui.Awake;
+                purr.volume = Mathf.MoveTowards(purr.volume, quiet ? 0f : 0.35f * Prefs.Now.ambience / 100f, Time.unscaledDeltaTime);
+                theme.volume = Mathf.MoveTowards(theme.volume, quiet ? 0f : 0.5f * Prefs.Now.music / 100f, Time.unscaledDeltaTime);
+                if (!quiet && !theme.isPlaying) theme.Play();   // comeca do inicio, com a tela ja a vista
+            }
             else if (!Playing && !Loading.Busy) Enter();
             Ui.HoldToasts = Open || Dialogue.IsOpen || Ui.Top != null || izzy.Frozen && !izzy.Acting;   // o aviso espera a conversa ou o menu acabar
             if (Playing && !Loading.Busy && !Controls.Listening && Controls.Pause.WasPressedThisFrame())
@@ -100,6 +106,8 @@ namespace Whiskers
         {
             purr = gameObject.AddComponent<AudioSource>();
             purr.clip = Resources.Load<AudioClip>("Sfx/ronrom"); purr.loop = true; purr.volume = 0f; purr.Play();
+            theme = gameObject.AddComponent<AudioSource>();
+            theme.clip = Resources.Load<AudioClip>("Musica/tema"); theme.loop = true; theme.volume = 0f; theme.playOnAwake = false;
             title = Ui.El("layer title-screen", Ui.Layer("screens"));
             TitleArt.Build(title);
             var col = Ui.El("title-screen__col", title);
@@ -294,6 +302,7 @@ namespace Whiskers
                 case "som":
                     var steps = new string[11]; for (int n = 0; n < 11; n++) steps[n] = n * 10 + "%";
                     Row("Volume geral", "Todos os sons do jogo.", steps, () => p.volume / 10, v => p.volume = v * 10);
+                    Row("Música", "O tema da tela inicial.", steps, () => p.music / 10, v => p.music = v * 10);
                     Row("Efeitos", "Passos, gatos e objetos.", steps, () => p.effects / 10, v => p.effects = v * 10);
                     Row("Ambiente", "O ronronar da tela inicial.", steps, () => p.ambience / 10, v => p.ambience = v * 10);
                     if (!Application.isConsolePlatform) Flip("Tela cheia", "Janela sem borda do tamanho do monitor.", () => p.fullscreen, v => p.fullscreen = v);

@@ -137429,7 +137429,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Whiskers.Readable
   radius: 2.2
   title: Sr. Theodoro I
-  text: "Aqui est\xE1 o Sr. Theodoro I, primeiro morador de (nome da cidade).\n\nChegou
+  text: "Aqui est\xE1 o Sr. Theodoro I, primeiro morador de Ninho do Farol.\n\nChegou
     antes de todo mundo, escolheu o melhor lugar ao sol e nunca mais saiu. Dizem
     que at\xE9 hoje \xE9 ele quem manda na pra\xE7a."
 --- !u!1 &1879143518

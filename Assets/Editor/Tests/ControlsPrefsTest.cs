@@ -48,6 +48,7 @@ namespace Whiskers.Tests
         [Test]
         public void PreferenciaForaDoLimiteVoltaPraDentro()
         {
+            Assert.AreEqual(100, JsonUtility.FromJson<PrefsData>("{\"ambience\":40}").music, "arquivo de antes da musica: ela entra no volume cheio");
             var d = Prefs.Clamp(new PrefsData { uiScale = 999, subtitleScale = -5, textSpeed = 42, volume = 300, sensitivity = 0 });
             Assert.That(d.uiScale, Is.InRange(100, 150));
             Assert.That(d.subtitleScale, Is.InRange(100, 150));

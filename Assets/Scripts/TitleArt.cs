@@ -21,7 +21,7 @@ namespace Whiskers
         }
 
         /// <summary>O que a tela inicial precisa ter na memoria antes de aparecer.</summary>
-        public static ResourceRequest[] Ask() => new[] { Resources.LoadAsync<Texture2D>("Titulo/capa"), Resources.LoadAsync<Texture2D>("Titulo/veu"), Resources.LoadAsync<VideoClip>("Titulo/ciclo"), Resources.LoadAsync<AudioClip>("Sfx/ronrom") };
+        public static ResourceRequest[] Ask() => new[] { Resources.LoadAsync<Texture2D>("Titulo/capa"), Resources.LoadAsync<Texture2D>("Titulo/veu"), Resources.LoadAsync<VideoClip>("Titulo/ciclo"), Resources.LoadAsync<AudioClip>("Sfx/ronrom"), Resources.LoadAsync<AudioClip>("Musica/tema") };
         /// <summary>Video andando, ou a capa no lugar dele: ja pode mostrar.</summary>
         public static bool Ready { get; private set; }
 

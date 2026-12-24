@@ -15,7 +15,7 @@ namespace Whiskers
         public int sensitivity = 100;                       // % da camera
         public bool invertY, cameraSway = true, reduceMotion, calmClock, hintsAlways;
         public bool runToggle, crouchToggle, careToggle;    // alternar em vez de segurar
-        public int volume = 100, effects = 100, ambience = 100;
+        public int volume = 100, music = 100, effects = 100, ambience = 100;
         public bool welcomed;                               // ja viu as opcoes da primeira vez
         public bool fullscreen = true;
         public string bindings = "";
@@ -46,7 +46,7 @@ namespace Whiskers
             d.uiScale = Mathf.Clamp(d.uiScale, 100, 150); d.subtitleScale = Mathf.Clamp(d.subtitleScale, 100, 150);
             d.subtitleBack = Mathf.Clamp(d.subtitleBack, 0, 2); d.textSpeed = Mathf.Clamp(d.textSpeed, 0, CharsPerSecond.Length - 1);
             d.sensitivity = Mathf.Clamp(d.sensitivity, 25, 200); d.volume = Mathf.Clamp(d.volume, 0, 100);
-            d.effects = Mathf.Clamp(d.effects, 0, 100); d.ambience = Mathf.Clamp(d.ambience, 0, 100);
+            d.music = Mathf.Clamp(d.music, 0, 100); d.effects = Mathf.Clamp(d.effects, 0, 100); d.ambience = Mathf.Clamp(d.ambience, 0, 100);
             return d;
         }
 

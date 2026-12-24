@@ -357,7 +357,7 @@ namespace Whiskers.EditorTools
             it.doorDecor = it.doorDecor.Append(deco.gameObject).ToArray();
         }
 
-        const string CityName = "(nome da cidade)";   // shortcut: nome ainda nao escolhido, trocar aqui quando decidir
+        const string CityName = "Ninho do Farol";
 
         // Bronze de praca em tons chapados (patina, bronze gasto, dobra escura). Cor no vertice com 0.5 = neutro (shader Toon).
         static Color[] StatueColors(Mesh mesh)
