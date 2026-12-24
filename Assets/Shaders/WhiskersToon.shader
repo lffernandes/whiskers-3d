@@ -310,7 +310,7 @@ Shader "Whiskers/Toon"
                 Light mainLight = GetMainLight(shadowCoord);
                 // aquarela: a mancha entorta a borda da sombra (tinta que escorre, nao regua)
                 half bleed = (wash - 0.5h) * wc;
-                half shadow = smoothstep(0.35h, 0.65h, mainLight.shadowAttenuation + bleed * 0.3h);   // sombra projetada tambem em faixa
+                half shadow = smoothstep(0.15h, 0.85h, mainLight.shadowAttenuation + bleed * 0.3h);   // sombra projetada tambem em faixa; mais estreita que isso apaga sombra fina (haste de poste) e faz a borda tremer
                 half lit = Band(dot(N, mainLight.direction) + bleed * 0.35h) * shadow * mainLight.distanceAttenuation;
                 half3 color = albedo * mainLight.color * lerp(_ShadowColor.rgb, 1.0h, lit);
 
@@ -339,7 +339,7 @@ Shader "Whiskers/Toon"
                 uint count = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(count)
                     Light l = GetAdditionalLight(lightIndex, i.positionWS, half4(1, 1, 1, 1));
-                    half a = l.distanceAttenuation * l.shadowAttenuation;
+                    half a = min(l.distanceAttenuation, 1.0h) * l.shadowAttenuation;   // a menos de 1 m nao cresce mais: a chapa colada na lampada chegava a 9000 e o bloom virava bola
                     // Mesma intensidade do Lit (lanterna/postes calibrados nele), so a face vira degrau.
                     half band = smoothstep(0.0h, 0.15h, dot(N, l.direction));
                     color += albedo * l.color * a * band;

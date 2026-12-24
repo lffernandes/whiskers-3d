@@ -97,7 +97,7 @@ namespace Whiskers.EditorTools
             LighthouseLight(f, topY);
         }
 
-        // Luz de noite: o vidro da lanterna aceso, dois feixes girando e um clarao fraco em volta.
+        // Luz de noite: o vidro da lanterna aceso, dois feixes girando e um brilho deitado.
         static void LighthouseLight(Transform f, float topY)
         {
             var luz = new GameObject("Luz").transform;
@@ -115,7 +115,7 @@ namespace Whiskers.EditorTools
                 b.AddComponent<MeshFilter>().sharedMesh = cone;
                 var r = b.AddComponent<MeshRenderer>(); r.sharedMaterial = feixe; r.enabled = false;
                 b.transform.SetParent(giro, false);
-                b.transform.localRotation = Quaternion.Euler(-2f, yaw, 0f);   // um tiquinho pra baixo: varre o mar
+                b.transform.localRotation = Quaternion.Euler(4f, yaw, 0f);   // um tiquinho pra baixo: varre o mar
             }
             // clarao em volta da lanterna: cresce um pouco quando um feixe passa virado pra camera
             var halo = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -123,19 +123,13 @@ namespace Whiskers.EditorTools
             var hr = halo.GetComponent<Renderer>(); hr.sharedMaterial = BeamMat("Halo do farol", true, 1f); hr.enabled = false;
             halo.transform.SetParent(giro, false);
             halo.transform.localScale = Vector3.one * 16f;
-            // reflexo da lanterna no mar: faixa de brilho que tremula abaixo do farol
-            var refl = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            refl.name = "Brilho reflexo"; Object.DestroyImmediate(refl.GetComponent<Collider>());
-            var rr = refl.GetComponent<Renderer>(); rr.sharedMaterial = BeamMat("Reflexo do farol", true, 0.8f); rr.enabled = false;
-            refl.transform.SetParent(luz, false);   // dentro da luz: o NightLight acende e apaga junto
-            refl.transform.position = f.position + Vector3.up * 0.2f - pierDir * 14f;
-            refl.transform.localScale = new Vector3(5f, 4f, 1f);
+            // o reflexo e a faixa de luz na agua sao do shader do mar (_Farol, mandado pelo Drift)
         }
 
-        // Cone aberto ao longo de +z: ponta na lanterna, 60 m de alcance; uv.y = 0 na ponta, 1 no fim.
+        // Cone aberto ao longo de +z: ponta na lanterna, 150 m de alcance; uv.y = 0 na ponta, 1 no fim.
         static Mesh BeamCone()
         {
-            const int n = 14; const float len = 60f, r0 = 0.5f, r1 = 6f;
+            const int n = 24; const float len = 150f, r0 = 0.6f, r1 = 11f;
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var nm = new List<Vector3>(); var t = new List<int>();
             for (int i = 0; i <= n; i++)
             {

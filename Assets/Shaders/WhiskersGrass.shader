@@ -134,7 +134,7 @@ Shader "Whiskers/Grass"
                 inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
 
                 Light mainLight = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
-                half shadow = smoothstep(0.35h, 0.65h, mainLight.shadowAttenuation + (wash - 0.5h) * wc * 0.3h);
+                half shadow = smoothstep(0.15h, 0.85h, mainLight.shadowAttenuation + (wash - 0.5h) * wc * 0.3h);
                 half band = smoothstep(_RampThreshold - _RampSmooth, _RampThreshold + _RampSmooth, dot(N, mainLight.direction) * 0.5h + 0.5h);
                 half lit = band * shadow * mainLight.distanceAttenuation;
                 half3 color = albedo * mainLight.color * lerp(_ShadowColor.rgb, 1.0h, lit);

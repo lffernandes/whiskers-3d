@@ -928,6 +928,7 @@ namespace Whiskers.EditorTools
             Cyl(t, "Haste", ferro, new Vector3(0f, 1.65f, 0f), new Vector3(0.12f, 1.3f, 0.12f), true);
             Cyl(t, "Anel", ferro, new Vector3(0f, 2.95f, 0f), new Vector3(0.22f, 0.04f, 0.22f));
             Cyl(t, "Prato", ferro, new Vector3(0f, 3.04f, 0f), new Vector3(0.4f, 0.03f, 0.4f));
+            PostShadow(t);
             foreach (var (x, z) in new[] { (-0.17f, -0.17f), (0.17f, -0.17f), (-0.17f, 0.17f), (0.17f, 0.17f) })
                 Part(t, "Coluna", ferro, new Vector3(x, 3.33f, z), new Vector3(0.045f, 0.56f, 0.045f), false);
             // lampada apagada la dentro, vista pelo vidro de dia (a acesa "Brilho" cobre de noite)
@@ -975,6 +976,16 @@ namespace Whiskers.EditorTools
             var g = Box(name, m, pos, size);
             Object.DestroyImmediate(g.GetComponent<Collider>());
             return g;
+        }
+
+        // Sombra do poste numa forma so: a haste de 12 cm some no filtro, e base e colunas nem lancam (MarkStatic).
+        static void PostShadow(Transform poste)
+        {
+            const UnityEngine.Rendering.ShadowCastingMode only = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            var ferro = Mat("Pole", "#3E3B47");
+            poste.Find("Haste").GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Cyl(poste, "Sombra haste", ferro, new Vector3(0f, 1.52f, 0f), new Vector3(0.18f, 1.52f, 0.18f)).GetComponent<Renderer>().shadowCastingMode = only;
+            Part(poste, "Sombra lanterna", ferro, new Vector3(0f, 3.33f, 0f), new Vector3(0.36f, 0.6f, 0.36f), false).GetComponent<Renderer>().shadowCastingMode = only;
         }
 
         static GameObject Part(Transform root, string name, Material m, Vector3 local, Vector3 size, bool collider = true)

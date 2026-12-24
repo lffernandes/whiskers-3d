@@ -1,5 +1,5 @@
 // Luz do farol (aditiva). Modo feixe: cone que some com a distancia (uv.y) e e mais forte no miolo.
-// Modo halo: quadrado virado pra camera em volta da lanterna; cresce um pouco quando um feixe aponta pra camera.
+// Modo halo: brilho deitado virado pra camera, sem contorno redondo; estica quando um feixe aponta pra camera.
 Shader "Whiskers/Beam"
 {
     Properties
@@ -39,17 +39,17 @@ Shader "Whiskers/Beam"
                     float3 c = TransformObjectToWorld(float3(0, 0, 0));
                     float3 camR = UNITY_MATRIX_V[0].xyz, camU = UNITY_MATRIX_V[1].xyz;
                     float s = length(TransformObjectToWorldDir(float3(1, 0, 0), false));
-                    float3 ws = c + (camR * v.positionOS.x + camU * v.positionOS.y) * s;
+                    float3 ws = c + (camR * v.positionOS.x * 3.0 + camU * v.positionOS.y) * s;
                     float3 beam = normalize(TransformObjectToWorldDir(float3(0, 0, 1)));
                     float3 toCam = normalize(GetCameraPositionWS() - c);
                     float a = abs(dot(beam, toCam));
                     o.flash = pow(a, 24.0);
                 #else
                     float3 ws = TransformObjectToWorld(v.positionOS.xyz);
-                    // feixe de frente/costas pra camera: some (a boca do cone viraria um disco); o halo pisca no lugar
+                    // so some quase de frente, quando a camera ficaria dentro do cone
                     float3 axis = normalize(TransformObjectToWorldDir(float3(0, 0, 1)));
                     float3 toCam = normalize(GetCameraPositionWS() - TransformObjectToWorld(float3(0, 0, 0)));
-                    o.flash = 1.0 - smoothstep(0.45, 0.85, abs(dot(axis, toCam)));
+                    o.flash = 1.0 - smoothstep(0.86, 0.985, abs(dot(axis, toCam)));
                 #endif
                 o.posWS = ws;
                 o.positionCS = TransformWorldToHClip(ws);
@@ -63,12 +63,16 @@ Shader "Whiskers/Beam"
             {
                 half k;
                 #if defined(_HALO)
-                    float r = length(i.uv * 2.0 - 1.0);
-                    float w = saturate(1.0 - r); k = w * w * w * (0.12 + 0.22 * i.flash);   // cai ate zero na beira e nunca satura: clarao, nao disco
+                    // nevoa fraca + risco deitado de lente: um disco simetrico parecia uma bola colada no ceu
+                    float2 q = i.uv * 2.0 - 1.0;
+                    float beira = saturate(1.0 - dot(q, q)); beira *= beira;
+                    float nevoa = exp(-dot(q * float2(3.2, 4.5), q * float2(3.2, 4.5)));
+                    float risco = exp(-abs(q.x) * 4.0) * exp(-q.y * q.y * 900.0);
+                    k = beira * (nevoa * (0.05 + 0.07 * i.flash) + risco * (0.06 + 0.5 * i.flash));
                 #else
                     float3 Vd = normalize(GetCameraPositionWS() - i.posWS);
-                    half edge = pow(abs(dot(normalize(i.normalWS), Vd)), 1.6);   // borda do cone some, miolo forte
-                    k = pow(1.0 - i.uv.y, 1.8) * (1.0 - smoothstep(0.5, 0.95, i.uv.y)) * edge * 0.6 * i.flash;
+                    half edge = pow(abs(dot(normalize(i.normalWS), Vd)), 2.6);   // borda do cone some, miolo forte
+                    k = pow(saturate(1.0 - i.uv.y), 2.2) * edge * 0.6 * i.flash * smoothstep(8.0, 45.0, distance(GetCameraPositionWS(), i.posWS));   // saturate: na beira o MSAA passa de 1, pow de negativo = NaN e o bloom estourava a tela
                 #endif
                 half3 col = _Color.rgb * k * _Intensity;
                 col = MixFogColor(col, half3(0, 0, 0), i.fog);   // aditivo: a neblina apaga, nao pinta

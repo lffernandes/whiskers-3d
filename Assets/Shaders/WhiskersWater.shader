@@ -30,6 +30,7 @@ Shader "Whiskers/Water"
                 half _Sparkle, _Speed;
                 float _Width;
             CBUFFER_END
+            float4 _Farol, _FarolGiro;   // posicao da lanterna; direcao xz do feixe e aceso (w)
 
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float2 uv : TEXCOORD1; };
@@ -165,7 +166,22 @@ Shader "Whiskers/Water"
                 half edge = step(dm, breathe) * step(0.18 + dm * 0.9, bub);
                 half foam = max(crest, edge);
                 lit = lerp(lit, _Foam.rgb * (L.color * 0.8 + SampleSH(half3(0, 1, 0)) * 0.4), foam);
-                return half4(MixFog(lit, ComputeFogFactor(TransformWorldToHClip(p).z)), 1);
+                lit = MixFog(lit, ComputeFogFactor(TransformWorldToHClip(p).z));
+
+                // farol: faixa do feixe varrendo a agua e reflexo da lanterna quebrado nas ondas (depois da neblina, que apagava tudo)
+                if (_FarolGiro.w > 0.5)
+                {
+                    float2 df = p.xz - _Farol.xz; float lf = max(length(df), 1.0);
+                    float varre = pow(abs(dot(df / lf, _FarolGiro.xy)), 260.0) * smoothstep(15.0, 90.0, lf) * exp(-lf / 130.0) * smoothstep(0.012, 0.05, V.y);   // V.y: perto do horizonte a faixa virava um risco reto
+                    float2 dc = p.xz - _WorldSpaceCameraPos.xz, fc = _Farol.xz - _WorldSpaceCameraPos.xz;
+                    float lc = max(length(dc), 1.0), l0 = max(length(fc), 1.0);
+                    float lado = (dc.x * fc.y - dc.y * fc.x) / (lc * l0);
+                    float risca = smoothstep(0.35, 0.75, sin(log(lc) * 46.0 - t * 1.6 + sin(lado * 160.0 + t) * 1.3) * 0.5 + 0.5);
+                    float coluna = exp(-lado * lado * 2600.0) * step(0.0, dot(dc, fc)) * smoothstep(12.0, 70.0, lc) * (1.0 - smoothstep(l0 - 14.0, l0 - 6.0, lc));
+                    float vira = pow(abs(dot(fc / l0, _FarolGiro.xy)), 24.0);
+                    lit += half3(1.0, 0.78, 0.46) * (varre * (0.16 + 0.2 * band) * smoothstep(4.0, 60.0, lc) + coluna * risca * (0.10 + 0.22 * vira));
+                }
+                return half4(lit, 1);
             }
             ENDHLSL
         }

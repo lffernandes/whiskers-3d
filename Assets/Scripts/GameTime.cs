@@ -110,7 +110,9 @@ namespace Whiskers
             {
                 sun.color = Color.Lerp(Hex(a.sun), Hex(b.sun), k);
                 sun.intensity = Mathf.Lerp(a.intensity, b.intensity, k);
-                sun.transform.rotation = Quaternion.Slerp(Quaternion.Euler(a.pitch, a.yaw, 0f), Quaternion.Euler(b.pitch, b.yaw, 0f), k);
+                // girar a cada quadro desliza a grade do mapa de sombras e toda borda treme: so mexe quando juntou 0,25 grau
+                var turn = Quaternion.Slerp(Quaternion.Euler(a.pitch, a.yaw, 0f), Quaternion.Euler(b.pitch, b.yaw, 0f), k);
+                if (Quaternion.Angle(sun.transform.rotation, turn) > 0.25f) sun.transform.rotation = turn;
                 sun.shadowStrength = Mathf.Lerp(a.shadow, b.shadow, k);
             }
             RenderSettings.ambientLight = Color.Lerp(Hex(a.ambient), Hex(b.ambient), k);

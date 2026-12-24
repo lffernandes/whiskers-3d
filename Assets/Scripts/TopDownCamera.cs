@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Whiskers
 {
@@ -54,7 +53,6 @@ namespace Whiskers
                 kv.Key.GetPropertyBlock(mpb);
                 mpb.SetFloat(FadeId, 0f);
                 kv.Key.SetPropertyBlock(mpb);
-                kv.Key.shadowCastingMode = kv.Value.shadow;
             }
             fading.Clear();
         }
@@ -96,7 +94,7 @@ namespace Whiskers
         // horizonte ficam de fora pelo tamanho; construcoes com Interior ja somem sozinhas.
         // shortcut: lista fixa feita no Start; objeto criado depois nao entra (recolher quando houver mapa dinamico)
         readonly List<Renderer> candidates = new();
-        readonly Dictionary<Renderer, (Material[] opaque, Material[] faded, ShadowCastingMode shadow, float fade)> fading = new();
+        readonly Dictionary<Renderer, (Material[] opaque, Material[] faded, float fade)> fading = new();
         readonly List<Renderer> scratch = new();
         readonly HashSet<Renderer> hitNow = new();
         static readonly int FadeId = Shader.PropertyToID("_Fade");
@@ -108,6 +106,7 @@ namespace Whiskers
             foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude))
             {
                 var b = r.bounds;
+                if (r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue;   // so sombra, nao tapa nada
                 if (b.size.y < 1.6f || b.size.x > 25f || b.size.z > 25f) continue;
                 if (System.Array.TrueForAll(r.sharedMaterials, m => m == null || m.shader.name != "Whiskers/Toon")) continue;
                 if (r.GetComponentInParent<Interior>() != null || r.GetComponentInParent<Izzy>() != null) continue;
@@ -134,13 +133,13 @@ namespace Whiskers
                 if (!fading.ContainsKey(r))
                 {
                     var mats = r.sharedMaterials;   // arvore: tronco + folhas, todos somem juntos
-                    fading[r] = (mats, System.Array.ConvertAll(mats, m => m != null && m.shader.name == "Whiskers/Toon" ? Interior.TransparentOf(m) : m), r.shadowCastingMode, 0f);
+                    fading[r] = (mats, System.Array.ConvertAll(mats, m => m != null && m.shader.name == "Whiskers/Toon" ? Interior.TransparentOf(m) : m), 0f);
                 }
             scratch.Clear();
             scratch.AddRange(fading.Keys);
             foreach (var r in scratch)
             {
-                var (opaque, faded, shadow, f) = fading[r];
+                var (opaque, faded, f) = fading[r];
                 float goal = hitNow.Contains(r) ? occludedFade : 0f;
                 f = Mathf.MoveTowards(f, goal, occlusionFadeSpeed * dt);
                 float eased = f * f * (3f - 2f * f);
@@ -148,9 +147,9 @@ namespace Whiskers
                 r.GetPropertyBlock(mpb);
                 mpb.SetFloat(FadeId, eased);
                 r.SetPropertyBlock(mpb);
-                r.shadowCastingMode = eased > 0.3f ? ShadowCastingMode.Off : shadow;
+                // a sombra fica: o objeto continua ali, e ela sumindo chamava mais atencao que ele
                 if (f <= 0f) fading.Remove(r);
-                else fading[r] = (opaque, faded, shadow, f);
+                else fading[r] = (opaque, faded, f);
             }
         }
     }
