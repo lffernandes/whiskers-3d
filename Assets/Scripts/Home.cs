@@ -3,7 +3,7 @@ using UnityEngine.UIElements;
 
 namespace Whiskers
 {
-    // Cama da Izzy: dormir passa um periodo (manha, tarde, noite; da noite pra manha vira o dia), sempre perguntando antes.
+    // Cama da Izzy: dormir leva sempre pra manha do dia seguinte, perguntando antes.
     // A coreografia (sentar, escurecer, acordar ao lado da cama) e do Interactions; aqui ficam a pergunta e a cortina escura.
     // Este ponto fica no chao ao lado da cama, com o +z virado pra fora dela.
     public class Home : Spot
@@ -20,14 +20,12 @@ namespace Whiskers
 
         protected override (string, string)? Offer => ("bedtime", "Dormir");
 
-        static string Next(GameTime.Period p) => p switch { GameTime.Period.Manha => "à tarde", GameTime.Period.Tarde => "à noite", _ => "de manhã" };
-
         public override void Use()
         {
             var now = GameTime.Instance;
             izzy.Frozen = true;
-            string wake = Next(now.Current), day = now.Current == GameTime.Period.Noite ? $"{GameTime.WeekDay(now.Day + 1)}, dia {now.Day + 1}" : $"{GameTime.WeekDay(now.Day)}, dia {now.Day}";
-            Ui.Confirm("bedtime", $"Dormir e acordar {wake}?", $"Agora é {GameTime.Name(now.Current).ToLower()}. A Izzy acorda no começo do próximo período ({day}).", "Dormir", "Agora não",
+            int day = now.Day + 1;
+            Ui.Confirm("bedtime", $"Dormir até amanhã?", $"Agora é {GameTime.Name(now.Current).ToLower()}. A Izzy acorda de manhã, no dia seguinte ({GameTime.WeekDay(day)}, dia {day}).", "Dormir", "Agora não",
                        () => { izzy.Frozen = false; Sleep(); }, () => izzy.Frozen = false);
         }
 
@@ -51,11 +49,10 @@ namespace Whiskers
             Ui.Show(dark, k > 0.001f);
         }
 
-        /// <summary>Um periodo so, mesmo que o relogio tenha virado sozinho enquanto ela se deitava.</summary>
-        internal void Advance(GameTime.Period from)
+        internal void NextMorning()
         {
             var t = GameTime.Instance;
-            if (t.Current == from) t.Advance();   // grava o jogo (PeriodChanged)
+            t.NextMorning();   // grava o jogo (PeriodChanged)
             Dark(1f);
             when.text = $"{GameTime.WeekDay(t.Day)}, {GameTime.Name(t.Current).ToLower()}";
         }

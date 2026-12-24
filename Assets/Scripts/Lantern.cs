@@ -30,7 +30,7 @@ namespace Whiskers
         // Amanhecer = Izzy dormiu (na porta ou cansada): bateria carregada de novo.
         void OnPeriod(GameTime.Period p)
         {
-            if (p == GameTime.Period.Manha && GameTime.Instance != null && GameTime.Instance.Progress == 0f) Battery = 100f;   // progresso > 0: save carregado no meio da manha
+            if (p == GameTime.Period.Manha && GameTime.Instance != null && GameTime.Instance.Turned) Battery = 100f;   // abrir o jogo salvo de manha nao recarrega
         }
 
         public void Write(SaveData d) => d.battery = Battery;

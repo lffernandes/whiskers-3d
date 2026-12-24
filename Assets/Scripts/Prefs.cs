@@ -13,7 +13,7 @@ namespace Whiskers
         public bool speakerName = true, autoAdvance, highContrast;
         public int textSpeed = 1;                           // indice em Prefs.CharsPerSecond
         public int sensitivity = 100;                       // % da camera
-        public bool invertY, cameraSway = true, reduceMotion, calmClock, hintsAlways;
+        public bool invertY, cameraSway = true, reduceMotion, hintsAlways;
         public bool runToggle, crouchToggle, careToggle;    // alternar em vez de segurar
         public int volume = 100, music = 100, effects = 100, ambience = 100;
         public bool welcomed;                               // ja viu as opcoes da primeira vez

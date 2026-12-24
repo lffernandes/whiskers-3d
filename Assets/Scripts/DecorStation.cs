@@ -61,7 +61,7 @@ namespace Whiskers
             if (!Decor.Instance.Pick(id, k))
             {
                 int n = Decor.Missing(o);
-                note.text = $"{o.name}: devolva mais {n} {(n == 1 ? "gato" : "gatos")} ao dono para liberar.";
+                note.text = $"{o.name}: devolva mais {n} {(n == 1 ? "gato" : "gatos")} {(n == 1 ? "ao tutor" : "aos tutores")} para liberar.";
                 return;
             }
             note.text = $"{o.name}: pronto!";

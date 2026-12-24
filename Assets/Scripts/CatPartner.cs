@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace Whiskers
 {
     // O lado do gato em qualquer interacao com a Izzy, igual pra gato de rua (StreetCat) e de casa (HouseCat).
-    // Nao guarda confianca nem estado proprio: pergunta e devolve pra quem ja e dono (StreetCat, HouseCat).
+    // Nao guarda confianca nem estado proprio: pergunta e devolve pra quem ja guarda (StreetCat, HouseCat).
     // Enquanto Engaged, a vida normal do gato para e so quem engatou mexe nele.
     public class CatPartner : MonoBehaviour
     {

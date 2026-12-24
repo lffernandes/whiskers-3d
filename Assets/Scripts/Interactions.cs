@@ -490,11 +490,10 @@ namespace Whiskers
             izzy.ActGoal = null;
         }
 
-        // Senta na beira da cama, a luz apaga, passa um periodo, ela levanta. No escuro ninguem ve o corpo dela atravessar o tempo.
+        // Senta na beira da cama, a luz apaga, chega a manha seguinte, ela levanta. No escuro ninguem ve o corpo dela atravessar o tempo.
         IEnumerator SleepFlow(Home bed)
         {
             var side = bed.transform;
-            var from = GameTime.Instance.Current;
             var cc = GetComponent<CharacterController>();
             if (bed.bed != null) Physics.IgnoreCollision(cc, bed.bed, true);
             canWalkAway = false;
@@ -511,7 +510,7 @@ namespace Whiskers
                 yield return Wait(0.4f);
                 for (float t = 0f; t < 1f; t += Time.deltaTime * 1.1f) { bed.Dark(Mathf.SmoothStep(0f, 1f, t)); yield return null; }
                 State = Phase.EmAndamento;
-                bed.Advance(from);
+                bed.NextMorning();
                 yield return Wait(1.5f);
                 face.Show(Mood.Feliz, 3f);
                 for (float t = 0f; t < 1f; t += Time.deltaTime * 0.8f) { bed.Dark(1f - Mathf.SmoothStep(0f, 1f, t)); yield return null; }

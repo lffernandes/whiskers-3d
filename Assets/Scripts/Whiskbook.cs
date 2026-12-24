@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace Whiskers
 {
     // Celular + app Whiskbook (GDD §8.1 passo 5, §8.2 regra 3, §15.1). Q / Y abre e fecha.
-    // Feed com pedidos de donos; postar uma foto do album: o dono so reconhece o proprio gato
+    // Feed com pedidos de tutores; postar uma foto do album: o tutor so reconhece o proprio gato
     // em foto boa (nota >= PhotoMode.GoodPhoto). Reconhecido = pronto pra Entregar.
     // Tela inicial com apps: Whiskbook (feed), Pedidos, Fotos (publicar) e Mochila.
     public class Whiskbook : MonoBehaviour
@@ -14,7 +14,7 @@ namespace Whiskers
 
         public class Request
         {
-            public string owner, catName, text;
+            public string tutor, catId, catName, text;   // catId = StreetCat.id
             public RequestState state;
         }
 
@@ -24,13 +24,29 @@ namespace Whiskers
 
         public readonly List<Request> Requests = new List<Request>
         {
-            new Request { owner = "Dona Cida", catName = "Mel", text = "Alguém viu a Mel? Gata laranja, mansinha, sumiu perto da rua das casas. Tô desesperada :(" },
+            new Request { tutor = "Dona Cida", catId = "mel", catName = "Mel", text = "Alguém viu a Mel? Gata laranja, mansinha, sumiu perto da rua das casas. Tô desesperada :(" },
         };
         public readonly List<Post> Feed = new List<Post>();
         public bool Open { get; private set; }
         public string App { get; private set; } = "home";
 
         public Request Find(string catName) => Requests.Find(r => r.catName == catName);
+
+        /// <summary>Pronto pra levar: o tutor reconheceu a foto, ou o gato certo ja esta na caixa.</summary>
+        public static bool Active(Request r) => r != null && (r.state == RequestState.Recognized || r.state == RequestState.Open && Carrying(r));
+        static bool Carrying(Request r) => StreetCat.Carried() is { } c && c.id == r.catId;
+
+        /// <summary>O que falta fazer por este pedido, de onde quer que ela esteja (HUD e diario). Nulo = nada pendente.</summary>
+        public static (string title, string step)? Goal(Request r)
+        {
+            if (r.state == RequestState.Delivered) return null;
+            if (!Active(r)) return ($"Encontrar a {r.catName}", $"{r.tutor} está procurando a {r.catName}. {r.text}");
+            return ($"Levar a {r.catName} até a {r.tutor}",
+                GameTime.Instance.Current == GameTime.Period.Noite ? "As entregas voltam de manhã."
+                : !Carrying(r) ? Controls.Fill($"Coloque a {r.catName} na caixa: agache por perto com {{Crouch}} para ganhar confiança.")
+                : Worlds.Here?.scene == Worlds.City ? "A casa dela está marcada no caminho."
+                : "Ela mora na cidade. Fale com ela para entregar.");
+        }
 
         public void AddPost(string author, string text)
         {
@@ -46,7 +62,7 @@ namespace Whiskers
         void Awake()
         {
             izzy = GetComponent<Izzy>();
-            foreach (var r in Requests) Feed.Add(new Post { author = r.owner, text = r.text });
+            foreach (var r in Requests) Feed.Add(new Post { author = r.tutor, text = r.text });
         }
 
         void Update()
@@ -55,15 +71,15 @@ namespace Whiskers
             else if (Controls.Journal.WasPressedThisFrame() && !Dialogue.IsOpen) { if (Open && App == "diario") SetOpen(false); else if (Open || !izzy.Busy) OpenAt("diario"); }
             if (Open && App == "diario") { if (Controls.TabNext.WasPressedThisFrame()) Page((page + 1) % 3); else if (Controls.TabPrevious.WasPressedThisFrame()) Page((page + 2) % 3); }
 
-            // Resposta do dono chega depois de um tempo, como notificacao (GDD §7.1 feedback 2).
+            // Resposta do tutor chega depois de um tempo, como notificacao (GDD §7.1 feedback 2).
             for (int i = pending.Count - 1; i >= 0; i--)
             {
                 if (Time.time < pending[i].at) continue;
                 var (_, req, reply, recognized) = pending[i];
                 pending.RemoveAt(i);
                 if (recognized && req.state == RequestState.Open) req.state = RequestState.Recognized;
-                AddPost(req.owner, reply);
-                Debug.Log($"[Whiskbook] {req.owner} -> {req.state}: {reply}");
+                AddPost(req.tutor, reply);
+                Debug.Log($"[Whiskbook] {req.tutor} -> {req.state}: {reply}");
             }
         }
 
@@ -93,7 +109,7 @@ namespace Whiskers
             foreach (var req in Requests)
             {
                 if (req.state != RequestState.Open || photo.catName != req.catName) continue;
-                // Gato sujo/ferido na foto: dona nao tem certeza (GDD §8.1: Tratar vem antes de Fotografar).
+                // Gato sujo/ferido na foto: a tutora nao tem certeza (GDD §8.1: Tratar vem antes de Fotografar).
                 bool good = photo.score >= PhotoMode.GoodPhoto && photo.catHealthy;
                 string reply = photo.score >= PhotoMode.GoodPhoto && !photo.catHealthy
                     ? $"Parece a {req.catName}... mas ela tá tão judiada que nem tenho certeza. Cuida dela e manda outra foto?"
@@ -127,7 +143,7 @@ namespace Whiskers
             {
                 int i = d.requests.FindIndex(s => s.cat == r.catName);
                 if (i >= 0) r.state = d.requests[i].state;
-                else Feed.Add(new Post { author = r.owner, text = r.text });   // pedido novo, que nao existia nesse save
+                else Feed.Add(new Post { author = r.tutor, text = r.text });   // pedido novo, que nao existia nesse save
             }
             foreach (var s in d.replies)
                 if (Find(s.cat) is { } req) pending.Add((Time.time + s.wait, req, s.text, s.recognized));
@@ -221,8 +237,8 @@ namespace Whiskers
                     {
                         var card = Card(body);
                         var h = Ui.El("post__head", card);
-                        Ui.Text(r.owner.Substring(0, 1), "avatar", h);
-                        Ui.Text($"{r.owner} procura a {r.catName}", "strong grow", h);
+                        Ui.Text(r.tutor.Substring(0, 1), "avatar", h);
+                        Ui.Text($"{r.tutor} procura a {r.catName}", "strong grow", h);
                         Ui.Text(r.text, "caption", card);
                         var chip = r.state == RequestState.Open ? Ui.Chip("schedule", "Procurando", "chip--lilac", card)
                                  : r.state == RequestState.Recognized ? Ui.Chip("home", $"Levar a {r.catName} até a casa dela", "chip--honey", card)
@@ -275,9 +291,9 @@ namespace Whiskers
             if (page == 0)
             {
                 bool any = false;
-                foreach (var o in FindObjectsByType<Owner>())
+                foreach (var r in Requests)
                 {
-                    if (o.Goal is not { } g) continue;
+                    if (Goal(r) is not { } g) continue;
                     any = true;
                     var c = Card(body);
                     Ui.Text(g.title, "strong", c); Ui.Text(g.step, "body", c);
@@ -292,8 +308,8 @@ namespace Whiskers
                     var c = Card(body);
                     Ui.Text(cat.catName, "title", c);
                     var r = Find(cat.catName);
-                    if (cat.CurrentState == StreetCat.State.Delivered) { Ui.Text($"Voltou para casa{(r != null ? $", com {r.owner}" : "")}.", "body", c); continue; }
-                    Ui.Text(r != null ? $"{r.owner} está procurando." : "Gato de rua. Ninguém procurou ainda.", "body", c);
+                    if (cat.CurrentState == StreetCat.State.Delivered) { Ui.Text($"Voltou para casa{(r != null ? $", com {r.tutor}" : "")}.", "body", c); continue; }
+                    Ui.Text(r != null ? $"{r.tutor} está procurando." : "Gato de rua. Ninguém procurou ainda.", "body", c);
                     var tags = Ui.El("row wrap", c);
                     Ui.Chip("favorite", cat.TrustWord, "", tags);
                     Ui.Chip("healing", cat.HealthLabel, cat.Healthy ? "chip--leaf" : "chip--rose", tags);

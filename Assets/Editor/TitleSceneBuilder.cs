@@ -9,7 +9,7 @@ namespace Whiskers.EditorTools
     [InitializeOnLoad]
     public static class TitleSceneBuilder
     {
-        const string Title = "Assets/Scenes/Titulo.unity", Game = "Assets/Scenes/Greybox_Rua.unity", Images = "Assets/UI/Resources/Titulo";
+        const string Title = "Assets/Scenes/Titulo.unity", Game = "Assets/Scenes/Greybox_Rua.unity", Forest = "Assets/Scenes/Floresta.unity", City = "Assets/Scenes/Cidade.unity", Images = "Assets/UI/Resources/Titulo";
         const string Pref = "Whiskers.PlayPeloTitulo", Item = "Whiskers/Play abre na tela inicial";
 
         static TitleSceneBuilder() => EditorApplication.delayCall += Apply;
@@ -18,7 +18,7 @@ namespace Whiskers.EditorTools
         [MenuItem(Item)] static void Flip() { EditorPrefs.SetBool(Pref, !EditorPrefs.GetBool(Pref, true)); Apply(); }
         [MenuItem(Item, true)] static bool Check() { Menu.SetChecked(Item, EditorPrefs.GetBool(Pref, true)); return !Application.isPlaying; }
 
-        public static void List() => EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Title, true), new EditorBuildSettingsScene(Game, true) };
+        public static void List() => EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Title, true), new EditorBuildSettingsScene(Game, true), new EditorBuildSettingsScene(Forest, true), new EditorBuildSettingsScene(City, true) };
 
         [MenuItem("Whiskers/Build Tela Inicial")]
         public static void Build()

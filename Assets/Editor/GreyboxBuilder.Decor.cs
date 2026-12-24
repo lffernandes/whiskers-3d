@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Whiskers.EditorTools
 {
     // O que da pra escolher na casa e na praca (Decor). So cores da paleta e texturas que o projeto ja tinha.
-    // level = gatos devolvidos ao dono pra liberar (os mesmos da casa que evolui, HomeUpgrades).
+    // level = gatos devolvidos ao tutor pra liberar (os mesmos da casa que evolui, HomeUpgrades).
     public static partial class GreyboxBuilder
     {
         static Decor.Option Opt(string name, int level, string hex, string tex = null, float scale = 0.5f, float strength = 0.7f, GameObject thing = null)

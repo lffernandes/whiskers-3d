@@ -10,7 +10,7 @@ namespace Whiskers
     public class SaveData
     {
         [Serializable] public struct Amount { public string id; public int n; }
-        [Serializable] public struct Cat { public string name; public StreetCat.State state; public float trust; public bool dirty, hurt, sick; public Dirt dirt; public Injury injury; public Vector3 pos; }   // hurt: so leitura de save antigo; dirty sem dirt: sujeira de antes dos niveis
+        [Serializable] public struct Cat { public string id, name; public StreetCat.State state; public float trust; public bool dirty, hurt, sick; public Dirt dirt; public Injury injury; public Vector3 pos; }   // hurt: so leitura de save antigo; dirty sem dirt: sujeira de antes dos niveis
         [Serializable] public struct Request { public string cat; public Whiskbook.RequestState state; }
         [Serializable] public struct Post { public string author, text; public int photo; }
         [Serializable] public struct Reply { public string cat, text; public bool recognized; public float wait; }
@@ -21,7 +21,8 @@ namespace Whiskers
         public int version;
         public int day;
         public GameTime.Period period;
-        public float progress;   // fracao do periodo (0-1): mudar a duracao do dia nao estraga o save
+        public string outing;    // cena da saida ativa (vazio = na ilha): continuar reabre la, na mesma hora
+        public bool returned;    // acabou de encerrar uma saida: a ilha conta que o periodo passou
         public int money;
         public string quick;
         public bool boxTaught;
@@ -40,7 +41,7 @@ namespace Whiskers
         public List<Journal.Line> talks = new();
     }
 
-    // Save unico e automatico: grava a cada troca de periodo (dormir inclusive), ao sair e ao minimizar no celular.
+    // Save unico e automatico: grava ao dormir, ao viajar, ao abrir cada lugar, ao sair e ao minimizar no celular.
     // Cada sistema sabe gravar e ler a sua parte (Write/Read). A Izzy sempre recomeca no ponto inicial da cena:
     // guardar a posicao dela poderia prende-la numa parede quando o mapa mudar.
     public class SaveGame : MonoBehaviour
@@ -51,6 +52,9 @@ namespace Whiskers
 
         Izzy izzy;
         bool pending, erase;
+        SaveData home;   // o que veio do arquivo: fora da ilha, a casa e os gatos seguem como estavam
+        bool left;       // ja gravou e esta indo pra outra cena: gravar daqui desfaria a viagem
+        string Here => izzy.gameObject.scene.name;
 
         // Depois dos Awake e antes dos Start: os sistemas ja comecam com o estado carregado.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -74,8 +78,10 @@ namespace Whiskers
         {
             if (Loading.Busy) return;   // confirmacao repetida
             choice = fresh ? Choice.New : Choice.Continue;
-            Debug.Log($"[Save] {choice}: abrindo {Game}");
-            Loading.Go(Game);
+            var outing = fresh ? null : Peek()?.outing;
+            string scene = !string.IsNullOrEmpty(outing) && Application.CanStreamedLevelBeLoaded(outing) ? outing : Game;
+            Debug.Log($"[Save] {choice}: abrindo {scene}");
+            Loading.Go(scene);
         }
         public static void Again() => Enter(choice == Choice.New);
 
@@ -162,7 +168,19 @@ namespace Whiskers
             Loading.Go(Title);
         }
 
-        public bool Save()
+        /// <summary>Viaja: grava ja com o destino (e com o periodo, se encerra a saida) e so entao troca de cena. Falso = nao gravou, nada mudou.</summary>
+        public bool Leave(string scene)
+        {
+            if (left || Loading.Busy || !Save(scene)) return false;
+            left = true; pending = false;
+            choice = Choice.Continue;
+            Loading.Go(scene);
+            return true;
+        }
+
+        public bool Save() => left || Save(Here);
+
+        bool Save(string to)
         {
             var d = new SaveData { version = Version };
             GameTime.Instance.Write(d);
@@ -176,6 +194,7 @@ namespace Whiskers
             foreach (var c in FindObjectsByType<StreetCat>(FindObjectsInactive.Include)) c.Write(d);
             var inside = CatPartner.InCarrier;
             d.boxedHouseCat = inside != null && inside.House != null ? inside.name : null;
+            Stamp(d, Here, to, home);
             try
             {
                 // Grava ao lado e troca: queda no meio da escrita nao perde o save anterior.
@@ -188,6 +207,18 @@ namespace Whiskers
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogError($"[Save] {e.Message}"); return false; }
         }
 
+        /// <summary>Marca no arquivo onde ela fica. So encerrar a saida (de fora pra ilha) passa o periodo, e no mesmo arquivo que diz
+        /// que ela voltou: nao da pra gastar dois nem voltar sem gastar.</summary>
+        public static void Stamp(SaveData d, string from, string to, SaveData home)
+        {
+            d.outing = to == Game ? null : to;
+            if (from == Game) return;
+            if (to == Game) { (d.day, d.period) = GameTime.After(d.day, d.period); d.returned = true; }
+            if (home == null) return;   // Play direto na cena, sem jogo salvo
+            d.decor = home.decor; d.boxedHouseCat = home.boxedHouseCat;
+            foreach (var c in home.cats) if (!d.cats.Exists(o => string.IsNullOrEmpty(c.id) ? o.name == c.name : o.id == c.id)) d.cats.Add(c);   // quem ficou na ilha
+        }
+
         bool Load()
         {
             var d = Parse(FilePath);
@@ -198,6 +229,12 @@ namespace Whiskers
                 Ui.Toast("inventory_2", "O último jogo salvo não abriu. Continuei da cópia anterior.");
             }
             if (d == null) return false;
+            home = d;
+            if (d.returned)
+            {
+                Ui.Layer("toasts"); Ui.HoldToasts = true;   // espera o papel sair
+                Ui.Toast(d.period == GameTime.Period.Noite ? "dark_mode" : d.period == GameTime.Period.Tarde ? "wb_twilight" : "light_mode", $"A saída terminou. Agora é {GameTime.Name(d.period).ToLower()}.");
+            }
             GameTime.Instance.Read(d);
             izzy.GetComponent<Inventory>().Read(d);
             izzy.GetComponent<Lantern>().Read(d);

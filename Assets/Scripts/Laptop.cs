@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 namespace Whiskers
 {
-    // Notebook da sala: escolher pra onde viajar. As regras sao do Worlds.
+    // Notebook da sala e placa dos lugares de saida: a mesma tela pra escolher pra onde viajar. As regras sao do Worlds.
     public class Laptop : Spot
     {
         Ui.Screen screen;
@@ -35,14 +35,14 @@ namespace Whiskers
             Button first = null;
             foreach (var w in Worlds.All)
             {
-                bool open = w.Open, at = open && w.scene == here;
+                bool open = w.Open, at = open && w.scene == here, wait = open && !at && Worlds.Blocked(w) != null;   // o motivo ja aparece no cartao
                 var b = Ui.Btn(null, null, () => Pick(w), "card shop-row world", screen.body);
                 first ??= b;
                 Ui.Icon(open ? "location_on" : "close", open ? "icon--terracotta" : "icon--lilac", b);
                 var col = Ui.El("grow", b);
                 Ui.Text(open ? w.name : "???", "strong", col);
-                Ui.Text(open ? w.about : "Ainda não descoberto", "caption", col);
-                Ui.Chip(at ? "check" : open ? "flag" : "schedule", at ? "Você está aqui" : open ? "Disponível" : "Bloqueado", at ? "chip--leaf" : open ? "chip--honey" : "chip--lilac", b);
+                Ui.Text(wait ? Worlds.Blocked(w) : open ? w.about : "Ainda não descoberto", "caption", col);
+                Ui.Chip(at ? "check" : open && !wait ? "flag" : "schedule", at ? "Você está aqui" : wait ? "Agora não" : open ? "Disponível" : "Bloqueado", at ? "chip--leaf" : open && !wait ? "chip--honey" : "chip--lilac", b);
                 b.EnableInClassList("slot--selected", at);
             }
             first.schedule.Execute(() => first.Focus());
@@ -50,9 +50,15 @@ namespace Whiskers
 
         void Pick(Worlds.World w)
         {
-            string why = Worlds.Blocked(w, SceneManager.GetActiveScene().name, Loading.Busy);
+            string why = Worlds.Blocked(w);
             if (why != null) { note.text = why; return; }
-            Ui.Confirm("location_on", $"Viajar para {w.name}?", "O jogo é salvo antes de sair.", "Viajar", "Agora não", () => { if (Worlds.Travel(w)) screen.Show(false); });
+            string home = GameTime.When(GameTime.After(1, GameTime.Instance.Current).period);
+            bool away = Worlds.Here is { outing: true };
+            var (title, text, yes, no) = !w.outing
+                ? ("Encerrar a saída?", $"A Izzy volta para a ilha e chega {home}, mesmo que tenha acabado de sair. O que ela fez aqui fica guardado.", "Voltar para a ilha", "Continuar aqui")
+                : away ? ($"Ir para a {w.name}?", "É a mesma saída: o período não muda.", "Ir", "Agora não")
+                : ($"Sair para a {w.name}?", $"O tempo não passa durante a saída. Só voltar para a ilha encerra: a Izzy chega {home}.", "Sair", "Agora não");
+            Ui.Confirm(w.outing ? "location_on" : "home", title, text, yes, no, () => { if (Worlds.Travel(w)) screen.Show(false); });
         }
     }
 }

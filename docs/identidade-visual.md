@@ -17,7 +17,7 @@ coleira amarela com pingente de novelo vermelho.**
   dos gatos dela, presilha de flor, chaveiro de novelo na mochila. Onde tem
   amarelo, tem o cuidado dela.
 - **Vermelho = o vínculo.** Cabelo, cachecol, fio de lã, pingente, coração,
-  caminho até a casa do dono, costura da foto no Whiskbook. Onde tem
+  caminho até a casa do tutor, costura da foto no Whiskbook. Onde tem
   vermelho, tem ligação entre alguém e um gato.
 - O resto é quente e desbotado: hora dourada permanente, sombra lilás,
   parede caiada, terracota. Amarelo e vermelho não brigam porque cada um
@@ -27,7 +27,7 @@ coleira amarela com pingente de novelo vermelho.**
 
 Tudo que importa é ligado por um fio vermelho: cabelo e cachecol da Izzy,
 novelo do gato, linha costurando a foto polaroid no Whiskbook, caminho no
-mapa até a casa do dono, fio pintado na parede da casa dela terminando numa
+mapa até a casa do tutor, fio pintado na parede da casa dela terminando numa
 patinha ao lado da porta.
 
 Significado verificado (2026-12-18): positivo em toda cultura onde aparece

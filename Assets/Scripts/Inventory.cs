@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Whiskers
 {
     // Regras do inventario e do dinheiro da Izzy; a tela e o BagScreen.
-    // Inventario e dinheiro da Izzy (GDD §15.1 Tab = inventario, R = item rapido; §9.3 dinheiro do dono).
+    // Inventario e dinheiro da Izzy (GDD §15.1 Tab = inventario, R = item rapido; §9.3 dinheiro do tutor).
     // Item rapido: comida e brinquedos, perto de um gato, comecam a mesma acao da roda (Interactions).
     // Item em uso numa acao fica reservado: continua sendo dela (Owned), mas nao da pra usar de novo (Count).
     public class Inventory : MonoBehaviour
@@ -140,7 +140,7 @@ namespace Whiskers
 
         public void Read(SaveData d)
         {
-            Money = d.money; Quick = d.quick; taught = d.boxTaught; equipped = d.boxEquipped;
+            Money = d.money; Quick = d.quick; taught = d.boxTaught; equipped = d.boxEquipped; loaded = true;
             inUse.Clear();
             counts.Clear();
             wear.Clear();
@@ -162,10 +162,11 @@ namespace Whiskers
             if (Controls.QuickItem.WasPressedThisFrame()) UseQuick();
         }
 
+        bool loaded;   // jogo que continua (ou viagem) nao repete a licao
         void Start()
         {
             // Primeira licao: a caixa ja vem gasta (GDD: ensinar jogando, sem tela de tutorial).
-            if (!taught) Notify($"Sua caixa de transporte está pela metade: {UsesLeft("caixa")}/{Max} usos. Cada gato que entra nela gasta 1.", "inventory_2");
+            if (!taught && !loaded) Notify($"Sua caixa de transporte está pela metade: {UsesLeft("caixa")}/{Max} usos. Cada gato que entra nela gasta 1.", "inventory_2");
         }
 
         void LateUpdate() { if (carrierModel != null && carrierModel.activeSelf != BoxEquipped) carrierModel.SetActive(BoxEquipped); }

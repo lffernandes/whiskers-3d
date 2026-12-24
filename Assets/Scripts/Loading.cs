@@ -92,8 +92,9 @@ namespace Whiskers
             Ui.Fade(cover, false);
             leaving = false;
             yield return new WaitForSecondsRealtime(FadeTime);
-            Application.runInBackground = SceneManager.GetActiveScene().name == SaveGame.Title;   // na cidade, sem foco o dia nao passa
+            Application.runInBackground = SceneManager.GetActiveScene().name == SaveGame.Title;   // jogando sem foco, tudo espera
             Busy = false;   // so agora os comandos voltam
+            cover = null;   // daqui pra frente o OnDestroy nao mexe em nada: outra viagem pode comecar neste mesmo quadro
             Destroy(gameObject);
         }
 
@@ -105,7 +106,7 @@ namespace Whiskers
             {
                 Debug.LogError($"[Loading] Cena {scene} fora do build: rode Whiskers/Build Tela Inicial.");
                 Trouble = scene == SaveGame.Title ? ("Não consegui voltar ao menu", "O jogo já está salvo. Você pode tentar de novo ou continuar jogando.")
-                    : ("Não consegui abrir a cidade", "O jogo salvo não foi alterado. Tente de novo; se continuar, reinstale o jogo.");
+                    : ("Não consegui abrir este lugar", "O jogo salvo não foi alterado. Tente de novo; se continuar, reinstale o jogo.");
                 yield break;
             }
             op.allowSceneActivation = false;
@@ -114,7 +115,7 @@ namespace Whiskers
             bool city = scene == SaveGame.Game;
             if (city && activation > 0.3f) ShowKitten();   // ligar a cidade vai demorar: o gatinho entra antes
             while (kitten && (Time.realtimeSinceStartup - kittenAt < 0.5f || city && shown < 0.9f)) yield return null;
-            if (city) waiting = "Arrumando a cidade";      // lida, falta ligar: espera em 90%
+            if (city) waiting = "Arrumando a ilha";      // lida, falta ligar: espera em 90%
             yield return null;
             float began = Time.realtimeSinceStartup;
             op.allowSceneActivation = true;

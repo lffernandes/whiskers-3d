@@ -14,7 +14,12 @@ namespace Whiskers
         public enum State { Idle, Alert, Captured, Delivered }
         public enum Temperament { Calm, Curious }
 
+        [Tooltip("Identidade unica do gato: nome e aparencia podem repetir.")]
+        public string id;
         public string catName = "Gato de rua";
+        [Tooltip("Copia dele num lugar de saida: so aparece se a Izzy chegar com ele na caixa. Solto la, volta pra onde foi visto por ultimo na ilha.")]
+        public bool visitor;
+        Vector3 spot;   // ultimo lugar dele na ilha
         public Temperament temperament = Temperament.Calm;
         public float detectionRadius = 4f;
         public float trustRange = 2.5f;
@@ -91,14 +96,14 @@ namespace Whiskers
 
         Transform newHome;
 
-        // Entrega (GDD §8.1 passo 6): vai ate o dono e some "pra dentro de casa".
-        public void HandOver(Transform owner)
+        // Entrega (GDD §8.1 passo 6): vai ate o tutor e some "pra dentro de casa".
+        public void HandOver(Transform tutor)
         {
             StartCoroutine(JumpOut());
-            newHome = owner;
+            newHome = tutor;
             walkingHome = 0f;
             CurrentState = State.Delivered;
-            Say($"*{catName} reconheceu a dona!*", 2.5f);
+            Say($"*{catName} reconheceu a tutora!*", 2.5f);
         }
 
         void TickDelivered(float dt)
@@ -172,22 +177,26 @@ namespace Whiskers
 
         public void Say(string text, float seconds) { floatText = text; floatUntil = Time.time + seconds; }
 
-        public void Write(SaveData d) => d.cats.Add(new SaveData.Cat { name = catName, state = CurrentState, trust = Trust, dirty = dirty, dirt = dirt, injury = injury, sick = sick, pos = transform.position });
+        public void Write(SaveData d) => d.cats.Add(new SaveData.Cat { id = id, name = catName, state = CurrentState, trust = Trust, dirty = dirty, dirt = dirt, injury = injury, sick = sick, pos = visitor ? spot : transform.position });
 
         public void Read(SaveData d)
         {
-            int i = d.cats.FindIndex(c => c.name == catName);
+            int i = d.cats.FindIndex(c => string.IsNullOrEmpty(c.id) ? c.name == catName : c.id == id);   // save antigo so tem o nome
             if (i < 0) return;   // gato novo, que nao existia nesse save
             var s = d.cats[i];
             Trust = s.trust; dirt = s.dirt > Dirt.Limpo ? s.dirt : s.dirty ? Dirt.Pesada : Dirt.Limpo; sick = s.sick;
             injury = s.injury > Injury.Nenhum ? s.injury : s.hurt ? Injury.Leve : Injury.Nenhum;   // save de antes dos niveis so tinha "hurt"
-            transform.position = s.pos;
+            if (visitor) spot = s.pos; else transform.position = s.pos;
             CurrentState = s.state;
-            if (s.state == State.Delivered) gameObject.SetActive(false);   // ja mora com a dona
+            if (s.state == State.Delivered || visitor && s.state != State.Captured) gameObject.SetActive(false);   // ja mora com a tutora
         }
 
         void Awake() { renderers = GetComponentsInChildren<Renderer>(); body = GetComponent<CatBody>(); }
-        void Start() => ApplyLook();
+        void Start()
+        {
+            ApplyLook();
+            if (visitor && CurrentState != State.Captured) gameObject.SetActive(false);   // Play direto na cena, sem jogo salvo
+        }
 
         // Item rapido da Izzy (racao, sache, varinha): confianca sobe na hora e o gato fica atento a ela.
         public void Offer(float trust, string text)

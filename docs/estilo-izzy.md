@@ -11,7 +11,7 @@ Mulher adulta, ~30 anos, pele clara. Referência real: Ana Izabel — traços
 reconhecíveis em versão estilizada (cabelo vermelho escuro, franja de lado,
 olho claro, sorriso suave), sem virar retrato realista. Protagonista que
 percorre cidade e floresta resgatando gatinhos, fotografa, posta no Whiskbook
-e entrega aos donos (GDD).
+e entrega aos tutores (GDD).
 
 ## Proporções (não mudar — esqueleto e animações dependem delas)
 

@@ -12,6 +12,7 @@ namespace Whiskers
         Izzy izzy; Inventory inv; Interactions act; Whiskbook phone; BagScreen bag;
         VisualElement money, box, hints, doing, quick, quickIcon;
         Label quickName, quickCount, doingText;
+        VisualElement mission; Label missionTitle, missionStep; (string, string) shownGoal; float stepUntil;
         float still, newsUntil, quickUntil;
         string shownDoing, shownQuick;
         int shownMoney = -1, shownCount = -1;
@@ -26,6 +27,12 @@ namespace Whiskers
             quickCount = Ui.Text("", "quick__count", slot);
             Ui.Key("QuickItem", slot).AddToClassList("quick__key");
             quickName = Ui.Text("", "chip quick__name", quick);
+
+            mission = Ui.El("card mission", Ui.Corner("hud-tl"));
+            Ui.Icon("flag", "", mission);
+            var col = Ui.El("grow", mission);
+            missionTitle = Ui.Text("", "strong", col);
+            missionStep = Ui.Text("", "caption", col);
 
             money = Ui.Chip("payments", "", "chip--honey");
             box = Ui.Chip("inventory_2", "");
@@ -48,7 +55,6 @@ namespace Whiskers
 
         void LateUpdate()
         {
-            if (GameTime.Instance != null) GameTime.Instance.Hold = Dialogue.IsOpen || bag.IsOpen || phone.Open || Home.Asleep;
             if (!Menus.Playing) { newsUntil = Time.time + 1f; return; }
 
             still = izzy.RawMove > 0.1f || izzy.Frozen ? 0f : still + Time.deltaTime;
@@ -87,6 +93,15 @@ namespace Whiskers
                 quickCount.text = item.kind == ItemKind.Ferramenta ? "" : $"x{count}";
             }
             Ui.Fade(quickName, rest || Time.time < quickUntil || InteractionWheel.Target != null);
+
+            // missao pronta pra levar (abaixo do relogio): le uma vez; depois fica so o titulo, o resto esta no diario
+            var goal = phone.Requests.Find(Whiskbook.Active) is { } req ? Whiskbook.Goal(req) : null;
+            Ui.Show(mission, goal != null);
+            if (goal is { } g)
+            {
+                if (g != shownGoal) { shownGoal = g; missionTitle.text = g.title; missionStep.text = g.step; stepUntil = Time.time + 9f; }
+                Ui.Show(missionStep, Time.time < stepUntil);
+            }
 
             string what = act.Doing;
             Ui.Fade(doing, what != null);

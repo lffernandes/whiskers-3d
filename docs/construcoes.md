@@ -7,7 +7,7 @@ Complementa `identidade-visual.md`, que continua mandando. Código em `Assets/Ed
 | Prédio | Parede | Cobertura | Marca |
 |---|---|---|---|
 | Casa da Izzy | reboco amarelo (a mais amarela da ilha) | duas águas, telha terracota, água-furtada | fio vermelho, placa redonda |
-| Casa da Dona Cida | reboco lilás | duas águas, telha verde-azulada | venezianas verdes, cantos brancos |
+| Casa da Dona Cida (na cidade) | reboco lilás | duas águas, telha verde-azulada | venezianas verdes, cantos brancos |
 | Casa vizinha | tijolo pintado de verde | duas águas, telha marrom | venezianas e chaminé terracota |
 | Mercado | reboco creme | platibanda reta | toldo verde |
 | Pet Shop | reboco azul-claro | platibanda reta | toldo azul |

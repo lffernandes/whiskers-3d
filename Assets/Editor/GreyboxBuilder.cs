@@ -16,6 +16,7 @@ namespace Whiskers.EditorTools
         [MenuItem("Whiskers/Build Greybox Rua")]
         public static void Build()
         {
+            Floresta(); Cidade();   // antes: a ilha e a cena que fica aberta no fim
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             treeShade.Clear(); LoadBoxes();
 
@@ -31,6 +32,82 @@ namespace Whiskers.EditorTools
             var catCalm = Mat("CatCalm", "#E39A4C", 0.012f, painted: false);
             var catCurious = Mat("CatCurious", "#6E6E78", 0.012f, painted: false);
 
+            var sun = Sun();
+            Town(ground, road, wall, roof, leaf, trunk);
+
+            var izzy = Player(izzySpawn, izzyMat, hair);
+            Grass(izzy.transform);
+
+            // Mel tem tutora procurando no Whiskbook; Fumaca nao (testa foto do gato errado).
+            // Mel chega suja e doente: banho no pet shop e consulta no veterinario antes da foto valer (GDD §9.1 Dia 2).
+            var mel = Cat("Mel", catCalm, melSpawn, StreetCat.Temperament.Calm).GetComponent<StreetCat>();
+            mel.id = "mel";
+            mel.dirt = Dirt.Pesada;
+            mel.sick = true;
+            // Fumaca e' gato noturno: so aparece a noite (o tempo muda o que da pra fazer, GDD §1.5).
+            var fumaca = Cat("Fumaça", catCurious, fumacaSpawn, StreetCat.Temperament.Curious);
+            var avail = fumaca.AddComponent<PeriodAvailability>();
+            avail.manha = false;
+            avail.tarde = false;
+            // Fumaca tem so um arranhao: da pra tratar com a cura leve da mochila, com ela fora da caixa.
+            fumaca.GetComponent<StreetCat>().id = "fumaca";
+            fumaca.GetComponent<StreetCat>().injury = Injury.Leve;
+            fumaca.GetComponent<StreetCat>().dirt = Dirt.Leve;   // banho e curativo dela da pra fazer em casa
+
+            var home = new GameObject("Cama da Izzy").AddComponent<Home>();
+            // Dormir: na beira da cama, no quarto de cima; o +z e o lado pra onde ela senta virada
+            home.transform.SetPositionAndRotation(izzyHouse.TransformPoint(new Vector3(-0.42f, Floor2, 3.9f)), izzyHouse.rotation * Quaternion.Euler(0f, 90f, 0f));
+            home.radius = 1.2f;
+            home.promptHeight = 1.1f;
+            home.bed = izzyHouse.Find("Andar de cima/Cama base").GetComponent<Collider>();
+
+            var time = new GameObject("GameTime").AddComponent<GameTime>();
+            time.sun = sun;
+
+            var follow = Eye(izzy.transform);
+            follow.horizonZone = horizonZone;
+            follow.horizonYaw = Mathf.Atan2(pierDir.x, pierDir.z) * Mathf.Rad2Deg;
+
+            // Os 4 gatos da Izzy no quintal (Art/cat_build.py). Sem modelo ainda, o gato fica de fora.
+            foreach (var n in new[] { "Theo", "Gael", "Heitor", "Graveto" })
+                HouseCatAt(n, izzyYard);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            Whiskers.EditorTools.TitleSceneBuilder.List();
+            Debug.Log($"[Greybox] Cena salva em {ScenePath}");
+        }
+
+        static void DonaCida(Transform house)
+        {
+            // Dona Cida na porta de casa, com farol que acende quando a missao de entrega abre.
+            var cida = Character("Dona Cida", Mat("Owner", "#7FA6C9", 0.012f, painted: false), house.TransformPoint(new Vector3(-1.7f, 0f, -D / 2 - 0.7f)), 0.35f, 1.6f);   // ao lado da porta, sem bloquear a entrada
+            cida.transform.rotation = house.rotation * Quaternion.Euler(0f, 180f, 0f);
+            // modelo v3 (Art/izzy_v3_build.py, CHAR=cida) no lugar da capsula, mesmo esqueleto e idle da Izzy
+            var cidaFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/V3/Cida/Cida_V3.fbx");
+            if (cidaFbx != null)
+            {
+                var cbody = cida.transform.Find("Body");
+                foreach (Transform c in cbody.Cast<Transform>().ToList()) Object.DestroyImmediate(c.gameObject);
+                var art = (GameObject)PrefabUtility.InstantiatePrefab(cidaFbx, cbody);
+                art.name = "Cida_Modelo";
+                AttachAnimator(art);
+                var cm = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/V3/Cida/Cida_V3.mat");
+                foreach (var r in art.GetComponentsInChildren<Renderer>()) r.sharedMaterial = cm;
+            }
+            var tutor = cida.AddComponent<Tutor>();
+            tutor.tutorName = "Dona Cida";
+            tutor.catName = "Mel";
+            var farol = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            farol.name = "Farol";
+            Object.DestroyImmediate(farol.GetComponent<Collider>());
+            farol.GetComponent<Renderer>().sharedMaterial = Mat("Beacon", "#F2C74D");
+            farol.transform.SetParent(cida.transform, false);
+            farol.transform.localPosition = new Vector3(0f, 5f, 0f);
+            farol.transform.localScale = new Vector3(0.35f, 3f, 0.35f);
+            farol.SetActive(false);
+        }
+
+        static Light Sun()
+        {
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = HexColor("#FFE9C7");
@@ -39,11 +116,13 @@ namespace Whiskers.EditorTools
             sun.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = HexColor("#9C93A8");
+            return sun;
+        }
 
-            Town(ground, road, wall, roof, leaf, trunk);
-
-            var izzy = Character("Izzy", izzyMat, izzySpawn, 0.35f, 1.7f);
-            Grass(izzy.transform);
+        /// <summary>A Izzy com tudo o que ela leva pra qualquer cena, a lanterna e a interface.</summary>
+        static GameObject Player(Vector3 spawn, Material izzyMat, Material hair)
+        {
+            var izzy = Character("Izzy", izzyMat, spawn, 0.35f, 1.7f);
             // Modelo da Izzy feito no Blender (Art/izzy_v4_build.py); sem ele, fica a capsula cinza.
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(IzzyAnimSetup.ModelPath);
             var izzyBody = izzy.transform.Find("Body");
@@ -85,20 +164,6 @@ namespace Whiskers.EditorTools
             var ui = new GameObject("UI").AddComponent<UnityEngine.UIElements.UIDocument>();
             ui.panelSettings = Whiskers.EditorTools.UiSetup.Ensure();
 
-            // Mel tem dona procurando no Whiskbook; Fumaca nao (testa foto do gato errado).
-            // Mel chega suja e doente: banho no pet shop e consulta no veterinario antes da foto valer (GDD §9.1 Dia 2).
-            var mel = Cat("Mel", catCalm, melSpawn, StreetCat.Temperament.Calm).GetComponent<StreetCat>();
-            mel.dirt = Dirt.Pesada;
-            mel.sick = true;
-            // Fumaca e' gato noturno: so aparece a noite (o tempo muda o que da pra fazer, GDD §1.5).
-            var fumaca = Cat("Fumaça", catCurious, fumacaSpawn, StreetCat.Temperament.Curious);
-            var avail = fumaca.AddComponent<PeriodAvailability>();
-            avail.manha = false;
-            avail.tarde = false;
-            // Fumaca tem so um arranhao: da pra tratar com a cura leve da mochila, com ela fora da caixa.
-            fumaca.GetComponent<StreetCat>().injury = Injury.Leve;
-            fumaca.GetComponent<StreetCat>().dirt = Dirt.Leve;   // banho e curativo dela da pra fazer em casa
-
             // Lanterna da Izzy: liga/desliga com L, bateria (Lantern.cs). Referencia do rewind02.
             var lantern = new GameObject("Lanterna").AddComponent<Light>();
             lantern.type = LightType.Point;
@@ -109,44 +174,11 @@ namespace Whiskers.EditorTools
             lantern.transform.localPosition = new Vector3(0f, 2.2f, 0.4f);
             lantern.enabled = false;
             izzy.AddComponent<Lantern>().lightSource = lantern;
+            return izzy;
+        }
 
-            var home = new GameObject("Cama da Izzy").AddComponent<Home>();
-            // Dormir: na beira da cama, no quarto de cima; o +z e o lado pra onde ela senta virada
-            home.transform.SetPositionAndRotation(izzyHouse.TransformPoint(new Vector3(-0.42f, Floor2, 3.9f)), izzyHouse.rotation * Quaternion.Euler(0f, 90f, 0f));
-            home.radius = 1.2f;
-            home.promptHeight = 1.1f;
-            home.bed = izzyHouse.Find("Andar de cima/Cama base").GetComponent<Collider>();
-
-            var time = new GameObject("GameTime").AddComponent<GameTime>();
-            time.sun = sun;
-
-            // Dona Cida na porta da ultima casa da rua, com farol que acende quando a missao de entrega abre.
-            var cida = Character("Dona Cida", Mat("Owner", "#7FA6C9", 0.012f, painted: false), cidaHouse.TransformPoint(new Vector3(-1.7f, 0f, -D / 2 - 0.7f)), 0.35f, 1.6f);   // ao lado da porta, sem bloquear a entrada
-            cida.transform.rotation = cidaHouse.rotation * Quaternion.Euler(0f, 180f, 0f);
-            // modelo v3 (Art/izzy_v3_build.py, CHAR=cida) no lugar da capsula, mesmo esqueleto e idle da Izzy
-            var cidaFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/V3/Cida/Cida_V3.fbx");
-            if (cidaFbx != null)
-            {
-                var cbody = cida.transform.Find("Body");
-                foreach (Transform c in cbody.Cast<Transform>().ToList()) Object.DestroyImmediate(c.gameObject);
-                var art = (GameObject)PrefabUtility.InstantiatePrefab(cidaFbx, cbody);
-                art.name = "Cida_Modelo";
-                AttachAnimator(art);
-                var cm = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/V3/Cida/Cida_V3.mat");
-                foreach (var r in art.GetComponentsInChildren<Renderer>()) r.sharedMaterial = cm;
-            }
-            var owner = cida.AddComponent<Owner>();
-            owner.ownerName = "Dona Cida";
-            owner.catName = "Mel";
-            var farol = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            farol.name = "Farol";
-            Object.DestroyImmediate(farol.GetComponent<Collider>());
-            farol.GetComponent<Renderer>().sharedMaterial = Mat("Beacon", "#F2C74D");
-            farol.transform.SetParent(cida.transform, false);
-            farol.transform.localPosition = new Vector3(0f, 5f, 0f);
-            farol.transform.localScale = new Vector3(0.35f, 3f, 0.35f);
-            farol.SetActive(false);
-
+        static TopDownCamera Eye(Transform izzy)
+        {
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 45f;   // perspectiva de verdade: fundo encolhe, frente ganha presenca (34 achatava a cena)
@@ -160,24 +192,15 @@ namespace Whiskers.EditorTools
             camGo.AddComponent<AudioListener>();
             var follow = camGo.AddComponent<TopDownCamera>();
             follow.veilShader = Shader.Find("Whiskers/Veil");
-            follow.target = izzy.transform;
-            follow.horizonZone = horizonZone;
-            follow.horizonYaw = Mathf.Atan2(pierDir.x, pierDir.z) * Mathf.Rad2Deg;
+            follow.target = izzy;
             cam.farClipPlane = 1200f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogStartDistance = 45f;
             RenderSettings.fogEndDistance = 420f;
             RenderSettings.fogColor = Color.Lerp(HexColor("#BFE3E8"), Color.white, 0.3f);
-
-            // Os 4 gatos da Izzy no quintal (Art/cat_build.py). Sem modelo ainda, o gato fica de fora.
-            foreach (var n in new[] { "Theo", "Gael", "Heitor", "Graveto" })
-                HouseCatAt(n, izzyYard);
-            camGo.transform.SetPositionAndRotation(izzy.transform.position + Quaternion.Euler(follow.pitch, 0f, 0f) * Vector3.back * follow.distance, Quaternion.Euler(follow.pitch, 0f, 0f));
-
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            Whiskers.EditorTools.TitleSceneBuilder.List();
-            Debug.Log($"[Greybox] Cena salva em {ScenePath}");
+            camGo.transform.SetPositionAndRotation(izzy.position + Quaternion.Euler(follow.pitch, 0f, 0f) * Vector3.back * follow.distance, Quaternion.Euler(follow.pitch, 0f, 0f));
+            return follow;
         }
 
         // Modelo Humanoid ganha o controller da Izzy (IzzyAnimSetup); movimento continua no CharacterController.

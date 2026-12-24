@@ -125,7 +125,7 @@ namespace Whiskers
                 var b = Ui.Btn("pets", null, () => SaveGame.Enter(false), "btn--big btn--primary", col);
                 var t = Ui.El("", b);
                 Ui.Text("Continuar", "left", t);
-                Ui.Text($"{GameTime.WeekDay(saved.day)}, dia {saved.day} · {GameTime.Name(saved.period).ToLower()}", "caption", t);
+                Ui.Text($"{GameTime.WeekDay(saved.day)}, dia {saved.day} · {GameTime.Name(saved.period).ToLower()}{(string.IsNullOrEmpty(saved.outing) ? "" : " · em saída")}", "caption", t);
             }
             else if (broken)
             {
@@ -188,7 +188,7 @@ namespace Whiskers
             var bag = Ui.Btn("backpack", "Mochila", () => Go(() => GetComponent<BagScreen>().SetOpen(true)), "btn--big", s.body);
             var book = Ui.Btn("book", "Diário", () => Go(() => GetComponent<Whiskbook>().OpenAt("diario")), "btn--big", s.body);
             Ui.Btn("settings", "Configurações", ShowSettings, "btn--big", s.body);
-            Ui.Btn("home", "Salvar e ir para o menu", () => Ui.Confirm("home", "Ir para o menu?", "O jogo é salvo antes. A Izzy recomeça no ponto inicial da cidade.", "Salvar e sair", "Continuar jogando", ToTitle), "btn--big", s.body);
+            Ui.Btn("home", "Salvar e ir para o menu", () => Ui.Confirm("home", "Ir para o menu?", "O jogo é salvo antes. A Izzy recomeça na entrada do lugar onde está, no mesmo período.", "Salvar e sair", "Continuar jogando", ToTitle), "btn--big", s.body);
             s.scrim.RegisterCallback<GeometryChangedEvent>(_ => { bag.SetEnabled(!wasFrozen); book.SetEnabled(!wasFrozen); });
             return s;
         }
@@ -293,7 +293,6 @@ namespace Whiskers
                     Flip("Inverter câmera na vertical", "Empurrar para cima olha para baixo.", () => p.invertY, v => p.invertY = v);
                     Flip("Balanço da câmera", "Respiração leve, giro lento ao ver de perto e movimento da tela inicial.", () => p.cameraSway, v => p.cameraSway = v);
                     Flip("Reduzir animações", "Telas aparecem na hora e a tela inicial fica parada.", () => p.reduceMotion, v => p.reduceMotion = v);
-                    Flip("Relógio sem pressa", "Esconde a barra que mostra quanto falta do período.", () => p.calmClock, v => p.calmClock = v);
                     Flip("Dicas sempre visíveis", "Mantém os atalhos na tela, mesmo andando.", () => p.hintsAlways, v => p.hintsAlways = v);
                     Row("Correr", "", HoldOr, () => p.runToggle ? 1 : 0, v => p.runToggle = v == 1);
                     Row("Agachar", "", HoldOr, () => p.crouchToggle ? 1 : 0, v => p.crouchToggle = v == 1);

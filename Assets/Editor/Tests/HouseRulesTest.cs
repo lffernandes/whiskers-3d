@@ -97,7 +97,16 @@ namespace Whiskers.Tests
             Assert.IsNotNull(Worlds.Blocked(home, home.scene, false), "ja esta aqui");
             Assert.IsNull(Worlds.Blocked(home, "Outra", false));
             Assert.IsNotNull(Worlds.Blocked(home, "Outra", true), "ja carregando: nao carrega duas vezes");
-            foreach (var w in Worlds.All.Where(w => !w.Open)) { Assert.IsNotNull(Worlds.Blocked(w, "Outra", false)); Assert.IsNull(w.name, "bloqueado nao guarda nome pra tela mostrar"); }
+            Assert.IsNotNull(Worlds.Blocked(new Worlds.World(), "Outra", false), "nao descoberto");
+            foreach (var w in Worlds.All.Where(w => w.outing))
+            {
+                Assert.IsNull(Worlds.Blocked(w, home.scene, false));
+                Assert.IsNotNull(Worlds.Blocked(w, home.scene, false, night: true), "a noite ela fica na ilha");
+                Assert.IsNotNull(Worlds.Blocked(w, home.scene, false, houseCat: true), "gato da casa nao viaja");
+                Assert.IsNull(Worlds.Blocked(home, w.scene, false, night: true), "voltar pra casa sempre pode");
+            }
+            Assert.AreEqual(2, Worlds.All.Count(w => w.outing), "floresta e cidade");
+            foreach (var w in Worlds.All.Where(w => w.Open)) Assert.IsTrue(UnityEditor.EditorBuildSettings.scenes.Any(s => s.enabled && s.path.EndsWith($"/{w.scene}.unity")), $"{w.scene} fora do build");
         }
 
         [Test] public void OutroAndarNaoConta()

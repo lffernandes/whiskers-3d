@@ -10,7 +10,7 @@ namespace Whiskers.EditorTools
     // Exploracao (floresta, outras cidades, regioes) fica em mapas proprios e maiores; daqui se sai de barco pelo pier (lado leste).
     // Agua em volta (a Izzy anda na areia, nao entra no mar). No pier a camera abaixa e vira pro mar aberto: horizonte.
     // Predios dos dois lados da rua, porta pra rua mas girados um pouco pro sul: a fachada aparece pra camera (que olha pro norte).
-    //   casa da Izzy (a maior, com sotao e quintal dos 4 gatos) de frente pra Praca dos Gatos; Dona Cida, mercado, veterinario,
+    //   casa da Izzy (a maior, com sotao e quintal dos 4 gatos) de frente pra Praca dos Gatos; mercado, veterinario,
     //   pet shop e padaria ao longo da rua; caminho de pedra ate o pier.
     // So alguns lugares tem interior (Interior.cs).
     public static partial class GreyboxBuilder
@@ -23,7 +23,7 @@ namespace Whiskers.EditorTools
         static readonly string[] HouseRoofs = { "#8E5A6E", "#5E8F9E", "#9C7A4E", "#B5654A", "#7A8F5E" };
 
         // Pontos que o resto do builder usa (spawn, cama, gatos), calculados a partir do traçado.
-        static Transform izzyHouse, cidaHouse;
+        static Transform izzyHouse;
         static Vector3 izzySpawn, melSpawn, fumacaSpawn;
         static Bounds izzyYard, horizonZone;
         static Vector3[] sandLines = new Vector3[0];
@@ -33,7 +33,7 @@ namespace Whiskers.EditorTools
             var before = new HashSet<GameObject>(UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects());
             grassHoles.Clear();
             taken.Clear();
-            izzyHouse = cidaHouse = null;
+            izzyHouse = null;
 
             var rimE = Rim(0.42f);   // costa leste, um pouco ao norte do meio: pier
             pierDir = new Vector3(1f, 0f, 0.15f).normalized;
@@ -120,10 +120,10 @@ namespace Whiskers.EditorTools
             var praRua = rua.At(best) - praca; praRua.y = 0f;
             KingStatue(praca, (praRua.normalized * 0.35f + Vector3.back).normalized);   // quase de frente pra camera
 
-            // Subindo a rua, alternando os lados: Dona Cida e as lojas que a Izzy usa; sobrando vaga, casas.
+            // Subindo a rua, alternando os lados: uma vizinha e as lojas que a Izzy usa; sobrando vaga, casas.
             var lugares = new List<System.Func<Vector3, float, Transform>>
             {
-                (p, y) => cidaHouse = House(p, y, true, "Casa da Dona Cida"),
+                (p, y) => House(p, y),   // vizinha, fechada (a Dona Cida mora na cidade)
                 (p, y) => { var t = Building("Mercado", p, y, Mat("WallMercado", "#E9C99A"), roof, true, Kind.Loja, "Mercado", "#6FA86A", Mat("FloorTile", "#E9E4D8")); FurnishMercado(t); return t; },
                 (p, y) => { var t = Building("Veterinario", p, y, Mat("WallVet", "#E4EEF4"), Mat("RoofVet", "#5E7F9E"), true, Kind.Loja, "Veterinário", "#7FA6C9", Mat("FloorTile", "#E9E4D8")); FurnishVet(t); return t; },
                 (p, y) => { var t = Building("Pet Shop", p, y, Mat("WallPetShop", "#A8D1C8"), Mat("RoofPetShop", "#5E8F9E"), true, Kind.Loja, "Pet Shop", "#5B8FC9", wood); FurnishPetShop(t); return t; },
@@ -488,7 +488,7 @@ namespace Whiskers.EditorTools
         }
 
         // Lote da Izzy: quintal cercado a oeste da casa (os 4 gatos moram ali), caixa de correio, placa com o nome,
-        // e os enfeites que aparecem conforme ela devolve gatos aos donos (HomeUpgrades).
+        // e os enfeites que aparecem conforme ela devolve gatos aos tutores (HomeUpgrades).
         static void IzzyLot(Transform house, Material leaf, Material trunk)
         {
             var yard = new GameObject("Quintal da Izzy").transform;
