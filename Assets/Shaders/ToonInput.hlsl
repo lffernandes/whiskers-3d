@@ -24,8 +24,8 @@ CBUFFER_START(UnityPerMaterial)
     half4 _PaintTint;
     half4 _OutlineColor;
     float _OutlineWidth;
-    half _Fade;   // 0 = inteiro, 1 = invisivel (WhiskersCut.hlsl)
-    half _See;    // arvore e moita na frente da Izzy: quanto deixa ver atraves (com o material transparente)
+    half _Fade;   // quanto a sombra ja sumiu (Interior)
+    half _See;    // quanto deixa ver atraves (SeeThrough, com o material transparente)
     float _DetailScale;      // repeticoes por metro (0,5 = textura cobre 2 m)
     half _DetailStrength;    // quanto a textura muda a cor do material
     half _DetailNormalScale;
@@ -38,7 +38,6 @@ CBUFFER_START(UnityPerMaterial)
     half _OutlineTangent;   // 1 = contorno pela normal suavizada no tangente (personagem facetado)
 CBUFFER_END
 
-#include "WhiskersCut.hlsl"
 
 
 #endif

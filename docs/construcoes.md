@@ -51,5 +51,5 @@ A casa da Izzy segue a mesma regra, com a arandela dela no lugar do lampião. Pr
 ## O que sai da frente da Izzy
 
 - Dá para entrar: de fora a casa é sólida. Se ela tapa a Izzy, abre igual a quando ela entra e mostra os móveis do térreo; só a parede do fundo fica translúcida (`HouseShell` + `TopDownCamera` + `Interior.Peek`).
-- Telhado e paredes do lado da câmera se abrem com borda enevoada, crescendo a partir da Izzy em pouco mais de meio segundo (`Interior`, `WhiskersCut.hlsl`).
-- Não dá para entrar: a construção inteira fica translúcida (70%), igual a árvore, moita e poste, e deixa ver o chão. `WhiskersVeil` desenha antes só a profundidade: ela vira uma camada única, sem o miolo aparecer. Material usado em construção precisa de um shader com `_Fade` (Toon, Glow ou Sign).
+- Telhado e paredes do lado da câmera clareiam até sumir, em pouco mais de meio segundo, sem borda nem granulado. Sombra do telhado, luz de dentro, placa e parede do fundo vão no mesmo compasso (`Interior`, `SeeThrough`).
+- Não dá para entrar: a construção inteira fica translúcida (70%), igual a árvore, moita e poste, e deixa ver o chão. `WhiskersVeil` desenha antes só a profundidade: ela vira uma camada única, sem o miolo aparecer. Material usado em construção precisa de um shader com `_See` (Toon, Glow ou Sign).

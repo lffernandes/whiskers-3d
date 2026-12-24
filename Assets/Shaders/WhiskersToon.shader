@@ -26,11 +26,10 @@ Shader "Whiskers/Toon"
         _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
         [Toggle(_ALPHATEST_ON)] _AlphaClip ("Recortar pelo alfa (raminhos de folha)", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Lados", Float) = 2
-        _Fade ("Sumir (interiores)", Range(0, 1)) = 0
+        _Fade ("Sombra sumindo (interiores)", Range(0, 1)) = 0
         _See ("Ver atraves (arvores)", Range(0, 1)) = 0
         [HideInInspector] _SrcBlend ("", Float) = 1
         [HideInInspector] _DstBlend ("", Float) = 0
-        [HideInInspector] _ZWrite ("", Float) = 1
         [Header(Detalhe no mundo (ambiente))]
         [Toggle(_WORLD_DETAIL)] _WorldDetail ("Textura pelo mundo", Float) = 0
         [NoScaleOffset] _DetailMap ("Detalhe (0.5 = neutro)", 2D) = "grey" {}
@@ -64,7 +63,6 @@ Shader "Whiskers/Toon"
             Name "ToonForward"
             Tags { "LightMode" = "UniversalForward" }
             Blend [_SrcBlend] [_DstBlend]
-            ZWrite [_ZWrite]
             Cull [_Cull]
 
             HLSLPROGRAM
@@ -271,7 +269,6 @@ Shader "Whiskers/Toon"
             half4 frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-                WhiskersCut(i.positionCS, _Fade);
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
                 #if defined(_ALPHATEST_ON)
                 clip(tex.a - _Cutoff);
@@ -410,7 +407,6 @@ Shader "Whiskers/Toon"
             {
                 clip(_OutlineWidth - 1e-5);
                 clip(0.001h - _See);   // sem contorno no que esta translucido
-                WhiskersCut(i.positionCS, _Fade);
                 return half4(MixFog(WcOutline(_OutlineColor.rgb, _BaseColor.rgb, (half)_Watercolor * _WcAmount), i.fog), 1);
             }
             ENDHLSL
@@ -423,12 +419,14 @@ Shader "Whiskers/Toon"
             ZWrite On ZTest LEqual ColorMask 0 Cull [_Cull]
             HLSLPROGRAM
             #pragma vertex ShadowPassVertex
-            #pragma fragment ShadowPassFragment
+            #pragma fragment ShadowFragment
             #pragma multi_compile_instancing
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             #pragma shader_feature_local _ALPHATEST_ON
             #include "ToonInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
+            // telhado saindo: a sombra dele rareia aos poucos, em vez de a luz entrar de um golpe
+            half4 ShadowFragment(Varyings i) : SV_TARGET { clip(InterleavedGradientNoise(i.positionCS.xy, 0) - _Fade); return ShadowPassFragment(i); }
             ENDHLSL
         }
 
@@ -439,12 +437,11 @@ Shader "Whiskers/Toon"
             ZWrite On ColorMask R Cull [_Cull]
             HLSLPROGRAM
             #pragma vertex DepthOnlyVertex
-            #pragma fragment CutFragment
+            #pragma fragment DepthOnlyFragment
             #pragma multi_compile_instancing
             #pragma shader_feature_local _ALPHATEST_ON
             #include "ToonInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
-            half CutFragment(Varyings i) : SV_TARGET { WhiskersCut(i.positionCS, _Fade); return DepthOnlyFragment(i); }
             ENDHLSL
         }
 

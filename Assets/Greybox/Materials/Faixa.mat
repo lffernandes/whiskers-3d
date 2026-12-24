@@ -60,6 +60,7 @@ Material:
     - _Fade: 0
     - _QueueOffset: 0
     - _SampleGI: 0
+    - _See: 0
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _Surface: 0
