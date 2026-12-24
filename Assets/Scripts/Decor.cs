@@ -76,7 +76,6 @@ namespace Whiskers
             s.mine.SetFloat(Scale, o.scale); s.mine.SetFloat(Strength, o.strength);
             s.mine.SetFloat(World, o.detail != null ? 1f : 0f);
             if (o.detail != null) s.mine.EnableKeyword("_WORLD_DETAIL"); else s.mine.DisableKeyword("_WORLD_DETAIL");
-            Interior.Repaint(s.mine);
         }
 
         // Grava o nome da opcao, nao a posicao: a lista pode crescer no meio.

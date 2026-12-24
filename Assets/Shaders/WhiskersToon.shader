@@ -27,6 +27,7 @@ Shader "Whiskers/Toon"
         [Toggle(_ALPHATEST_ON)] _AlphaClip ("Recortar pelo alfa (raminhos de folha)", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Lados", Float) = 2
         _Fade ("Sumir (interiores)", Range(0, 1)) = 0
+        _Cut ("Recorte em volta da Izzy", Range(0, 1)) = 0
         [Header(Detalhe no mundo (ambiente))]
         [Toggle(_WORLD_DETAIL)] _WorldDetail ("Textura pelo mundo", Float) = 0
         [NoScaleOffset] _DetailMap ("Detalhe (0.5 = neutro)", 2D) = "grey" {}
@@ -49,9 +50,6 @@ Shader "Whiskers/Toon"
         _SandColor ("Cor da areia", Color) = (0.92, 0.85, 0.69, 1)
         _SandScale ("Areia: repeticoes por metro", Float) = 0.5
         _WcAmount ("Aquarela (cenario 1, personagem pouco)", Range(0, 1)) = 1
-        [HideInInspector] _SrcBlend ("", Float) = 1
-        [HideInInspector] _DstBlend ("", Float) = 0
-        [HideInInspector] _ZWrite ("", Float) = 1
     }
 
     SubShader
@@ -62,8 +60,6 @@ Shader "Whiskers/Toon"
         {
             Name "ToonForward"
             Tags { "LightMode" = "UniversalForward" }
-            Blend [_SrcBlend] [_DstBlend]
-            ZWrite [_ZWrite]
             Cull [_Cull]
 
             HLSLPROGRAM
@@ -270,7 +266,7 @@ Shader "Whiskers/Toon"
             half4 frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-                clip(0.999h - _Fade);
+                WhiskersCut(i.positionCS, _Fade, _Cut);
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
                 #if defined(_ALPHATEST_ON)
                 clip(tex.a - _Cutoff);
@@ -367,7 +363,7 @@ Shader "Whiskers/Toon"
 
                 if (wc > 0.001h) color = WcFinish(color, i.positionWS, lit, wc);
                 color = MixFog(color, i.fog);
-                return half4(color, 1.0h - _Fade);
+                return half4(color, 1.0h);
             }
             ENDHLSL
         }
@@ -408,7 +404,7 @@ Shader "Whiskers/Toon"
             half4 frag(Varyings i) : SV_Target
             {
                 clip(_OutlineWidth - 1e-5);
-                clip(0.001h - _Fade);   // sem contorno enquanto some
+                WhiskersCut(i.positionCS, _Fade, _Cut);
                 return half4(MixFog(WcOutline(_OutlineColor.rgb, _BaseColor.rgb, (half)_Watercolor * _WcAmount), i.fog), 1);
             }
             ENDHLSL
@@ -437,11 +433,12 @@ Shader "Whiskers/Toon"
             ZWrite On ColorMask R Cull [_Cull]
             HLSLPROGRAM
             #pragma vertex DepthOnlyVertex
-            #pragma fragment DepthOnlyFragment
+            #pragma fragment CutFragment
             #pragma multi_compile_instancing
             #pragma shader_feature_local _ALPHATEST_ON
             #include "ToonInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
+            half CutFragment(Varyings i) : SV_TARGET { WhiskersCut(i.positionCS, _Fade, _Cut); return DepthOnlyFragment(i); }
             ENDHLSL
         }
 

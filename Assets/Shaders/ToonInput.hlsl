@@ -24,7 +24,8 @@ CBUFFER_START(UnityPerMaterial)
     half4 _PaintTint;
     half4 _OutlineColor;
     float _OutlineWidth;
-    half _Fade;   // 0 = inteiro, 1 = invisivel (telhado/parede de interiores, com o material transparente)
+    half _Fade;   // 0 = inteiro, 1 = invisivel (WhiskersCut.hlsl)
+    half _Cut;    // recorte em volta da Izzy: 0 fechado, 1 aberto
     float _DetailScale;      // repeticoes por metro (0,5 = textura cobre 2 m)
     half _DetailStrength;    // quanto a textura muda a cor do material
     half _DetailNormalScale;
@@ -36,6 +37,8 @@ CBUFFER_START(UnityPerMaterial)
     half _WcAmount;      // quanto da aquarela global este material recebe
     half _OutlineTangent;   // 1 = contorno pela normal suavizada no tangente (personagem facetado)
 CBUFFER_END
+
+#include "WhiskersCut.hlsl"
 
 
 #endif

@@ -668,7 +668,7 @@ namespace Whiskers.EditorTools
                 m.SetFloat("_SandScale", 0.5f);   // igual ao material Areia: emenda sem costura
             }
             // Sombra lilas (identidade), mas de parede: a padrao, forte, deixava reboco creme roxo na sombra
-            if (name.StartsWith("Wall") || name.StartsWith("Parede") || name.StartsWith("Barra") || name is "Caixilho" or "Placa" or "Embasamento" or "FarolBranco" or "ToldoClaro" or "CalcadaLoja")
+            if (name.StartsWith("Wall") || name.StartsWith("Parede") || name.StartsWith("Barra") || name.StartsWith("Vidro") || name is "Caixilho" or "Placa" or "Embasamento" or "FarolBranco" or "ToldoClaro" or "CalcadaLoja")
                 m.SetColor("_ShadowColor", HexColor("#CDBCCB"));
             // Pincelada procedural por cima: forte onde nao ha textura de ambiente
             // (moveis, placas), leve onde ha (so quebra a repeticao do tiling).
@@ -691,7 +691,7 @@ namespace Whiskers.EditorTools
             if (name is "Ground" or "Grama") return ("Grama", 0.25f, 1f);
             if (name.StartsWith("Road")) return ("Paralelepipedo", 0.3f, 0.75f);
             if (name is "Calcada" or "CalcadaLoja") return ("Calcada", 0.45f, 0.6f);
-            if (name is "Embasamento") return ("Reboco", 0.6f, 0.9f);
+            if (name is "Embasamento" or "LajeTelhado") return ("Reboco", 0.6f, 0.9f);
             if (name is "BarraVet" or "BarraMercado") return ("Ceramica", 0.9f, 0.7f);
             if (name is "BarraPet" or "BarraCida" || name.StartsWith("Porta") || name.StartsWith("Veneziana")) return ("Madeira", 0.8f, 0.45f);
             if (name is "Counter" or "Shelf" or "Banco" or "MesaCafe") return ("Madeira", 0.7f, 0.55f);
@@ -732,9 +732,10 @@ namespace Whiskers.EditorTools
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null)
             {
-                m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                m = new Material(Shader.Find("Whiskers/Glow"));
                 AssetDatabase.CreateAsset(m, path);
             }
+            m.shader = Shader.Find("Whiskers/Glow");
             m.SetColor("_BaseColor", HexColor(hex));
             EditorUtility.SetDirty(m);
             return m;

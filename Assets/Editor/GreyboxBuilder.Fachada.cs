@@ -172,8 +172,8 @@ namespace Whiskers.EditorTools
                 }
                 float drop = eave + rise - Mathf.Tan(slope) * half;   // calha/testeira na ponta de baixo
                 list.Add(Part(root, "Beiral", trim, alongX ? new Vector3(0f, drop + 0.02f, s * (half - 0.03f)) : new Vector3(s * (half - 0.03f), drop + 0.02f, 0f), alongX ? new Vector3(run - 0.04f, 0.12f, 0.06f) : new Vector3(0.06f, 0.12f, run - 0.04f), false));
-                float edge = (alongX ? w : d) / 2f - T / 2f;
-                list.Add(Plate(root, "Empena", wall, alongX ? new Vector3(s * edge, eave, 0f) : new Vector3(0f, eave, s * edge), alongX ? 90f : 0f, T, new Vector2(-span, 0f), new Vector2(span, 0f), new Vector2(0f, rise)));
+                float edge = (alongX ? w : d) / 2f - T / 2f - 0.004f;   // um fio pra dentro e 3 cm abaixo: sem fresta na emenda com a parede
+                list.Add(Plate(root, "Empena", wall, alongX ? new Vector3(s * edge, eave, 0f) : new Vector3(0f, eave, s * edge), alongX ? 90f : 0f, T, new Vector2(-span + 0.01f, -0.03f), new Vector2(span - 0.01f, -0.03f), new Vector2(span - 0.01f, 0f), new Vector2(0f, rise), new Vector2(-span + 0.01f, 0f)));
             }
             var cap = Tube(root, "Cumeeira", roof, new[] { alongX ? new Vector3(-run / 2f, eave + rise + 0.09f, 0f) : new Vector3(0f, eave + rise + 0.09f, -run / 2f), alongX ? new Vector3(run / 2f, eave + rise + 0.09f, 0f) : new Vector3(0f, eave + rise + 0.09f, run / 2f) }, _ => 0.1f, 10);
             list.Add(cap);
@@ -181,11 +181,12 @@ namespace Whiskers.EditorTools
         }
 
         // Fachada de comercio: platibanda com cornija na frente e laje baixa atras. step > 0 levanta o meio.
-        static List<GameObject> Parapet(Transform root, Material roof, Material wall, Material trim, float step)
+        static List<GameObject> Parapet(Transform root, Material wall, Material trim, float step)
         {
             var l = new List<GameObject>();
             GameObject Add(string n, Material m, Vector3 c, Vector3 s) { var g = Part(root, n, m, c, s, false); l.Add(g); return g; }
-            Add("Telhado", roof, new Vector3(0f, H + 0.1f, 0.05f), new Vector3(W - 0.2f, 0.2f, D - 0.1f));
+            // laje clara: o zinco azul, plano e cercado de mureta, parecia piscina na camera do jogo
+            Add("Telhado", Mat("LajeTelhado", "#C9B8A4"), new Vector3(0f, H + 0.1f, 0.05f), new Vector3(W - 0.2f, 0.2f, D - 0.1f));
             Add("Platibanda", wall, new Vector3(0f, H + 0.5f, -D / 2 + 0.11f), new Vector3(W + 0.04f, 1.0f, 0.24f));
             foreach (float s in new[] { -1f, 1f })
             {
@@ -244,17 +245,50 @@ namespace Whiskers.EditorTools
             }
             return l;
         }
-        // Venezianas abertas dos dois lados da janela.
-        static IEnumerable<GameObject> Shutters(Transform p, Material m, Vector3 at, float yaw, float w, float h)
+        // O convite: capacho, lampiao aceso ao lado da porta (de noite a luz cai na soleira) e, na loja, o cavalete ABERTO.
+        static void Welcome(Transform root, bool home, List<GameObject> walls)
+        {
+            const float z = -D / 2; var ferro = Mat("Pole", "#4A4550"); float lx = home ? 1.05f : 0.98f, ly = home ? 2.05f : 2.2f;
+            Part(root, "Capacho", Mat("Capacho", "#A8785A"), new Vector3(0f, home ? 0.02f : 0.125f, z - 0.42f), new Vector3(1.05f, 0.03f, 0.55f), false);
+            walls.Add(Part(root, "Lampiao", ferro, new Vector3(lx, ly + 0.15f, z - 0.12f), new Vector3(0.17f, 0.04f, 0.2f), false));
+            walls.Add(Part(root, "Lampiao", ferro, new Vector3(lx, ly - 0.14f, z - 0.12f), new Vector3(0.15f, 0.03f, 0.17f), false));
+            walls.Add(Part(root, "Lampada", MatUnlit("GlowDia", "#FFE3A6"), new Vector3(lx, ly, z - 0.12f), new Vector3(0.12f, 0.25f, 0.13f), false));
+            var night = Child(root, "Luz da porta"); night.gameObject.AddComponent<NightLight>();
+            PointLight(night, "Luz", "#FFC27A", new Vector3(0f, 1.9f, z - 0.7f), 2.2f, 4.5f).enabled = false;
+            if (home) return;
+            var s = Sign(root, "Aberto", "#6FA86A").transform; s.name = "Cavalete";
+            s.localPosition = new Vector3(-1.35f, 0.62f, z - 1.05f); s.localRotation = Quaternion.Euler(16f, 0f, 0f); s.localScale = Vector3.one * 0.42f;
+            foreach (float x in new[] { -0.95f, 0.95f })
+                foreach (float back in new[] { 0f, 1f })
+                {
+                    var leg = Part(s, "Perna", Mat("CasaMadeira", "#A9714B"), new Vector3(x, -0.6f, 0.13f + back * 0.36f), new Vector3(0.09f, 1.7f, 0.09f), false);
+                    leg.transform.localRotation = Quaternion.Euler(back * -32f, 0f, 0f);
+                }
+            var box = s.gameObject.AddComponent<BoxCollider>(); box.center = new Vector3(0f, -0.4f, 0.2f); box.size = new Vector3(2.3f, 1.9f, 0.7f);
+        }
+        static void ClosedSign(Transform root)
+        {
+            var s = Sign(root, "Fechado", "#B5654A").transform; s.name = "Placa fechado";
+            s.localPosition = new Vector3(0f, 1.52f, -D / 2 - 0.12f); s.localRotation = Quaternion.identity; s.localScale = Vector3.one * 0.32f;
+        }
+        // Persiana descida atras do vidro de quem esta fechado.
+        static IEnumerable<GameObject> Blind(Transform p, Vector3 at, float w, float h)
+        {
+            const int n = 7; float each = h * 0.8f / n;
+            for (int i = 0; i < n; i++)
+                yield return Part(p, "Persiana", Mat("Persiana", "#CDBFA8"), at + new Vector3(0f, h / 2f - each * (i + 0.5f), -0.035f), new Vector3(w - 0.02f, each * 0.86f, 0.025f), false);
+        }
+        // Venezianas: abertas dos dois lados da janela, ou fechadas por cima do vidro.
+        static IEnumerable<GameObject> Shutters(Transform p, Material m, Vector3 at, float yaw, float w, float h, bool closed)
         {
             var t = Child(p, "Venezianas"); t.localPosition = at; t.localRotation = Quaternion.Euler(0f, yaw, 0f);
             foreach (float s in new[] { -1f, 1f })
             {
-                float x = s * (w / 2 + 0.12f + w * 0.2f), sw = w * 0.4f;
-                yield return Part(t, "Veneziana", m, new Vector3(x, 0f, -0.02f), new Vector3(sw, h + 0.1f, 0.04f), false);
+                float x = closed ? s * (w / 4 + 0.01f) : s * (w / 2 + 0.12f + w * 0.2f), sw = closed ? w / 2 - 0.01f : w * 0.4f, z = closed ? -0.05f : 0f;
+                yield return Part(t, "Veneziana", m, new Vector3(x, 0f, z - 0.02f), new Vector3(sw, closed ? h : h + 0.1f, 0.04f), false);
                 foreach (float y in new[] { -0.36f, -0.12f, 0.12f, 0.36f })
                 {
-                    var ripa = Part(t, "Ripa", m, new Vector3(x, y * h, -0.045f), new Vector3(sw - 0.08f, h * 0.17f, 0.03f), false);
+                    var ripa = Part(t, "Ripa", m, new Vector3(x, y * h, z - 0.045f), new Vector3(sw - 0.08f, h * 0.17f, 0.03f), false);
                     ripa.transform.localRotation = Quaternion.Euler(14f, 0f, 0f);   // inclinada, pega luz diferente da folha
                     yield return ripa;
                 }
@@ -281,17 +315,21 @@ namespace Whiskers.EditorTools
             else
                 walls.AddRange(DoorLeaf(root, wood, new Vector3(0f, doorTop / 2 + 0.01f, z - 0.03f), 0f, doorW, doorTop, !home, 1f));
 
+            // Onde ela entra: porta aberta, vidro aceso o dia todo, lampiao e capacho. Onde nao entra: tudo fechado e vidro escuro.
+            string glass = open ? null : "VidroEscuro";
+            if (open) Welcome(root, home, walls); else if (!home) ClosedSign(root);
             // janelas da frente e dos lados; por dentro tambem aparecem
             float ww = home ? 1f : 1.35f, wh = home ? 0.95f : 1.2f, wy = home ? 1.65f : 1.55f;
             var shutter = Mat(name == "Casa" ? "VenezianaCasa" : "VenezianaCida", name == "Casa" ? "#B5654A" : "#5F8A86");
             foreach (float s in new[] { -1f, 1f })
             {
                 var at = new Vector3(s * 1.85f, wy, z);
-                walls.AddRange(WindowAt(root, at, 0f, ww, wh));
-                if (home) walls.AddRange(Shutters(root, shutter, at, 0f, ww, wh));
+                walls.AddRange(WindowAt(root, at, 0f, ww, wh, open, glass));
+                if (home) walls.AddRange(Shutters(root, shutter, at, 0f, ww, wh, !open));
+                else if (!open) walls.AddRange(Blind(root, at, ww, wh));
                 var sideAt = new Vector3(s * W / 2, 1.75f, 0.1f);
-                walls.AddRange(WindowAt(root, sideAt, s < 0f ? 90f : -90f, 1.1f, 0.85f));
-                if (home) walls.AddRange(Shutters(root, shutter, sideAt, s < 0f ? 90f : -90f, 1.1f, 0.85f));
+                walls.AddRange(WindowAt(root, sideAt, s < 0f ? 90f : -90f, 1.1f, 0.85f, open, glass));
+                if (home) walls.AddRange(Shutters(root, shutter, sideAt, s < 0f ? 90f : -90f, 1.1f, 0.85f, !open));
                 if (open) walls.AddRange(WindowAt(root, new Vector3(s * (W / 2 - T - 0.02f), 1.75f, 0.1f), s < 0f ? -90f : 90f, 1.1f, 0.85f, false));
             }
             if (awningHex != null) walls.AddRange(Awning(root, awningHex, 2.5f));
@@ -299,9 +337,9 @@ namespace Whiskers.EditorTools
 
             var tops = name switch
             {
-                "Mercado" => Parapet(root, roof, wall, trim, 0f),
-                "Veterinario" => Parapet(root, roof, wall, trim, 0.32f),
-                "Pet Shop" => Parapet(root, roof, wall, trim, 0f),
+                "Mercado" => Parapet(root, wall, trim, 0f),
+                "Veterinario" => Parapet(root, wall, trim, 0.32f),
+                "Pet Shop" => Parapet(root, wall, trim, 0f),
                 "Padaria" => GableRoof(root, roof, wall, false, W, D, H, 1.75f),
                 _ => GableRoof(root, roof, wall, true, W, D, H, 1.45f),
             };

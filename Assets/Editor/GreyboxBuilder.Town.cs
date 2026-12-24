@@ -251,7 +251,7 @@ namespace Whiskers.EditorTools
             var deco = new GameObject("Fachada da Izzy").transform;
             deco.SetParent(house, false);
             var branco = Mat("Caixilho", "#F4EEE2");
-            var vidro = Mat("VidroJanela", "#A9C4CC");
+            var vidro = Mat("VidroAceso", "#F6DFA8");
             var fio = Mat("FioVermelho", "#C23A33", painted: false);
             const float z = -D / 2 - 0.04f;
             foreach (float dx in new[] { -1.8f, 1.8f })
@@ -300,6 +300,7 @@ namespace Whiskers.EditorTools
             var luz = house.Find("Janelas");
             Part(luz, "Brilho", MatUnlit("Glow", "#FFD58A"), new Vector3(1.05f, 2.08f, z - 0.17f), new Vector3(0.16f, 0.21f, 0.16f), false).GetComponent<Renderer>().enabled = false;
 
+            Part(deco, "Capacho", Mat("Capacho", "#A8785A"), new Vector3(0f, 0.02f, z - 0.4f), new Vector3(1.05f, 0.03f, 0.55f), false);   // porta em que ela entra tem capacho
             // vasos de barro dos dois lados da porta
             foreach (float sx in new[] { -1f, 1f })
             {
@@ -674,6 +675,7 @@ namespace Whiskers.EditorTools
         {
             var root = new GameObject(name).transform;
             root.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+            root.gameObject.AddComponent<HouseShell>().shell = new Bounds(new Vector3(0f, (H + 1f) / 2f, 0f), new Vector3(W + 0.3f, H + 1f, D + 0.3f));
             bool izzy = label == "Casa da Izzy";   // a dela tem casca propria (IzzyHome, IzzyFacade); as outras ganham o acabamento do Finish
             var pedra = Mat("Embasamento", "#C2B19B");
             var telhado = izzy ? Part(root, "Telhado", roof, new Vector3(0f, H + 0.25f, 0f), new Vector3(W + 0.4f, 0.5f, D + 0.4f)) : null;

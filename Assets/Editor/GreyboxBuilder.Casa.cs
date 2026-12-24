@@ -26,8 +26,9 @@ namespace Whiskers.EditorTools
             foreach (Transform c in house.Cast<Transform>().ToList()) if (old.Any(c.name.StartsWith)) Object.DestroyImmediate(c.gameObject);
 
             var it = house.GetComponent<Interior>();
-            it.floorY = Floor2; it.ridgeY = Ridge;
+            it.floorY = Floor2;
             float zc = (HomeBack - D / 2) / 2f, depth = HomeBack + D / 2;
+            house.GetComponent<HouseShell>().shell = new Bounds(new Vector3(0f, Ridge / 2f, zc), new Vector3(W + 0.4f, Ridge, depth + 0.4f));
             it.area = new Bounds(new Vector3(0f, Ridge / 2f, zc), new Vector3(W - 2 * T, Ridge, depth - 2 * T));
             var down = Child(house, "Terreo"); var up = Child(house, "Andar de cima");
             it.downstairs = down; it.upstairs = up;
@@ -175,12 +176,12 @@ namespace Whiskers.EditorTools
 
         // Janela por fora da parede: vidro, caixilho branco e o brilho da noite. south = parede do sul; senao, fachada.
         static IEnumerable<GameObject> Window(Transform p, Vector3 at, bool south, float w, float h) => WindowAt(p, at, south ? 90f : 0f, w, h);
-        static IEnumerable<GameObject> WindowAt(Transform p, Vector3 at, float yaw, float w, float h, bool lit = true)
+        static IEnumerable<GameObject> WindowAt(Transform p, Vector3 at, float yaw, float w, float h, bool lit = true, string glass = null)
         {
             var t = Child(p, "Janela");
             t.localPosition = at; t.localRotation = Quaternion.Euler(0f, yaw, 0f);
             var branco = Mat("Caixilho", "#F4EEE2");
-            var list = new List<GameObject> { Part(t, "Vidro", Mat("VidroJanela", "#A9C4CC"), new Vector3(0f, 0f, -0.015f), new Vector3(w, h, 0.02f), false) };
+            var list = new List<GameObject> { Part(t, "Vidro", glass != null ? Mat(glass, "#56636F") : lit ? Mat("VidroAceso", "#F6DFA8") : Mat("VidroJanela", "#A9C4CC"), new Vector3(0f, 0f, -0.015f), new Vector3(w, h, 0.02f), false) };
             foreach (float s in new[] { -1f, 1f }) list.Add(Part(t, "Caixilho", branco, new Vector3(s * (w / 2 + 0.05f), 0f, -0.03f), new Vector3(0.1f, h + 0.1f, 0.07f), false));
             list.Add(Part(t, "Caixilho", branco, new Vector3(0f, h / 2 + 0.05f, -0.03f), new Vector3(w + 0.22f, 0.1f, 0.07f), false));
             list.Add(Part(t, "Peitoril", branco, new Vector3(0f, -h / 2 - 0.05f, -0.06f), new Vector3(w + 0.32f, 0.1f, 0.14f), false));

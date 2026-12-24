@@ -6,7 +6,7 @@ namespace Whiskers
     // Camera em tres quartos seguindo a Izzy (referencia de genero: Cozy Grove): baixa e perto o bastante
     // pra ver a frente das casas, das arvores e o rosto da Izzy e dos gatos, sem perder o mapa ao redor.
     // Direcao de camera: segue amortecida (independe do fps), olha um pouco pra onde a Izzy anda, respira
-    // quase nada com ela parada e deixa translucido o que fica entre a camera e ela.
+    // quase nada com ela parada e abre um recorte redondo no que fica entre a camera e ela.
     public class TopDownCamera : MonoBehaviour
     {
         public Transform target;
@@ -27,9 +27,9 @@ namespace Whiskers
         public float leadSeconds = 0.35f, leadMax = 1.2f, leadSmooth = 2.5f;
         [Header("Respiracao com a Izzy parada (quase imperceptivel)")]
         public float breathAfter = 2f, breathMeters = 0.035f, breathDegrees = 0.12f;
-        [Header("Oclusao: o que tapa a Izzy fica translucido")]
-        [Range(0, 1)] public float occludedFade = 0.7f;
-        public float occlusionFadeSpeed = 4f;
+        [Header("Oclusao: recorte em volta da Izzy na casa ou arvore que a tapa")]
+        public float cutRadius = 2.3f;
+        public float cutSpeed = 4.5f;
 
         Camera cam;
         float baseFov, still, breath;
@@ -43,19 +43,8 @@ namespace Whiskers
             CollectOccluders();
         }
 
-        // Desligada (Ver, modo foto): devolve na hora o que estava translucido, senao fica congelado assim.
-        void OnDisable()
-        {
-            foreach (var kv in fading)
-            {
-                if (kv.Key == null) continue;   // saindo do Play a cena some antes
-                kv.Key.sharedMaterials = kv.Value.opaque;
-                kv.Key.GetPropertyBlock(mpb);
-                mpb.SetFloat(FadeId, 0f);
-                kv.Key.SetPropertyBlock(mpb);
-            }
-            fading.Clear();
-        }
+        // Desligada (Ver, modo foto): fecha na hora o recorte, senao fica congelado assim.
+        void OnDisable() { foreach (var o in occluders) SetCut(o, 0f); }
 
         void LateUpdate()
         {
@@ -90,66 +79,63 @@ namespace Whiskers
         }
 
         // ---- oclusao ----------------------------------------------------------------------------------
-        // Candidatos: renderers altos e opacos do mapa (arvores, postes, casas sem interior...). Chao, mar e
-        // horizonte ficam de fora pelo tamanho; construcoes com Interior ja somem sozinhas.
+        // Construcao (HouseShell) abre inteira, com moveis e enfeites; arvore abre sozinha. Poste e haste fina nao
+        // tapam nada, e chao, mar e horizonte ficam de fora pelo tamanho.
         // shortcut: lista fixa feita no Start; objeto criado depois nao entra (recolher quando houver mapa dinamico)
-        readonly List<Renderer> candidates = new();
-        readonly Dictionary<Renderer, (Material[] opaque, Material[] faded, float fade)> fading = new();
-        readonly List<Renderer> scratch = new();
-        readonly HashSet<Renderer> hitNow = new();
-        static readonly int FadeId = Shader.PropertyToID("_Fade");
+        sealed class Occluder { public Renderer[] rs; public HouseShell house; public float cut; }
+        readonly List<Occluder> occluders = new();
+        static readonly int CutId = Shader.PropertyToID("_Cut"), CutAtId = Shader.PropertyToID("_CutAt");
         MaterialPropertyBlock mpb;
 
         void CollectOccluders()
         {
             mpb = new MaterialPropertyBlock();
+            foreach (var h in FindObjectsByType<HouseShell>(FindObjectsInactive.Exclude))
+                occluders.Add(new Occluder { house = h, rs = System.Array.FindAll(h.GetComponentsInChildren<Renderer>(true), r => r is not ParticleSystemRenderer) });
             foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude))
             {
                 var b = r.bounds;
                 if (r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue;   // so sombra, nao tapa nada
-                if (b.size.y < 1.6f || b.size.x > 25f || b.size.z > 25f) continue;
+                if (b.size.y < 1.6f || b.size.x > 25f || b.size.z > 25f || Mathf.Max(b.size.x, b.size.z) < 0.8f) continue;
                 if (System.Array.TrueForAll(r.sharedMaterials, m => m == null || m.shader.name != "Whiskers/Toon")) continue;
-                if (r.GetComponentInParent<Interior>() != null || r.GetComponentInParent<Izzy>() != null) continue;
+                if (r.GetComponentInParent<HouseShell>() != null || r.GetComponentInParent<Izzy>() != null) continue;
                 if (r.GetComponentInParent<HouseCat>() != null || r.GetComponentInParent<StreetCat>() != null) continue;
-                candidates.Add(r);
+                occluders.Add(new Occluder { rs = new Renderer[] { r } });
+            }
+        }
+
+        void SetCut(Occluder o, float cut)
+        {
+            if (Mathf.Approximately(o.cut, cut)) return;
+            o.cut = cut;
+            foreach (var r in o.rs)
+            {
+                if (r == null) continue;   // saindo do Play a cena some antes
+                r.GetPropertyBlock(mpb);
+                mpb.SetFloat(CutId, cut * cut * (3f - 2f * cut));
+                r.SetPropertyBlock(mpb);
             }
         }
 
         void UpdateOcclusion(float dt)
         {
-            hitNow.Clear();
             var eye = transform.position;
-            var chest = target.position + Vector3.up * lookHeight;
-            var ray = new Ray(eye, chest - eye);
-            float len = Vector3.Distance(eye, chest) - 0.6f;
-            foreach (var r in candidates)
+            var feet = target.position;
+            Shader.SetGlobalVector(CutAtId, new Vector4(feet.x, feet.y + 0.85f, feet.z, cutRadius));
+            var ray = new Ray(eye, feet + Vector3.up * lookHeight - eye);
+            float len = Vector3.Distance(eye, feet + Vector3.up * lookHeight) - 0.6f;
+            foreach (var o in occluders)
             {
-                if (r == null || !r.enabled) continue;
-                var b = r.bounds;
-                b.Expand(new Vector3(0.6f, 0f, 0.6f));   // um pouco de folga: o corpo inteiro dela, nao so o raio
-                if (b.IntersectRay(ray, out float d) && d < len) hitNow.Add(r);
-            }
-            foreach (var r in hitNow)
-                if (!fading.ContainsKey(r))
+                bool hides;
+                if (o.house != null) hides = o.house.Hides(eye, feet);
+                else
                 {
-                    var mats = r.sharedMaterials;   // arvore: tronco + folhas, todos somem juntos
-                    fading[r] = (mats, System.Array.ConvertAll(mats, m => m != null && m.shader.name == "Whiskers/Toon" ? Interior.TransparentOf(m) : m), 0f);
+                    if (o.rs[0] == null || !o.rs[0].enabled) continue;
+                    var b = o.rs[0].bounds;
+                    b.Expand(new Vector3(0.6f, 0f, 0.6f));   // um pouco de folga: o corpo inteiro dela, nao so o raio
+                    hides = b.IntersectRay(ray, out float d) && d < len;
                 }
-            scratch.Clear();
-            scratch.AddRange(fading.Keys);
-            foreach (var r in scratch)
-            {
-                var (opaque, faded, f) = fading[r];
-                float goal = hitNow.Contains(r) ? occludedFade : 0f;
-                f = Mathf.MoveTowards(f, goal, occlusionFadeSpeed * dt);
-                float eased = f * f * (3f - 2f * f);
-                r.sharedMaterials = eased > 0.001f ? faded : opaque;
-                r.GetPropertyBlock(mpb);
-                mpb.SetFloat(FadeId, eased);
-                r.SetPropertyBlock(mpb);
-                // a sombra fica: o objeto continua ali, e ela sumindo chamava mais atencao que ele
-                if (f <= 0f) fading.Remove(r);
-                else fading[r] = (opaque, faded, f);
+                SetCut(o, Mathf.MoveTowards(o.cut, hides ? 1f : 0f, cutSpeed * dt));
             }
         }
     }

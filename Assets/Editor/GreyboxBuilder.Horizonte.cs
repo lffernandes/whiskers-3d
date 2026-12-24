@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 namespace Whiskers.EditorTools
 {
     // Horizonte visto do pier: farol numa pedra la na frente, ilhota com coqueiros e arvores ao lado,
-    // veleiros passeando, boias e morros apagados pela neblina. Tudo longe: sem sombra, sem colisao.
+    // veleiros passeando e morros apagados pela neblina. Tudo longe: sem sombra, sem colisao.
     public static partial class GreyboxBuilder
     {
         static void Horizon(Material ground, Material trunk, Material leaf)
@@ -32,8 +32,7 @@ namespace Whiskers.EditorTools
                 m.GetComponent<Renderer>().sharedMaterial = WithVertexColor(morro, wind: false);
                 m.transform.SetParent(root, true);
             }
-            // boia; barcos e bichos em GreyboxBuilder.Mar.cs
-            Buoy(root, o + pierDir * 26f + side * 6f, "#E4574A");
+            // barcos e bichos em GreyboxBuilder.Mar.cs
             SeaLife(root);
 
             foreach (var r in root.GetComponentsInChildren<Renderer>(true))
@@ -226,17 +225,6 @@ namespace Whiskers.EditorTools
                 float a = Rf() * Mathf.PI * 2f, rr = Mathf.Sqrt(Rf()) * R * 0.45f;
                 Tree(c + new Vector3(Mathf.Cos(a) * rr, 1.05f, Mathf.Sin(a) * rr), trunk, leaf).transform.SetParent(isl, true);
             }
-        }
-
-        static void Buoy(Transform root, Vector3 at, string hex)
-        {
-            var b = new GameObject("Boia").transform;
-            b.SetParent(root, false);
-            b.position = at + Vector3.down * 0.25f;
-            Cyl(b, "Boia", Mat($"Boia{hex}", hex), new Vector3(0f, 0.35f, 0f), new Vector3(0.7f, 0.45f, 0.7f));
-            Cone(b, "Topo", Mat($"Boia{hex}", hex), new Vector3(0f, 0.8f, 0f), 0.35f, 0.6f);
-            var d = b.gameObject.AddComponent<Drift>();
-            d.bob = 0.04f; d.bobSpeed = 1.3f; d.roll = 6f; d.afloat = true;
         }
     }
 }

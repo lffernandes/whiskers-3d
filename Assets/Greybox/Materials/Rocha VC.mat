@@ -51,6 +51,7 @@ Material:
     - _AmbientStrength: 0.35
     - _BumpScale: 0.6
     - _Cull: 2
+    - _Cut: 0
     - _Cutoff: 0.5
     - _DetailNormalScale: 0.6
     - _DetailParallax: 0

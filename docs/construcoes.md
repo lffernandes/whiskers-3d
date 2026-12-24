@@ -36,3 +36,20 @@ Complementa `identidade-visual.md`, que continua mandando. Código em `Assets/Ed
 ## Custo
 
 `Merge` junta as peças de mesmo material e mesmo lado do prédio. Peça nova na parede ou no telhado entra na lista de `Finish`, senão não some quando a Izzy entra.
+
+## Dá para entrar ou não
+
+| Sinal | Aberta (tem `Interior`) | Fechada |
+|---|---|---|
+| Porta | aberta, com capacho | fechada, sem capacho |
+| Janelas | vidro quente o dia todo, acesas à noite | vidro escuro; veneziana ou persiana fechada |
+| Luz | lampião e luz na soleira à noite | apagada |
+| Loja | cavalete ABERTO | placa FECHADO |
+
+A casa da Izzy segue a mesma regra, com a arandela dela no lugar do lampião. Prédio novo passa `enterable` para `Building` e recebe os sinais sozinho.
+
+## O que sai da frente da Izzy
+
+- De fora, a casa é sempre sólida. Se ela tapa a Izzy, abre um recorte redondo em volta dela (`HouseShell` + `TopDownCamera`, raio 2,3 m). Vale para casa aberta, casa fechada e árvore.
+- Com ela dentro, telhado e paredes do lado da câmera se desfazem em manchas (`Interior`).
+- Nada fica meio transparente. O corte é por pixel, em `WhiskersCut.hlsl`. Material usado em construção precisa de um shader com `_Fade` e `_Cut` (Toon, Glow ou Sign).
