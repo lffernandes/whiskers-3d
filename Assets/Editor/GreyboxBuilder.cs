@@ -17,7 +17,7 @@ namespace Whiskers.EditorTools
         public static void Build()
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            treeShade.Clear();
+            treeShade.Clear(); LoadBoxes();
 
             // Paleta warm cozy do GDD §14.3 (sombra nunca preto puro).
             var ground = Mat("Ground", "#94C47A");
@@ -646,6 +646,7 @@ namespace Whiskers.EditorTools
                 m.SetTexture("_DetailNormal", AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}{tex}_Normal.png"));
                 m.SetFloat("_DetailScale", scale);
                 m.SetFloat("_DetailStrength", strength);
+                m.SetFloat("_DetailNormalScale", tex switch { "Tijolo" => 0.45f, "Reboco" => 0.6f, "Madeira" => 0.7f, _ => 1f });   // parede pintada, nao rocha: relevo so sugerido
                 m.SetFloat("_DetailSwap", name == "RoadAv" ? 1f : 0f);
                 // nivel aparente no chao (parallax): pedra e tabua "saltam", junta afunda
                 m.SetFloat("_DetailParallax", name switch { "Caminho" => 0.035f, "PisoPier" => 0.02f, "Estacionamento" => 0.01f, "Calcada" => 0.03f, "MeioFio" => 0.015f, _ => name.StartsWith("Road") ? 0.05f : 0f });
@@ -666,6 +667,9 @@ namespace Whiskers.EditorTools
                 m.SetColor("_SandColor", HexColor(SandHex));
                 m.SetFloat("_SandScale", 0.5f);   // igual ao material Areia: emenda sem costura
             }
+            // Sombra lilas (identidade), mas de parede: a padrao, forte, deixava reboco creme roxo na sombra
+            if (name.StartsWith("Wall") || name.StartsWith("Parede") || name.StartsWith("Barra") || name is "Caixilho" or "Placa" or "Embasamento" or "FarolBranco" or "ToldoClaro" or "CalcadaLoja")
+                m.SetColor("_ShadowColor", HexColor("#CDBCCB"));
             // Pincelada procedural por cima: forte onde nao ha textura de ambiente
             // (moveis, placas), leve onde ha (so quebra a repeticao do tiling).
             // Personagem (quem tem contorno) fica sem: textura ja assada do Blender.
@@ -686,7 +690,12 @@ namespace Whiskers.EditorTools
             if (name is "Pole" or "FarolFerro") return ("Metal", 1.2f, 0.7f);
             if (name is "Ground" or "Grama") return ("Grama", 0.25f, 1f);
             if (name.StartsWith("Road")) return ("Paralelepipedo", 0.3f, 0.75f);
-            if (name == "Calcada") return ("Calcada", 0.45f, 0.6f);
+            if (name is "Calcada" or "CalcadaLoja") return ("Calcada", 0.45f, 0.6f);
+            if (name is "Embasamento") return ("Reboco", 0.6f, 0.9f);
+            if (name is "BarraVet" or "BarraMercado") return ("Ceramica", 0.9f, 0.7f);
+            if (name is "BarraPet" or "BarraCida" || name.StartsWith("Porta") || name.StartsWith("Veneziana")) return ("Madeira", 0.8f, 0.45f);
+            if (name is "Counter" or "Shelf" or "Banco" or "MesaCafe") return ("Madeira", 0.7f, 0.55f);
+            if (name == "ChamineTijolo") return ("Tijolo", 0.7f, 0.6f);
             if (name == "MeioFio") return ("Caminho", 0.6f, 0.9f);   // mesma pedra do caminho das casas
             if (name is "Caminho" or "Pedra") return ("Caminho", 0.6f, 0.9f);
             if (name == "Areia") return ("Areia", 0.5f, 1f);
@@ -710,9 +719,9 @@ namespace Whiskers.EditorTools
             if (name.StartsWith("Roof"))
                 return name is "RoofVet" or "RoofFarmacia" or "RoofPetShop" or "RoofLavanderia" or "RoofBarbearia"
                     ? ("Zinco", 0.5f, 0.8f) : ("Telha", 0.5f, 0.9f);
-            if (name.StartsWith("WallCasa")) return (new[] { "Madeira", "Reboco", "Tijolo" }[(name[^1] - '0') % 3], 0.5f, 0.7f);
+            if (name.StartsWith("WallCasa")) return (new[] { "Madeira", "Reboco", "Tijolo" }[(name[^1] - '0') % 3], 0.5f, 0.5f);
             if (name is "WallFlores" or "WallSorvete") return ("Madeira", 0.5f, 0.7f);   // "Wall" (casa da Izzy) cai no reboco liso da referencia
-            if (name is "WallPadaria" or "WallLivraria" or "WallCafe" or "WallBarbearia") return ("Tijolo", 0.45f, 0.7f);
+            if (name is "WallPadaria" or "WallLivraria" or "WallCafe" or "WallBarbearia") return ("Tijolo", 0.6f, 0.5f);
             if (name.StartsWith("Wall")) return ("Reboco", 0.5f, 0.8f);
             return (null, 0f, 0f);
         }

@@ -94,13 +94,29 @@ Shader "Whiskers/Toon"
 
             // Textura de ambiente pelo mundo (telha, tabua, paralelepipedo...): escala real em qualquer caixa,
             // sem UV. Barato: so a projecao da face dominante (2 leituras), nao as 3 de um triplanar completo.
-            void WorldDetail(float3 posWS, inout half3 albedo, inout half3 N)
+            // Caixas, telhados e empenas trazem a propria medida (duv.z = 1): a textura acompanha a peca girada ou inclinada, sem esticar.
+            void WorldDetail(float3 posWS, float3 duv, half3 T, half3 B, inout half3 albedo, inout half3 N)
             {
                 half3 a = abs(N);
                 float2 uv;
                 half3 tn;
                 half depthShade = 1.0h;
-                if (a.y >= a.x && a.y >= a.z)
+                if (duv.z > 0.5)
+                {
+                    uv = duv.xy * _DetailScale;
+                    if (_DetailParallax > 0.0001h && N.y > 0.7h)
+                    {
+                        float3 V = GetWorldSpaceNormalizeViewDir(posWS);
+                        float2 dir = float2(dot(V, T), dot(V, B)) / (V.y + 0.42) * _DetailParallax * _DetailScale;
+                        half h = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).a;
+                        uv += dir * (h - 0.5h);
+                        h = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).a;
+                        depthShade = lerp(0.78h, 1.08h, h);
+                    }
+                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), _DetailNormalScale);
+                    N = normalize(T * tn.x + B * tn.y + N);
+                }
+                else if (a.y >= a.x && a.y >= a.z)
                 {
                     uv = _DetailSwap > 0.5h ? posWS.zx : posWS.xz;
                     uv *= _DetailScale;
@@ -141,6 +157,7 @@ Shader "Whiskers/Toon"
                 float3 normalOS : NORMAL;
                 float4 tangentOS : TANGENT;
                 float2 uv : TEXCOORD0;
+                float3 duv : TEXCOORD3;    // metros ao longo da peca; z = 1 quando a malha traz (sem o canal vem 0)
                 #if defined(_VERTEX_COLOR) || defined(_HAIR)
                 half4 color : COLOR;
                 #endif
@@ -158,6 +175,7 @@ Shader "Whiskers/Toon"
                 #if defined(_VERTEX_COLOR) || defined(_HAIR)
                 half3 color : TEXCOORD5;   // copa: sombra interna e luz no topo, assadas no Blender
                 #endif
+                float3 duv : TEXCOORD6;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -208,6 +226,7 @@ Shader "Whiskers/Toon"
                 #endif
                 o.tangentWS = half4(n.tangentWS, v.tangentOS.w * GetOddNegativeScale());
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
+                o.duv = v.duv;
                 o.fog = ComputeFogFactor(p.positionCS.z);
                 return o;
             }
@@ -277,7 +296,7 @@ Shader "Whiskers/Toon"
                 half3 sandAlb = _SandColor.rgb * SAMPLE_TEXTURE2D(_SandMap, sampler_SandMap, i.positionWS.xz * _SandScale).rgb * 2.0h;
                 #endif
                 #if defined(_WORLD_DETAIL)
-                WorldDetail(i.positionWS, albedo, N);
+                WorldDetail(i.positionWS, i.duv, i.tangentWS.xyz, bit, albedo, N);
                 #endif
                 half wc = (half)_Watercolor * _WcAmount;
                 half wash = 0.5h;

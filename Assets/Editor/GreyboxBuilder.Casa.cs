@@ -42,7 +42,9 @@ namespace Whiskers.EditorTools
             {
                 var g = Part(house, n, wall, c, s); walls.Add(g);
                 // forro por dentro: cor propria do comodo, sem pintar a fachada
-                var f = Part(house, "Forro", sala, c + inward * (T / 2 + 0.012f), new Vector3(inward.x != 0 ? 0.024f : s.x, s.y, inward.z != 0 ? 0.024f : s.z), false); walls.Add(f);
+                // nas paredes inteiras o forro para antes do canto: rente a face de fora, a ponta dele riscava a fachada de branco
+                float cut = n.StartsWith("Parede") ? T : 0f;
+                var f = Part(house, "Forro", sala, c + inward * (T / 2 + 0.012f), new Vector3(inward.x != 0 ? 0.024f : s.x - cut, s.y, inward.z != 0 ? 0.024f : s.z - cut), false); walls.Add(f);
                 if (c.y > Ceiling * 0.75f) return;
                 var rp = Part(house, "Rodape", branco, new Vector3(c.x, 0.13f, c.z) + inward * 0.02f, new Vector3(s.x + 0.02f, 0.26f, s.z + 0.02f), false);
                 rp.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
@@ -78,6 +80,7 @@ namespace Whiskers.EditorTools
             foreach (float sx in new[] { -1f, 1f })
             {
                 var agua = Part(up, "Telhado", roof, new Vector3(sx * half / 2f, Ridge + 0.09f - Mathf.Tan(slope * Mathf.Deg2Rad) * half / 2f, zc), new Vector3(len + 0.06f, 0.16f, depth + 0.7f), false);
+                Soften(agua, agua.transform.localScale, sx > 0f ? Tile.DownX : Tile.UpX);
                 agua.transform.localRotation = Quaternion.Euler(0f, 0f, -sx * slope);
                 tops.Add(agua);
                 foreach (float z in new[] { -D / 2 - 0.36f, HomeBack + 0.36f })   // beiral branco na ponta das empenas
@@ -94,6 +97,7 @@ namespace Whiskers.EditorTools
             foreach (float s in new[] { -1f, 1f })
             {
                 var agua = Part(up, "Telhado furtada", roof, new Vector3(-1.95f, Eave + 1.36f, zc + s * 0.45f), new Vector3(1.6f, 0.1f, 1.08f), false);
+                Soften(agua, agua.transform.localScale, s > 0f ? Tile.DownZ : Tile.UpZ);
                 agua.transform.localRotation = Quaternion.Euler(s * 30f, 0f, 0f);
                 tops.Add(agua);
             }
@@ -159,7 +163,7 @@ namespace Whiskers.EditorTools
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (mesh == null) { mesh = new Mesh(); AssetDatabase.CreateAsset(mesh, path); }
             mesh.Clear(); mesh.name = "CasaIzzy_" + name;
-            mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetUVs(0, v.Select(q => new Vector2(q.x + q.z, q.y)).ToList()); mesh.SetTriangles(tr, 0); mesh.RecalculateBounds();
+            mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetUVs(0, v.Select(q => new Vector2(q.x + q.z, q.y)).ToList()); mesh.SetUVs(3, v.Select(q => new Vector3(q.x + q.z, q.y, 1f)).ToList()); mesh.SetTriangles(tr, 0); mesh.RecalculateTangents(); mesh.RecalculateBounds();
             EditorUtility.SetDirty(mesh);
             var g = new GameObject(name);
             g.transform.SetParent(p, false); g.transform.localPosition = new Vector3(0f, 0f, z);
@@ -170,16 +174,18 @@ namespace Whiskers.EditorTools
         }
 
         // Janela por fora da parede: vidro, caixilho branco e o brilho da noite. south = parede do sul; senao, fachada.
-        static IEnumerable<GameObject> Window(Transform p, Vector3 at, bool south, float w, float h)
+        static IEnumerable<GameObject> Window(Transform p, Vector3 at, bool south, float w, float h) => WindowAt(p, at, south ? 90f : 0f, w, h);
+        static IEnumerable<GameObject> WindowAt(Transform p, Vector3 at, float yaw, float w, float h, bool lit = true)
         {
             var t = Child(p, "Janela");
-            t.localPosition = at; t.localRotation = Quaternion.Euler(0f, south ? 90f : 0f, 0f);
+            t.localPosition = at; t.localRotation = Quaternion.Euler(0f, yaw, 0f);
             var branco = Mat("Caixilho", "#F4EEE2");
             var list = new List<GameObject> { Part(t, "Vidro", Mat("VidroJanela", "#A9C4CC"), new Vector3(0f, 0f, -0.015f), new Vector3(w, h, 0.02f), false) };
             foreach (float s in new[] { -1f, 1f }) list.Add(Part(t, "Caixilho", branco, new Vector3(s * (w / 2 + 0.05f), 0f, -0.03f), new Vector3(0.1f, h + 0.1f, 0.07f), false));
             list.Add(Part(t, "Caixilho", branco, new Vector3(0f, h / 2 + 0.05f, -0.03f), new Vector3(w + 0.22f, 0.1f, 0.07f), false));
             list.Add(Part(t, "Peitoril", branco, new Vector3(0f, -h / 2 - 0.05f, -0.06f), new Vector3(w + 0.32f, 0.1f, 0.14f), false));
             list.Add(Part(t, "Caixilho", branco, new Vector3(0f, 0f, -0.03f), new Vector3(0.05f, h, 0.05f), false));
+            if (!lit) return list;
             var luz = Child(t, "Luz da janela"); luz.gameObject.AddComponent<NightLight>();
             var brilho = Part(luz, "Brilho", MatUnlit("Glow", "#FFD58A"), new Vector3(0f, 0f, -0.024f), new Vector3(w, h, 0.02f), false);
             brilho.GetComponent<Renderer>().enabled = false;

@@ -1,0 +1,38 @@
+# Construções: padrão visual e técnico
+
+Complementa `identidade-visual.md`, que continua mandando. Código em `Assets/Editor/GreyboxBuilder.Fachada.cs`.
+
+## O que faz cada prédio ser reconhecido
+
+| Prédio | Parede | Cobertura | Marca |
+|---|---|---|---|
+| Casa da Izzy | reboco amarelo (a mais amarela da ilha) | duas águas, telha terracota, água-furtada | fio vermelho, placa redonda |
+| Casa da Dona Cida | reboco lilás | duas águas, telha verde-azulada | venezianas verdes, cantos brancos |
+| Casa vizinha | tijolo pintado de verde | duas águas, telha marrom | venezianas e chaminé terracota |
+| Mercado | reboco creme | platibanda reta | toldo verde |
+| Pet Shop | reboco azul-claro | platibanda reta | toldo azul |
+| Veterinário | reboco branco | platibanda com degrau | toldo azul-claro, cerâmica por dentro |
+| Padaria | tijolo claro | empena virada para a rua | chaminé do forno, toldo salmão |
+| Farol | faixas vermelhas e brancas | cúpula escura | visto só de longe: poucos detalhes |
+
+## Regras
+
+- Tudo fosco, sem metálico. Relevo só sugerido: tijolo 0,45, reboco 0,6, madeira 0,7.
+- Toda parede tem embasamento escuro (0,3 m) embaixo e beiral ou cornija em cima. Nada termina seco no chão ou no céu.
+- Toda abertura tem moldura branca (`Caixilho`), a mesma em todos os prédios.
+- Sombra de parede é lilás clara (`#CDBCCB`). A sombra padrão, mais forte, deixava o creme roxo.
+- Desgaste: manchas largas e fracas no reboco. Sem descascado repetido, que virava bolha oval.
+- Por dentro: meia parede revestida até 1,12 m. Cerâmica no mercado e no veterinário, madeira no pet shop e na casa da Dona Cida.
+- Luz de loja `#FFF1DC`, intensidade 1,9. Acima disso a parede branca estoura.
+
+## Textura
+
+- `Part` troca o cubo por uma caixa com quina gasta (até 3,5 cm) e a medida da textura em metros no canal `TEXCOORD3`. O `WhiskersToon` usa essa medida, então telha e tijolo acompanham a peça girada ou inclinada.
+- Malha sem esse canal continua na projeção pelo mundo, como antes.
+- Telhado inclinado precisa de `Soften(peça, tamanho, Tile...)` para a fiada acompanhar a água.
+- As pinturas são geradas por `Art/painted_textures.py`. Nenhuma textura externa entrou nesta etapa.
+- Importação: compressão HQ, mipmaps Kaiser, trilinear, anisotropia 4 (`ArtTextureImport.cs`).
+
+## Custo
+
+`Merge` junta as peças de mesmo material e mesmo lado do prédio. Peça nova na parede ou no telhado entra na lista de `Finish`, senão não some quando a Izzy entra.

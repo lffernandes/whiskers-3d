@@ -452,15 +452,7 @@ def reboco():
     stain = smooth(0.66, 0.70, stain_f)
     rim = smooth(0.64, 0.67, stain_f) - stain
     canvas = canvas * (1 - stain[..., None] * 0.07) * (1 - rim[..., None] * 0.10)
-    # descascado: reboco caido mostrando tijolo (cor quente), com contorno escuro
-    f1, f2, cid = worley(5, 86, 0.8)
-    pick = np.random.default_rng(87).random(25)[cid] > 0.88
-    edge_n = (fbm(10, 3, 88) - 0.5) * 0.30                  # borda recortada, nao circulo
-    chip = (f1 < 0.16 + edge_n) & pick
-    chip_rim = (f1 < 0.19 + edge_n) & pick & ~chip
-    canvas = np.where(chip[..., None], np.array([0.58, 0.50, 0.47]), canvas)
-    canvas = np.where(chip_rim[..., None], canvas * 0.82, canvas)
-    height = (1 - chip) * 0.6 + big * 0.2
+    height = big * 0.2
     save("Reboco", canvas, height, 0.6)
 
 

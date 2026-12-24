@@ -51,7 +51,7 @@ Material:
     - _BumpScale: 0.6
     - _Cull: 2
     - _Cutoff: 0.5
-    - _DetailNormalScale: 1
+    - _DetailNormalScale: 0.7
     - _DetailParallax: 0
     - _DetailScale: 0.8
     - _DetailStrength: 0.6

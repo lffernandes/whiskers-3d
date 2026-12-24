@@ -674,27 +674,27 @@ namespace Whiskers.EditorTools
         {
             var root = new GameObject(name).transform;
             root.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
-            var telhado = Part(root, "Telhado", roof, new Vector3(0f, H + 0.25f, 0f), new Vector3(W + 0.4f, 0.5f, D + 0.4f));
+            bool izzy = label == "Casa da Izzy";   // a dela tem casca propria (IzzyHome, IzzyFacade); as outras ganham o acabamento do Finish
+            var pedra = Mat("Embasamento", "#C2B19B");
+            var telhado = izzy ? Part(root, "Telhado", roof, new Vector3(0f, H + 0.25f, 0f), new Vector3(W + 0.4f, 0.5f, D + 0.4f)) : null;
 
             var offInside = new List<GameObject>();
             var doorDecor = new List<GameObject>();
-            var janelas = new GameObject("Janelas").transform;
-            janelas.SetParent(root, false);
-            janelas.gameObject.AddComponent<NightLight>();
-            var glow = MatUnlit("Glow", "#FFD58A");
-            foreach (float dx in new[] { -1.8f, 1.8f })
-                Part(janelas, "Brilho", glow, new Vector3(dx, 1.7f, -D / 2 - 0.03f), new Vector3(1f, 0.8f, 0.05f), false).GetComponent<Renderer>().enabled = false;
-            doorDecor.Add(janelas.gameObject);
-            if (awningHex != null)
-                Part(root, "Toldo", Mat("Toldo" + awningHex.TrimStart('#'), awningHex), new Vector3(0f, 2.55f, -D / 2 - 0.45f), new Vector3(2.4f, 0.1f, 0.9f), false);
-            if (kind != Kind.Casa && label != null) offInside.Add(Sign(root, label));
+            if (izzy)
+            {
+                var janelas = new GameObject("Janelas").transform;
+                janelas.SetParent(root, false);
+                janelas.gameObject.AddComponent<NightLight>();
+                foreach (float dx in new[] { -1.8f, 1.8f })
+                    Part(janelas, "Brilho", MatUnlit("Glow", "#FFD58A"), new Vector3(dx, 1.7f, -D / 2 - 0.03f), new Vector3(1f, 0.8f, 0.05f), false).GetComponent<Renderer>().enabled = false;
+                doorDecor.Add(janelas.gameObject);
+            }
+            if (kind != Kind.Casa && label != null) offInside.Add(Sign(root, label, awningHex, name == "Padaria" ? 0.47f : 0.52f));
             if (kind != Kind.Casa)
             {
                 // calcadinha da loja ate a calcada da rua, caixotes e um vaso na fachada
-                var apron = Flat("Calcada", Mat("Calcada", "#E3D9C8"), Vector3.zero, new Vector3(W + 0.6f, 0.12f, 1.4f));
-                apron.transform.SetParent(root, false);
-                apron.AddComponent<BoxCollider>();
-                apron.transform.localPosition = new Vector3(0f, 0.06f, -D / 2 - 0.7f);
+                // (material proprio: o da rua vira areia conforme a UV, e a calcada da loja saia metade praia)
+                Part(root, "Calcada", Mat("CalcadaLoja", "#E3D9C8"), new Vector3(0f, 0f, -D / 2 - 0.7f), new Vector3(W + 0.6f, 0.24f, 1.4f));
                 var crate = Mat("Caixote", "#B88A5C");
                 Part(root, "Caixote", crate, new Vector3(2.25f, 0.4f, -D / 2 - 0.4f), new Vector3(0.55f, 0.55f, 0.55f));
                 if (name.Length % 2 == 0) Part(root, "Caixote", crate, new Vector3(2.3f, 0.9f, -D / 2 - 0.4f), new Vector3(0.42f, 0.42f, 0.42f), false);
@@ -718,7 +718,10 @@ namespace Whiskers.EditorTools
             if (!enterable)
             {
                 Part(root, "Corpo", wall, new Vector3(0f, H / 2, 0f), new Vector3(W, H, D));
-                Part(root, "Porta", Mat("Door", "#6B4A3A"), new Vector3(0f, 1f, -D / 2 - 0.05f), new Vector3(1.2f, 2f, 0.1f));
+                Part(root, "Embasamento", pedra, new Vector3(0f, 0.15f, 0f), new Vector3(W + 0.08f, 0.3f, D + 0.08f), false);
+                var shell = new List<GameObject>();
+                shell.AddRange(Finish(root, name, kind, wall, roof, label, awningHex, false, shell));
+                Merge(root, shell, false);
                 return root;
             }
 
@@ -740,15 +743,19 @@ namespace Whiskers.EditorTools
             foreach (var g in walls.Concat(front))
                 if (g.name != "Frente_Topo")
                 {
-                    var rp = Part(root, "Rodape", wall, g.transform.localPosition, g.transform.localScale + new Vector3(0.02f, 0f, 0.02f), false);
-                    rp.transform.localPosition = new Vector3(rp.transform.localPosition.x, 0.15f, rp.transform.localPosition.z);
-                    rp.transform.localScale = new Vector3(rp.transform.localScale.x, 0.3f, rp.transform.localScale.z);
+                    var c = g.transform.localPosition; var s = g.transform.localScale;
+                    Part(root, "Rodape", izzy ? wall : pedra, new Vector3(c.x, 0.15f, c.z), new Vector3(s.x + (izzy ? 0.02f : 0.07f), 0.3f, s.z + (izzy ? 0.02f : 0.07f)), false);
                 }
+
+            var extra = new List<GameObject>();
+            var tops = izzy ? new List<GameObject> { telhado } : Finish(root, name, kind, wall, roof, label, awningHex, true, extra);
+
+            if (!izzy) { extra = Merge(root, extra, true); tops = Merge(root, tops, false); }
 
             var it = root.gameObject.AddComponent<Interior>();
             it.displayName = label;
-            it.roof = new[] { telhado.GetComponent<Renderer>() };
-            it.walls = walls.Concat(front).Select(g => g.GetComponent<Renderer>()).ToArray();
+            it.roof = tops.Select(g => g.GetComponent<Renderer>()).ToArray();
+            it.walls = walls.Concat(front).Concat(extra).Select(g => g.GetComponent<Renderer>()).ToArray();
             it.doorDecor = doorDecor.ToArray();
             it.offInside = offInside.ToArray();
             it.area = new Bounds(new Vector3(0f, H / 2, 0f), new Vector3(W - 2 * T, H, D - 2 * T));
@@ -762,7 +769,7 @@ namespace Whiskers.EditorTools
             if (kind == Kind.Loja)
             {
                 foreach (float x in new[] { -1.4f, 1.4f })
-                    PointLight(root, "Luz da loja", "#EEF3FF", new Vector3(x, 2.6f, 0.3f), 3.2f, 5.5f);
+                    PointLight(root, "Luz da loja", "#FFF1DC", new Vector3(x, 2.6f, 0.3f), 1.9f, 5.5f);   // 3,2 estourava a parede clara do veterinario
                 return;
             }
             PointLight(root, "Luz ambiente", "#FFC27A", new Vector3(0f, 2.5f, 0.3f), kind == Kind.Cafe ? 1.4f : 1f, 5f);
@@ -790,22 +797,24 @@ namespace Whiskers.EditorTools
             PointLight(p, "Luz do abajur", "#FFB566", at + new Vector3(0f, height + 0.05f, 0f), 1.5f, 3f);
         }
 
-        static GameObject Sign(Transform root, string text)
+        static GameObject Sign(Transform root, string text, string hex = "#A9714B", float up = 0.5f)
         {
             var g = new GameObject("Placa").transform;
             g.SetParent(root, false);
-            g.localPosition = new Vector3(0f, H + 0.95f, -D / 2 + 0.3f);
-            g.localRotation = Quaternion.Euler(25f, 0f, 0f);   // na fachada (virada pra camera), deitada um pouco pra tras
-            var board = Part(g, "Fundo", Mat("Placa", "#FBF3E6"), Vector3.zero, new Vector3(text.Length * 0.32f + 0.6f, 0.75f, 0.06f), false);
+            g.localPosition = new Vector3(0f, H + up, -D / 2 - 0.13f);
+            g.localRotation = Quaternion.Euler(9f, 0f, 0f);   // presa na fachada, deitada um dedo pra tras: a camera olha de cima
+            Part(g, "Moldura", Mat("Toldo" + hex.TrimStart('#'), hex), new Vector3(0f, 0f, 0.03f), new Vector3(text.Length * 0.32f + 0.76f, 0.8f, 0.05f), false).GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            var board = Part(g, "Fundo", Mat("Placa", "#FBF3E6"), Vector3.zero, new Vector3(text.Length * 0.32f + 0.6f, 0.64f, 0.06f), false);
             board.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             var t = new GameObject("Texto").AddComponent<TextMesh>();
             t.transform.SetParent(g, false);
             t.transform.localPosition = new Vector3(0f, 0f, -0.05f);
             t.text = text.ToUpperInvariant();
-            t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            t.font = AssetDatabase.LoadAssetAtPath<Font>("Assets/UI/Fonts/Fredoka.ttf");   // a mesma letra da interface
             t.GetComponent<MeshRenderer>().sharedMaterial = SignText(t.font);
             t.fontSize = 64;
-            t.characterSize = 0.07f;
+            t.characterSize = 0.062f;
+            t.fontStyle = FontStyle.Bold;
             t.anchor = TextAnchor.MiddleCenter;
             t.alignment = TextAlignment.Center;
             t.color = HexColor("#4A3530");
@@ -824,13 +833,11 @@ namespace Whiskers.EditorTools
         static void Flowerbeds(Transform root)
         {
             var bed = Mat("Canteiro", "#7DB36B");
-            string[] flowers = { "#F2A5C0", "#F7D26B", "#FFFFFF" };
             foreach (float sx in new[] { -1f, 1f })
             {
                 var c = new Vector3(sx * 1.75f, 0f, -D / 2 - 0.4f);
                 Part(root, "Canteiro", bed, c + new Vector3(0f, 0.15f, 0f), new Vector3(1.1f, 0.3f, 0.45f));
-                for (int k = 0; k < 3; k++)
-                    Part(root, "Flor", Mat($"Flor{k}", flowers[k]), c + new Vector3(-0.35f + k * 0.35f, 0.36f, 0f), Vector3.one * 0.14f, false);
+                Flowers(root, c + Vector3.up * 0.3f, new Vector2(0.5f, 0.16f), 8, (int)(sx * 3f) + 40, sx < 0f ? 0 : 1, 2 % FlowerKinds.Length, 0.2f);
             }
         }
 
@@ -957,6 +964,7 @@ namespace Whiskers.EditorTools
             g.transform.SetParent(root, false);
             g.transform.localPosition = local;
             g.transform.localScale = size;
+            Soften(g, size);
             if (!collider) Object.DestroyImmediate(g.GetComponent<Collider>());
             return g;
         }

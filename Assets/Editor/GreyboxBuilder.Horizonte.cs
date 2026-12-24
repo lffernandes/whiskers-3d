@@ -88,9 +88,13 @@ namespace Whiskers.EditorTools
             var casa = new GameObject("Casa do faroleiro").transform;
             casa.SetParent(f, false); casa.localPosition = new Vector3(4.2f, 2.4f, -1.5f);
             Part(casa, "Parede", white, new Vector3(0f, 1.1f, 0f), new Vector3(3.6f, 2.2f, 2.8f), false);
-            Part(casa, "Telhado", telhado, new Vector3(0f, 2.4f, 0f), new Vector3(4.0f, 0.4f, 3.2f), false);
+            GableRoof(casa, telhado, white, true, 3.6f, 2.8f, 2.2f, 1.15f, 0.3f);
             Part(casa, "Porta", porta, new Vector3(0f, 0.75f, -1.42f), new Vector3(0.7f, 1.4f, 0.06f), false);
-            foreach (float x in new[] { -1.81f, 1.81f }) Part(casa, "Janela", janela, new Vector3(x, 1.2f, 0f), new Vector3(0.06f, 0.6f, 0.7f), false);
+            foreach (float s in new[] { -1f, 1f }) { WindowAt(casa, new Vector3(s * 1.8f, 1.2f, 0f), s < 0f ? 90f : -90f, 0.7f, 0.6f); WindowAt(casa, new Vector3(s * 1.1f, 1.2f, -1.4f), 0f, 0.6f, 0.6f); }
+            // torre: anel de ferro em cada troca de faixa nao; so o que se le do pier: balaustres, batente e molduras
+            for (int i = 0; i < 16; i++) { float a = i * Mathf.PI / 8f; Cyl(f, "Balaustre", dark, new Vector3(Mathf.Cos(a) * 1.92f, topY + 0.55f, Mathf.Sin(a) * 1.92f), new Vector3(0.07f, 0.27f, 0.07f)); }
+            Cyl(f, "Cornija", white, new Vector3(0f, topY - 0.06f, 0f), new Vector3(3.4f, 0.12f, 3.4f));
+            Part(f, "Batente", white, new Vector3(0f, baseY + 1.05f, -2.04f), new Vector3(1.25f, 2.1f, 0.14f), false);
             LighthouseLight(f, topY);
         }
 
