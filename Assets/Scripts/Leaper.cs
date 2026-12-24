@@ -57,7 +57,7 @@ namespace Whiskers
             if (splash == null) return;
             at.y = water;
             var e = new ParticleSystem.EmitParams { position = at, applyShapeToPosition = true };
-            e.startSize = 0.045f * size;
+            e.startSize = 0.03f * size;
             splash.Emit(e, Mathf.RoundToInt(16 * Mathf.Sqrt(size)));
         }
     }

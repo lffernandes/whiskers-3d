@@ -31,6 +31,7 @@ namespace Whiskers.EditorTools
             var hullGo = new GameObject("Casco");
             hullGo.AddComponent<MeshFilter>().sharedMesh = HullMesh();
             var hullMat = WithVertexColor(Mat("Casco do barco", "#FFFFFF"), wind: false);
+            hullMat.SetColor("_ShadowColor", HexColor("#CDBFC6"));   // como os outros barcos: creme na sombra nao vira rosa
             hullMat.SetFloat("_Cull", 0f);   // por dentro da borda tambem aparece
             hullGo.AddComponent<MeshRenderer>().sharedMaterial = hullMat;
             hullGo.transform.SetParent(boat, false);
@@ -38,7 +39,6 @@ namespace Whiskers.EditorTools
             const float deckY = 0.32f;
             var wood = Mat("PisoPier", "#B88A5C");
             var cream = Mat("Cabine", "#F4EFE6");
-            var roofM = Mat("Teto do barco", "#3F6FA3");
             var trim = Mat("Trunk", "#8A6A4F");
             // convés de tábuas
             for (int k = 0; k < 9; k++)
@@ -49,22 +49,17 @@ namespace Whiskers.EditorTools
             // cabine com janelas (acendem a noite), teto azul com beiral
             var cab = new GameObject("Cabine").transform;
             cab.SetParent(boat, false); cab.localPosition = new Vector3(0f, deckY, -1.1f);
-            Part(cab, "Parede", cream, new Vector3(0f, 0.6f, 0f), new Vector3(1.4f, 1.2f, 1.6f), false);
-            Part(cab, "Teto", roofM, new Vector3(0f, 1.27f, -0.05f), new Vector3(1.65f, 0.12f, 1.95f), false);
-            Part(cab, "Rodape", trim, new Vector3(0f, 0.05f, 0f), new Vector3(1.44f, 0.1f, 1.64f), false);
-            var vidro = Mat("Vidro do barco", "#35566B");
+            SeaModel("Cabine", cab);
             var luzes = new GameObject("Janelas").transform; luzes.SetParent(cab, false);
             luzes.gameObject.AddComponent<NightLight>();
             var glow = MatUnlit("Glow", "#FFD58A");
             foreach (var (pos, size) in new[] {
-                (new Vector3(0.71f, 0.75f, 0.25f), new Vector3(0.04f, 0.4f, 0.5f)), (new Vector3(0.71f, 0.75f, -0.45f), new Vector3(0.04f, 0.4f, 0.4f)),
-                (new Vector3(-0.71f, 0.75f, 0.25f), new Vector3(0.04f, 0.4f, 0.5f)), (new Vector3(-0.71f, 0.75f, -0.45f), new Vector3(0.04f, 0.4f, 0.4f)),
-                (new Vector3(0f, 0.8f, 0.81f), new Vector3(1.1f, 0.45f, 0.04f)) })
+                (new Vector3(0.71f, 0.78f, 0.33f), new Vector3(0.045f, 0.36f, 0.4f)), (new Vector3(0.71f, 0.78f, -0.33f), new Vector3(0.045f, 0.36f, 0.4f)),
+                (new Vector3(-0.71f, 0.78f, 0.33f), new Vector3(0.045f, 0.36f, 0.4f)), (new Vector3(-0.71f, 0.78f, -0.33f), new Vector3(0.045f, 0.36f, 0.4f)),
+                (new Vector3(0f, 0.8f, 0.81f), new Vector3(1.0f, 0.4f, 0.045f)) })
             {
-                Part(cab, "Janela", vidro, pos, size, false);
                 Part(luzes, "Brilho", glow, pos * 1.005f, size * 0.9f, false).GetComponent<Renderer>().enabled = false;
             }
-            Part(cab, "Porta", trim, new Vector3(0f, 0.5f, -0.81f), new Vector3(0.5f, 0.95f, 0.04f), false);
             // lampiao no teto, na frente
             var lamp = new GameObject("Lampiao").transform;
             lamp.SetParent(cab, false); lamp.localPosition = new Vector3(0f, 1.33f, 0.75f);
@@ -81,10 +76,6 @@ namespace Whiskers.EditorTools
             var flag = Part(boat, "Bandeira", Mat("FarolVermelho", "#D9534A"), new Vector3(0f, deckY + 3.15f, -0.15f), new Vector3(0.03f, 0.3f, 0.5f), false);
 
             Part(boat, "Faixa da bandeira", Mat("Amarelo", "#F2C14E"), new Vector3(0f, deckY + 3.15f, -0.2f), new Vector3(0.035f, 0.1f, 0.4f), false).transform.SetParent(flag.transform, true);
-            // boia salva-vidas na lateral da cabine (lado do pier)
-            var boia = Cyl(cab, "Boia", Mat("Boia", "#E8734F"), new Vector3(-0.74f, 0.6f, -0.35f), new Vector3(0.42f, 0.03f, 0.42f));
-            boia.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            Cyl(cab, "Boia miolo", cream, new Vector3(-0.755f, 0.6f, -0.35f), new Vector3(0.24f, 0.035f, 0.24f)).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
             // carga na proa: caixotes e rolo de corda
             Part(boat, "Caixote", Mat("Caixote", "#B88A5C"), new Vector3(0.2f, deckY + 0.22f, 1.0f), new Vector3(0.42f, 0.42f, 0.42f), false).transform.localRotation = Quaternion.Euler(0f, 12f, 0f);
             Part(boat, "Caixote", Mat("Caixote", "#B88A5C"), new Vector3(-0.25f, deckY + 0.17f, 1.3f), new Vector3(0.32f, 0.32f, 0.32f), false);

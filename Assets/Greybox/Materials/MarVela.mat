@@ -81,6 +81,6 @@ Material:
     - _OutlineColor: {r: 0.17999998, g: 0.10999996, b: 0.09999997, a: 1}
     - _PaintTint: {r: 1, g: 0.94, b: 0.86, a: 1}
     - _SandColor: {r: 0.92, g: 0.85, b: 0.69, a: 1}
-    - _ShadowColor: {r: 0.72, g: 0.62, b: 0.78, a: 1}
+    - _ShadowColor: {r: 0.9372549, g: 0.8901961, b: 0.84705883, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

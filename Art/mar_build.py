@@ -1,4 +1,4 @@
-# Vida do mar do Ninho do Farol: veleiro, traineira, jangada, balsa, gaivota, golfinho e peixe.
+# Vida do mar do Ninho do Farol: veleiro, traineira, balsa, gaivota, golfinho e a cabine do barco do pier.
 #   blender --background --factory-startup --python mar_build.py -- <pasta_fbx> <previa.png>
 # Proa/cabeca = -Y no Blender (+Z na Unity). O nome do material diz a cor: quem pinta e o GreyboxBuilder.Mar.cs.
 import bpy, bmesh, math, os, sys
@@ -34,9 +34,24 @@ class Peca:
         for v in geo["verts"]: v.co = mx @ v.co
         fs = {f for v in geo["verts"] for f in v.link_faces}
         for f in fs: f.material_index = k; f.smooth = True
-    def box(s, c, d, m, rot=(0, 0, 0), bevel=0.0):
+    def box(s, c, d, m, rot=(0, 0, 0), bevel=None):
+        """Caixa de canto macio: aresta viva denuncia primitiva."""
         mx = Matrix.Translation(c) @ Matrix.Rotation(rot[2], 4, "Z") @ Matrix.Rotation(rot[1], 4, "Y") @ Matrix.Rotation(rot[0], 4, "X") @ Matrix.Diagonal((*d, 1))
-        s._prim(bmesh.ops.create_cube(s.bm, size=1), m, mx)
+        geo = bmesh.ops.create_cube(s.bm, size=1); s._prim(geo, m, mx)
+        off = min(0.07, min(d) * 0.3) if bevel is None else bevel
+        if off > 0.008:
+            es = list({e for v in geo["verts"] for e in v.link_edges})
+            for f in bmesh.ops.bevel(s.bm, geom=es, offset=off, segments=2, profile=0.5, affect="EDGES")["faces"]: f.material_index = s.slot(m); f.smooth = True
+    def janela(s, c, w, h, lado, moldura="MarMadeira", vidro="MarVidro"):
+        """Vidro com moldura. lado: normal da parede (eixo x ou y)."""
+        c = Vector(c); n = Vector(lado); u = Vector((abs(n.y), abs(n.x), 0)); dim = lambda a, b, e: tuple(abs(u[i]) * a + abs(n[i]) * e + (b if i == 2 else 0) for i in range(3))
+        s.box(c, dim(w, h, 0.03), vidro, bevel=0)
+        for k in (-1, 1):
+            s.box(c + u * k * (w / 2) + n * 0.012, dim(0.055, h + 0.11, 0.05), moldura, bevel=0.012); s.box(c + Vector((0, 0, k * h / 2)) + n * 0.012, dim(w + 0.11, 0.055, 0.05), moldura, bevel=0.012)
+    def lamina(s, est, m, nrm, n=10):
+        """Asa ou nadadeira: secoes (centro, corda em y, grossura) em lente, da raiz a ponta."""
+        nrm = Vector(nrm); fio = lambda a: math.copysign(abs(math.sin(a)) ** 0.8, math.sin(a))
+        s.loft([[Vector(c) + Vector((0, 1, 0)) * (co / 2 * math.cos(a)) + nrm * (g / 2 * fio(a) * (0.75 - 0.25 * math.cos(a))) for a in [k * math.tau / n for k in range(n)]] for c, co, g in est], m, caps=False)
     def cyl(s, a, b, r, m, r2=None, n=10):
         a, b = Vector(a), Vector(b); d = b - a
         mx = Matrix.Translation((a + b) / 2) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4()
@@ -62,6 +77,7 @@ class Peca:
         for m in s.mats: me.materials.append(mat(m))
         me.set_sharp_from_angle(angle=math.radians(sharp))
         ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
+        ob.modifiers.new("n", "WEIGHTED_NORMAL").keep_sharp = True   # face plana fica plana, so o canto arredonda
         if pivot is not None: me.transform(Matrix.Translation(-Vector(pivot))); ob.location = pivot
         return ob
 
@@ -119,18 +135,18 @@ def vela(p, a, b, c, bojo, faixas, cores):
             s = j / 6; q = l.lerp(r, s); q.x += bojo * math.sin(math.pi * min(1, s * 0.92 + 0.04)) * math.sin(math.pi * (0.12 + 0.8 * t)) * (1 - t * 0.5); row.append(q)
         grid.append(row)
     # pontos divididos entre os panos: sombra lisa de uma costura a outra
-    for lado in (0, 0.012):
-        vs = [[p.bm.verts.new(q + Vector((lado, 0, 0))) for q in row] for row in grid[:-1]]; tip = p.bm.verts.new(b + Vector((lado, 0, 0)))
+    if True:   # um pano so: o material mostra os dois lados
+        vs = [[p.bm.verts.new(q) for q in row] for row in grid[:-1]]; tip = p.bm.verts.new(b)
         for i in range(N):
             for j in range(6):
                 q = [vs[i][j], vs[i][j + 1], tip] if i == N - 1 else [vs[i][j], vs[i][j + 1], vs[i + 1][j + 1], vs[i + 1][j]]
-                f = p.bm.faces.new(q[::-1] if lado else q); f.material_index = p.slot(cores[faixas[i]]); f.smooth = True
+                f = p.bm.faces.new(q); f.material_index = p.slot(cores[faixas[i]]); f.smooth = True
 
 def veleiro():
     p = Peca(); dk, y, half = hull(p, 7.0, 2.1, 0.55, 0.62, 0.95, "MarAzul", "MarCreme", "MarVinho")
     p.box((0, 0.55, dk(0.4) + 0.24), (1.15, 1.9, 0.5), "MarCreme"); p.box((0, 0.55, dk(0.4) + 0.52), (1.3, 2.05, 0.08), "MarMadeira")
     for sx in (-1, 1):
-        for yy in (0.0, 0.6, 1.1): p.box((sx * 0.59, yy, dk(0.4) + 0.28), (0.03, 0.3, 0.2), "MarVidro")
+        for yy in (0.05, 0.55, 1.05): p.janela((sx * 0.58, yy, dk(0.4) + 0.27), 0.26, 0.17, (sx, 0, 0))
     p.cyl((0, -0.6, 0.3), (0, -0.55, 7.6), 0.075, "MarEscura", 0.045); p.box((0, 2.6, dk(0.1) + 0.2), (1.1, 0.4, 0.35), "MarMadeira")
     p.cyl((0, 2.9, dk(0.1) + 0.55), (0.0, 2.3, dk(0.1) + 0.75), 0.03, "MarEscura")
     p.ball((0, -0.55, 7.65), 0.09, "MarOcre"); p.add([(0.0, -0.5, 7.5), (0.0, -0.5, 7.2), (0.05, 0.3, 7.32)], [(0, 1, 2)], "MarVinho", True)
@@ -145,35 +161,19 @@ def traineira():
     p = Peca(); dk, y, half = hull(p, 9.0, 3.1, 0.8, 0.95, 1.95, "MarVinho", "MarVerde", "MarCreme", popa=0.85, rise=0.5)
     c = dk(0.35)
     p.box((0, 1.0, c + 0.85), (1.75, 2.3, 1.7), "MarCreme"); p.box((0, 0.95, c + 1.76), (2.1, 2.8, 0.12), "MarVinho")
-    p.box((0, -0.16, c + 1.2), (1.45, 0.04, 0.55), "MarVidro")
+    p.janela((0, -0.16, c + 1.2), 1.35, 0.5, (0, -1, 0))
     for sx in (-1, 1):
-        for yy in (0.35, 1.15): p.box((sx * 0.885, yy, c + 1.2), (0.04, 0.55, 0.5), "MarVidro")
-        p.box((sx * 0.885, 1.8, c + 0.8), (0.04, 0.5, 1.3), "MarMadeira")
+        for yy in (0.4, 1.2): p.janela((sx * 0.88, yy, c + 1.2), 0.5, 0.45, (sx, 0, 0))
     p.cyl((0, -0.75, c), (0, -0.75, c + 4.6), 0.08, "MarEscura", 0.05); p.cyl((0, -0.75, c + 1.9), (0, 3.9, c + 3.3), 0.055, "MarEscura")
     p.cyl((0, -0.75, c + 4.4), (0, 3.8, c + 3.27), 0.012, "MarFerro", n=4); p.cyl((0, -0.75, c + 4.4), (0, -4.3, 1.95), 0.012, "MarFerro", n=4)
     p.cyl((0.35, 1.4, c + 1.8), (0.35, 1.45, c + 2.6), 0.13, "MarFerro", 0.11)
-    for i, (x, yy, r) in enumerate(((-0.55, 3.1, 0.42), (0.2, 3.3, 0.5), (0.65, 2.8, 0.34), (-0.05, 2.85, 0.45))): p.ball((x, yy, dk(0.12) + 0.22), (r, r * 0.9, 0.3), "MarRede", 10, 6)
-    for x, yy in ((-0.8, 3.5), (0.95, 3.3), (0.35, 2.55), (-0.3, 3.75)): p.ball((x, yy, dk(0.1) + 0.45), 0.13, "MarBoia", 8, 6)
+    for i, (x, yy, r) in enumerate(((-0.35, 3.2, 0.62), (0.3, 3.05, 0.5))): p.ball((x, yy, dk(0.12) + 0.14), (r, r * 0.8, 0.26), "MarRede", 16, 10)
+    for x, yy in ((-0.05, 3.3), (0.45, 2.95)): p.ball((x, yy, dk(0.1) + 0.42), 0.13, "MarBoia", 14, 10)
     for sx in (-1, 1):
-        for u in (0.3, 0.5, 0.68):
+        for u in (0.34, 0.6):
             w = half(u, 0.9) + 0.06; yy = y(u); m = Matrix.Translation((sx * w, yy, 0.55))
-            p.cyl((sx * w, yy, 0.32), (sx * (w + 0.13), yy, 0.32), 0.2, "MarPreto", n=12); p.cyl((sx * w, yy, 0.5), (sx * w, yy, 1.0), 0.015, "MarFerro", n=4)
-    p.box((0.4, -2.2, dk(0.75) + 0.2), (0.55, 0.45, 0.4), "MarMadeira", (0, 0, 0.3)); p.box((-0.35, -2.0, dk(0.72) + 0.17), (0.45, 0.4, 0.34), "MarOcre", (0, 0, -0.2))
+            p.cyl((sx * w, yy, 0.32), (sx * (w + 0.13), yy, 0.32), 0.2, "MarPreto", n=18); p.cyl((sx * w, yy, 0.5), (sx * w, yy, 1.0), 0.015, "MarFerro", n=4)
     p.done("Casco", normals=False)
-
-def jangada():
-    p = Peca()
-    for i in range(6):
-        x = (i - 2.5) * 0.3; l = 2.75 - abs(i - 2.5) * 0.12
-        p.cyl((x, l, 0.1), (x, -l + 0.7, 0.1), 0.155, "MarMadeira"); p.cyl((x, -l + 0.7, 0.1), (x * 0.9, -l, 0.24), 0.155, "MarMadeira", 0.09)
-    for yy in (-1.7, 0.1, 1.9): p.box((0, yy, 0.28), (1.85, 0.14, 0.08), "MarEscura")
-    p.box((0, 1.55, 0.62), (1.0, 0.4, 0.07), "MarOcre")
-    for sx in (-0.4, 0.4): p.cyl((sx, 1.55, 0.28), (sx, 1.55, 0.6), 0.04, "MarEscura", n=6)
-    p.cyl((0, -0.9, 0.2), (0, -1.05, 5.6), 0.07, "MarEscura", 0.03); p.box((0, -0.9, 0.42), (0.9, 0.22, 0.1), "MarEscura")
-    p.cyl((0, 2.9, 0.1), (0.15, 2.0, 0.95), 0.035, "MarEscura"); p.ball((0.45, 0.7, 0.45), (0.24, 0.24, 0.2), "MarRede", 10, 6)
-    p.cyl((-0.5, 0.8, 0.28), (-0.5, 0.8, 0.62), 0.2, "MarOcre", 0.23, 12); p.done("Casco", normals=False)
-    v = Peca(); v.cyl((0, -0.9, 0.95), (0, 2.35, 1.75), 0.04, "MarEscura"); vela(v, (0.02, -0.92, 0.95), (0.02, -1.05, 5.5), (0.02, 2.3, 1.75), 0.5, [0, 0, 0, 1, 1, 0, 0, 0, 0], ["MarVela", "MarOcre"])
-    v.done("Vela", normals=False, pivot=(0, -0.95, 0))
 
 def balsa():
     p = Peca(); dk, y, half = hull(p, 24.0, 6.2, 1.1, 1.5, 2.6, "MarAzul", "MarCreme", "MarAzul", popa=0.9, deck="MarCreme", rise=0.2)
@@ -188,53 +188,96 @@ def balsa():
     p.cyl((0, 3.0, c + 4.2), (0, 3.3, c + 6.4), 0.62, "MarVinho", 0.55, 14); p.cyl((0, 3.22, c + 5.7), (0, 3.28, c + 6.1), 0.6, "MarCreme", 0.58, 14)
     p.cyl((0, -3.0, c + 5.7), (0, -3.0, c + 7.6), 0.06, "MarFerro"); p.done("Casco", normals=False)
 
-def gaivota():
-    p = Peca(); O = [(0.0, 0.40, 0.03), (0.075, 0.28, 0.03), (0.13, 0.1, 0.0), (0.145, -0.05, 0.0), (0.12, -0.2, 0.03), (0.085, -0.3, 0.075), (0.098, -0.38, 0.1), (0.075, -0.46, 0.1), (0.02, -0.51, 0.09)]
-    rings = [[(r * math.cos(a) , yy, zz + r * 0.92 * math.sin(a)) for a in [k * math.tau / 10 for k in range(10)]] for r, yy, zz in O]
-    p.loft(rings, "MarGaivota", caps=False)
-    p.loft([[(0.028 * math.cos(a), -0.49, 0.085 + 0.024 * math.sin(a)) for a in [k * math.tau / 6 for k in range(6)]], [(0.012 * math.cos(a), -0.62, 0.065 + 0.012 * math.sin(a)) for a in [k * math.tau / 6 for k in range(6)]]], "MarBico")
-    for sx in (-1, 1): p.ball((sx * 0.082, -0.415, 0.125), 0.016, "MarPreto", 8, 6)
-    p.add([(-0.05, 0.26, 0.05), (0.05, 0.26, 0.05), (0.13, 0.54, 0.045), (0.0, 0.5, 0.05), (-0.13, 0.54, 0.045)], [(0, 1, 2, 3, 4)], "MarGaivota"); p.add([(-0.05, 0.26, 0.04), (0.05, 0.26, 0.04), (0.13, 0.54, 0.035), (0.0, 0.5, 0.04), (-0.13, 0.54, 0.035)], [(4, 3, 2, 1, 0)], "MarAsa")
-    corpo = p.done("Corpo", 60)
-    pt = Peca()
-    for sx in (-1, 1): pt.cyl((sx * 0.05, 0.02, -0.1), (sx * 0.05, 0.0, -0.27), 0.011, "MarBico", n=6); pt.box((sx * 0.05, -0.035, -0.272), (0.06, 0.09, 0.012), "MarBico")
-    pt.done("Patas")
-    for sx, nome in ((1, "Asa.L"), (-1, "Asa.R")):   # duas partes: braco e mao, cada uma com seu pivo
-        def panel(q, x0, x1, c0, c1, m, y0, y1, nm, piv, tip=None):
-            V = lambda x, yy, z: (sx * x, yy, z)
-            top = [V(x0, y0 - c0 / 2, 0.075), V(x1, y1 - c1 / 2, 0.075), V(x1, y1 + c1 / 2, 0.066), V(x0, y0 + c0 / 2, 0.062)]; bot = [(a, b, z - 0.022) for a, b, z in top]
-            q.add(top + bot, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], m)
-            if tip: e = [V(x1, y1 - c1 / 2, 0.076), V(tip, y1 + 0.13, 0.07), V(x1, y1 + c1 / 2, 0.067)]; q.add(e + [(a, b, z - 0.02) for a, b, z in e], [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2)], "MarPreto")
-            return q.done(nm, 30, piv)
-        a = panel(Peca(), 0.06, 0.48, 0.24, 0.21, "MarAsa", -0.04, -0.11, nome, (sx * 0.08, -0.04, 0.07))
-        b = panel(Peca(), 0.47, 0.80, 0.21, 0.12, "MarAsa", -0.11, 0.0, nome.replace("Asa", "Mao"), (sx * 0.47, -0.11, 0.07), 1.02)
-        b.parent = a; b.matrix_parent_inverse = a.matrix_world.inverted() if False else Matrix.Translation(-a.location)
+def lisa(perfil, k=4):
+    """Mais aneis entre os pontos do perfil (Catmull-Rom): corpo sem quina."""
+    P = [perfil[0]] + list(perfil) + [perfil[-1]]; out = []
+    for i in range(1, len(P) - 2):
+        for j in range(k):
+            t = j / k; a, b, c, d = P[i - 1:i + 3]
+            out.append(tuple(max(0.002, v) if q == 1 else v for q, v in enumerate(0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t ** 3) for n in range(3))))
+    return out + [perfil[-1]]
 
-def bicho_mar(nome, L, perfil, cima, baixo, dorsal, rabo, nad):
-    """Corpo em aneis (posicao, raio, altura); barriga clara; dorsal e nadadeiras em cunha; rabo separado pra bater."""
-    p = Peca(); n = 14; angs = [k * math.tau / n + math.pi / n for k in range(n)]
-    ms = [baixo if math.sin(a + math.pi / n) < -0.35 else cima for a in angs]
-    p.loft([[(r * math.cos(a) * 0.86, (u - 0.5) * L, zz + r * math.sin(a)) for a in angs] for u, r, zz in perfil], cima, caps=False, mats=ms)
-    def cunha(q, pts, m, esp):   # pts no plano, engrossa em volta
-        c = sum((Vector(a) for a in pts), Vector()) / len(pts); nn = (Vector(pts[1]) - Vector(pts[0])).cross(Vector(pts[-1]) - Vector(pts[0])).normalized() * esp; k = len(pts)
-        q.add([Vector(a) + nn * (1 if i < 2 else 0.3) for i, a in enumerate(pts)] + [Vector(a) - nn * (1 if i < 2 else 0.3) for i, a in enumerate(pts)],
-              [tuple(range(k)), tuple(range(2 * k - 1, k - 1, -1))] + [(i, i + k, (i + 1) % k + k, (i + 1) % k) for i in range(k)], m)
-    cunha(p, dorsal, cima, 0.02 * L)
-    for sx in (-1, 1): cunha(p, [(sx * a, b, c) for a, b, c in nad], cima, 0.012 * L)
-    ey, ez, er = {"Golfinho": (-0.33, 0.045, 0.012), "Peixe": (-0.36, 0.03, 0.022)}[nome]; rr = min(perfil, key=lambda q: abs(q[0] - 0.5 - ey))
-    for sx in (-1, 1): p.ball((sx * rr[1] * 0.84, ey * L, rr[2] + ez * L * 0.4), er * L, "MarPreto", 8, 6)
-    p.done("Corpo", 50)
-    r = Peca(); [cunha(r, q, cima, 0.012 * L) for q in rabo]; r.done("Rabo", 50, (0, 0.46 * L, perfil[-2][2]))
+def gaivota():
+    p = Peca(); O = lisa([(0.40, 0.004, 0.03), (0.3, 0.06, 0.03), (0.12, 0.118, 0.0), (-0.05, 0.135, 0.0), (-0.19, 0.115, 0.03), (-0.29, 0.082, 0.078), (-0.375, 0.088, 0.108), (-0.45, 0.07, 0.104), (-0.505, 0.012, 0.09)], 3)
+    p.loft([[(rr * math.cos(a), yy, zz + rr * 0.94 * math.sin(a)) for a in [k * math.tau / 18 for k in range(18)]] for yy, rr, zz in O], "MarGaivota", caps=False)
+    bico = lisa([(-0.48, 0.03, 0.092), (-0.55, 0.021, 0.088), (-0.6, 0.017, 0.082), (-0.635, 0.003, 0.066)], 3)
+    p.loft([[(rr * 0.8 * math.cos(a), yy, zz + rr * math.sin(a)) for a in [k * math.tau / 10 for k in range(10)]] for yy, rr, zz in bico], "MarBico", caps=False)
+    for sx in (-1, 1): p.ball((sx * 0.073, -0.412, 0.128), 0.0145, "MarPreto", 12, 8)
+    # leque do rabo: secoes que abrem pra tras
+    p.loft([[(w * math.cos(a), yy, 0.04 + g * math.sin(a)) for a in [k * math.tau / 14 for k in range(14)]] for yy, w, g in ((0.24, 0.05, 0.03), (0.34, 0.07, 0.016), (0.46, 0.105, 0.009), (0.52, 0.1, 0.006), (0.535, 0.06, 0.002))], "MarGaivota")
+    p.done("Corpo", 70)
+    pt = Peca()
+    for sx in (-1, 1):
+        pt.cyl((sx * 0.045, 0.02, -0.1), (sx * 0.045, 0.0, -0.27), 0.01, "MarBico", n=8)
+        for d in (-0.035, 0, 0.035): pt.cyl((sx * 0.045, 0.0, -0.27), (sx * 0.045 + d, -0.075, -0.273), 0.009, "MarBico", 0.006, 6)
+    pt.done("Patas")
+    for sx, nome in ((1, "Asa.L"), (-1, "Asa.R")):   # braco e mao, cada um com seu pivo; planta curva e ponta arredondada
+        q = Peca(); q.lamina([((sx * x, y, 0.07 + 0.02 * math.sin(math.pi * (x - 0.03) / 0.5)), c, g) for x, y, c, g in ((0.03, -0.03, 0.27, 0.05), (0.14, -0.045, 0.265, 0.042), (0.26, -0.075, 0.25, 0.034), (0.38, -0.105, 0.23, 0.028), (0.485, -0.12, 0.215, 0.024))], "MarAsa", (0, 0, 1), 14)
+        a = q.done(nome, 70, (sx * 0.08, -0.04, 0.07))
+        q = Peca(); q.lamina([((sx * x, y, z), c, g) for x, y, z, c, g in ((0.465, -0.12, 0.071, 0.216, 0.025), (0.56, -0.105, 0.07, 0.195, 0.021), (0.68, -0.07, 0.066, 0.16, 0.017), (0.80, -0.02, 0.06, 0.122, 0.013))], "MarAsa", (0, 0, 1), 14)
+        q.lamina([((sx * x, y, z), c, g) for x, y, z, c, g in ((0.80, -0.02, 0.06, 0.122, 0.013), (0.90, 0.032, 0.054, 0.085, 0.01), (0.97, 0.072, 0.05, 0.05, 0.007), (1.01, 0.095, 0.048, 0.008, 0.002))], "MarPreto", (0, 0, 1), 14)
+        b = q.done(nome.replace("Asa", "Mao"), 70, (sx * 0.47, -0.11, 0.07))
+        b.parent = a; b.matrix_parent_inverse = Matrix.Translation(-a.location)
 
 def golfinho():
-    L = 2.4; pf = [(0.0, 0.01, -0.02), (0.02, 0.05, -0.02), (0.07, 0.065, -0.015), (0.09, 0.14, 0.03), (0.16, 0.22, 0.05), (0.3, 0.285, 0.05), (0.45, 0.285, 0.05), (0.62, 0.22, 0.06), (0.78, 0.13, 0.07), (0.9, 0.065, 0.07), (0.97, 0.035, 0.07), (1.0, 0.005, 0.07)]
-    bicho_mar("Golfinho", L, pf, "MarGolfinho", "MarBarriga", [(0, -0.12, 0.3), (0, 0.3, 0.26), (0, 0.42, 0.62)],
-              [[(0, 1.05, 0.07), (0, 1.22, 0.07), (s * 0.42, 1.42, 0.07), (s * 0.3, 1.22, 0.07)][:: s] for s in (1, -1)], [(0.16, -0.5, -0.08), (0.18, -0.22, -0.1), (0.5, -0.08, -0.3)])
-def peixe():
-    L = 0.55; pf = [(0.0, 0.008, 0), (0.06, 0.035, 0), (0.2, 0.075, 0), (0.42, 0.092, 0), (0.65, 0.065, 0), (0.85, 0.028, 0), (0.95, 0.018, 0), (1.0, 0.003, 0)]
-    bicho_mar("Peixe", L, pf, "MarPeixe", "MarBarriga", [(0, -0.05, 0.08), (0, 0.11, 0.06), (0, 0.08, 0.15)], [[(0, 0.24, 0), (0, 0.36, 0.12), (0, 0.31, 0), (0, 0.36, -0.12)]], [(0.05, -0.1, -0.03), (0.05, -0.03, -0.04), (0.13, 0.0, -0.07)])
+    L = 2.4; n = 22; p = Peca(); angs = [k * math.tau / n + math.pi / n for k in range(n)]
+    pf = lisa([(0.0, 0.012, -0.03), (0.03, 0.045, -0.028), (0.075, 0.058, -0.02), (0.105, 0.115, 0.025), (0.17, 0.2, 0.045), (0.3, 0.275, 0.05), (0.45, 0.28, 0.05), (0.62, 0.215, 0.06), (0.78, 0.125, 0.07), (0.9, 0.062, 0.07), (0.98, 0.03, 0.07)], 3)
+    p.loft([[(rr * math.cos(a) * 0.86, (u - 0.5) * L, zz + rr * math.sin(a)) for a in angs] for u, rr, zz in pf], "MarGolfinho", caps=False,
+           mats=["MarBarriga" if math.sin(a + math.pi / n) < -0.35 else "MarGolfinho" for a in angs])
+    # dorsal curvada pra tras, nadadeiras do peito e cauda em meia-lua
+    p.lamina([((0, 0.05, 0.27), 0.46, 0.07), ((0, 0.12, 0.38), 0.33, 0.052), ((0, 0.21, 0.48), 0.2, 0.034), ((0, 0.3, 0.55), 0.09, 0.02), ((0, 0.35, 0.575), 0.012, 0.004)], "MarGolfinho", (1, 0, 0), 12)
+    for sx in (-1, 1): p.lamina([((sx * 0.14, -0.4, -0.08), 0.24, 0.06), ((sx * 0.27, -0.33, -0.16), 0.2, 0.045), ((sx * 0.38, -0.22, -0.23), 0.13, 0.03), ((sx * 0.46, -0.1, -0.28), 0.015, 0.006)], "MarGolfinho", (0.5 * sx, 0, 0.86), 12)
+    for sx in (-1, 1): p.ball((sx * 0.158, -0.8, 0.075), 0.022, "MarPreto", 12, 8)
+    p.done("Corpo", 70)
+    q = Peca()
+    for sx in (-1, 1): q.lamina([((0, 1.13, 0.07), 0.19, 0.055), ((sx * 0.12, 1.18, 0.07), 0.2, 0.045), ((sx * 0.25, 1.27, 0.07), 0.15, 0.03), ((sx * 0.37, 1.38, 0.07), 0.07, 0.016), ((sx * 0.42, 1.44, 0.07), 0.01, 0.004)], "MarGolfinho", (0, 0, 1), 12)
+    q.done("Rabo", 70, (0, 1.08, 0.07))
 
-FEITOS = {"Veleiro": veleiro, "Traineira": traineira, "Jangada": jangada, "Balsa": balsa, "Gaivota": gaivota, "Golfinho": golfinho, "Peixe": peixe}
+def cabine():
+    """Cabine do barco do pier. Origem no conves, frente = proa. Medidas iguais as luzes do GreyboxBuilder.Barco."""
+    p = Peca()
+    p.box((0, 0, 0.6), (1.4, 1.6, 1.2), "MarCreme", bevel=0.09); p.box((0, 0, 0.09), (1.46, 1.66, 0.14), "MarAzul", bevel=0.03)
+    p.box((0, 0.03, 1.24), (1.72, 2.0, 0.1), "MarCreme", bevel=0.045); p.box((0, 0.03, 1.32), (1.6, 1.86, 0.12), "MarAzul", bevel=0.055)   # teto em dois degraus
+    p.janela((0, -0.81, 0.8), 1.02, 0.42, (0, -1, 0)); p.box((0, -0.82, 0.8), (0.05, 0.05, 0.42), "MarMadeira", bevel=0.01)
+    for sx in (-1, 1):
+        for yy in (-0.33, 0.33): p.janela((sx * 0.71, yy, 0.78), 0.42, 0.38, (sx, 0, 0))
+        p.cyl((sx * 0.6, -0.72, 1.38), (sx * 0.6, 0.78, 1.38), 0.022, "MarMadeira", n=8)
+    p.box((0.18, 0.81, 0.58), (0.56, 0.05, 1.0), "MarMadeira", bevel=0.02); p.box((0.18, 0.835, 0.34), (0.38, 0.03, 0.34), "MarEscura", bevel=0.012)
+    p.cyl((0.18, 0.825, 0.82), (0.18, 0.85, 0.82), 0.15, "MarOcre", n=20); p.cyl((0.18, 0.83, 0.82), (0.18, 0.858, 0.82), 0.115, "MarVidro", n=20); p.ball((0.39, 0.86, 0.55), 0.028, "MarOcre", 10, 8)
+    # boia salva-vidas de verdade (toro) ao lado da porta
+    R = 20; aro = [[Vector((-0.38, 0.85, 0.72)) + Vector((math.cos(u), 0, math.sin(u))) * (0.17 + 0.05 * math.cos(v)) + Vector((0, 0.045 * math.sin(v), 0)) for v in [k * math.tau / 10 for k in range(10)]] for u in [k * math.tau / R for k in range(R + 1)]]
+    for i in range(R): p.loft(aro[i:i + 2], "MarVela" if i % 5 == 0 else "MarBoia", caps=False)
+    p.done("Cabine", 50, normals=False)
+
+def covo():
+    """Armadilha de caranguejo: armacao de madeira redonda, rede por dentro e um rolo de corda em cima."""
+    p = Peca()
+    for x in (-0.27, 0.27):
+        for y in (-0.19, 0.19): p.box((x, y, 0.17), (0.045, 0.045, 0.34), "MarMadeira", bevel=0.01)
+    for z in (0.03, 0.32):
+        for y in (-0.19, -0.065, 0.065, 0.19): p.box((0, y, z), (0.6, 0.055, 0.03), "MarMadeira", (0, 0, 0.01 * (y * 50 % 3 - 1)), 0.008)
+    for y in (-0.19, 0.19): p.box((0, y, 0.17), (0.54, 0.02, 0.035), "MarMadeira", bevel=0.006)
+    p.box((0, 0, 0.17), (0.5, 0.34, 0.27), "MarRede", bevel=0.03)
+    for k in range(3):
+        R = 22; z = 0.36 + k * 0.035; rr = 0.13 - k * 0.008
+        aro = [[Vector((0.05 + math.cos(u) * (rr + 0.02 * math.cos(v)), math.sin(u) * (rr + 0.02 * math.cos(v)), z + 0.02 * math.sin(v))) for v in [q * math.tau / 7 for q in range(7)]] for u in [q * math.tau / R for q in range(R + 1)]]
+        p.loft(aro, "MarVela", caps=False)
+    p.done("Covo", 50, normals=False)
+
+def pesca():
+    """Vara apoiada na corda do pier (lado -x) e balde de madeira ao pe dela."""
+    p = Peca(); pts = [Vector((0.12, 0, 0.02)), Vector((-0.5, 0, 0.9)), Vector((-1.12, 0, 1.66)), Vector((-1.55, 0, 2.02))]
+    for (a, b), r, r2 in zip(zip(pts, pts[1:]), (0.022, 0.016, 0.01), (0.016, 0.01, 0.005)): p.cyl(a, b, r, "MarMadeira", r2, 10)
+    p.cyl(pts[0], pts[0].lerp(pts[1], 0.3), 0.03, "MarEscura", 0.028, 12); c = pts[0].lerp(pts[1], 0.42) + Vector((0.03, 0, 0.045)); p.cyl(c - Vector((0, 0.04, 0)), c + Vector((0, 0.04, 0)), 0.045, "MarFerro", n=16)
+    n = 20; an = lambda r, z: [(0.12 + r * math.cos(a), 0.42 + r * math.sin(a), z) for a in [k * math.tau / n for k in range(n)]]
+    p.loft([an(0.13, 0), an(0.165, 0.28), an(0.145, 0.28), an(0.138, 0.2)], "MarMadeira", caps=True)
+    for z, r in ((0.07, 0.141), (0.215, 0.16)): p.loft([an(r, z - 0.018), an(r + 0.008, z - 0.018), an(r + 0.01, z + 0.018), an(r, z + 0.018)], "MarFerro", caps=False)
+    p.loft([an(0.139, 0.205), an(0.001, 0.206)], "MarVidro", caps=False)
+    al = [Vector((0.12 + 0.165 * math.cos(a), 0.42 - 0.05 * math.sin(a), 0.27 + 0.13 * math.sin(a))) for a in [k * math.pi / 8 for k in range(9)]]
+    for a, b in zip(al, al[1:]): p.cyl(a, b, 0.008, "MarFerro", n=6)
+    p.done("Pesca", 50, normals=False)
+
+FEITOS = {"Veleiro": veleiro, "Traineira": traineira, "Balsa": balsa, "Gaivota": gaivota, "Golfinho": golfinho, "Cabine": cabine, "Covo": covo, "Pesca": pesca}
 show = []
 for nome, f in FEITOS.items():
     before = set(bpy.data.objects); f(); obs = [o for o in bpy.data.objects if o not in before]
@@ -252,5 +295,5 @@ for obs in show:
         if o.parent is None: o.matrix_world = mx @ o.matrix_world
 sc = bpy.context.scene; cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); sc.collection.objects.link(cam); sc.camera = cam
 cam.data.type = "ORTHO"; cam.data.ortho_scale = 27; d = Vector((0, -1, 0.75)).normalized(); cam.location = Vector((9.3, -3.2, 1.6)) + d * 40; cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
-sc.render.engine = "BLENDER_WORKBENCH"; sc.display.shading.light = "STUDIO"; sc.display.shading.color_type = "MATERIAL"; sc.display.shading.show_cavity = True; sc.display.shading.show_backface_culling = True
+w = bpy.data.worlds.new("w"); w.color = (0.35, 0.55, 0.62); sc.world = w; sc.view_settings.view_transform = "Standard"; sc.render.engine = "BLENDER_WORKBENCH"; sc.display.shading.light = "STUDIO"; sc.display.shading.color_type = "MATERIAL"; sc.display.shading.show_cavity = True; sc.display.shading.show_backface_culling = True
 sc.render.resolution_x, sc.render.resolution_y = 1700, 1000; sc.render.filepath = PREVIEW; bpy.ops.render.render(write_still=True)

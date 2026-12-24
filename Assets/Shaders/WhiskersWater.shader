@@ -136,15 +136,20 @@ Shader "Whiskers/Water"
                 // luz da marola relativa ao mar liso: a hora do sol nao vira manchas grandes
                 half band = saturate(0.5 + (ndl - saturate(L.direction.y)) * 5.0);
                 half face = smoothstep(0.55, 0.85, c) * (1.0 - smoothstep(0.85, 0.9, c)) * near;   // face da onda que vem
-                half3 lit = col * (L.color * (0.86 + 0.2 * band) + SampleSH(half3(0, 1, 0)) * 0.3);
+                // a agua guarda a cor dela: so parte do tom do sol entra (laranja puro no turquesa dava verde sujo)
+                half lum = dot(L.color, half3(0.3, 0.59, 0.11));
+                half3 sunC = lerp(L.color, half3(lum, lum, lum * 1.08), 0.65);
+                half3 lit = col * (sunC * (0.86 + 0.2 * band) + SampleSH(half3(0, 1, 0)) * 0.3);
                 lit = lerp(lit, lit * 1.18 + 0.04, face * 0.6);
                 lit *= 1.0 - near * smoothstep(0.88, 1.0, c) * 0.12;  // vale logo atras da crista, mais escuro
 
                 // reflexo do ceu nas beiradas das ondas (fresnel) e brilho do sol em pontinhos
-                half fres = pow(1.0 - saturate(dot(N, V)), 5.0);
-                float3 R = reflect(-V, N); R.y = abs(R.y);
+                // normal mansa e nunca de costas pra camera: a face de tras da onda virava borrao branco
+                half3 Nr = normalize(half3(-slope.x * 0.45, 1.0, -slope.y * 0.45));
+                half fres = pow(1.0 - max(dot(Nr, V), 0.12), 4.0);
+                float3 R = reflect(-V, Nr); R.y = max(R.y, 0.12);
                 half3 sky = lerp(_SkyHorizon.rgb, _SkyTop.rgb, smoothstep(0.0, 0.45, R.y));
-                lit = lerp(lit, sky, fres * lerp(0.62, 0.4, _SkySunDir.w));
+                lit = lerp(lit, sky, fres * lerp(0.5, 0.4, _SkySunDir.w));
                 // estrada de luz: o sol baixo (ou a lua) se parte em riscas de brilho ate a camera
                 float3 sunDir = normalize(_SkySunDir.xyz);
                 half low = 1.0 - smoothstep(0.35, 0.8, sunDir.y);
@@ -152,7 +157,7 @@ Shader "Whiskers/Water"
                 half chop = smoothstep(0.1, 0.5, sin(dot(p.xz, float2(1.9, 2.7)) + t * 2.1) * sin(dot(p.xz, float2(-2.3, 1.6)) - t * 1.7) + slope.x * 1.5);
                 lit += L.color * road * low * lerp(1.0, chop, 0.75) * smoothstep(8.0, 30.0, dm) * lerp(0.55, 1.1, _SkySunDir.w);
                 half3 H = normalize(L.direction + V);
-                half spec = step(0.985, dot(N, H));
+                half spec = step(0.992, dot(N, H));
                 lit += spec * L.color * (0.35 + _Sparkle * 3.0);
 
                 // linhas toon da superficie: rede que se deforma e anda (estilo mar desenhado)
@@ -163,7 +168,7 @@ Shader "Whiskers/Water"
                     float e = CellEdge(q);
                     half lineK = 1.0 - smoothstep(0.012, 0.045, e);
                     lineK *= 0.5 + 0.5 * sin(q.x * 2.3 + q.y * 1.7 + t * 1.3);           // linhas aparecem e somem aos pedacos
-                    lineK *= smoothstep(0.6, 2.0, dm) * fine;                            // nao em cima da espuma nem no horizonte
+                    lineK *= smoothstep(0.6, 2.0, dm) * (1.0 - smoothstep(6.0, 14.0, dm)) * fine;                            // nao em cima da espuma nem no horizonte
                     lit = lerp(lit, lit * 1.12 + 0.07 * L.color, lineK * 0.6);
                 }
 
@@ -189,7 +194,7 @@ Shader "Whiskers/Water"
                     float streak = abs(frac(q.x * 0.16 + t * 0.05) - 0.5) * 2.0;
                     float bits = Cells(float2(q.x * 3.2 + t * 0.5, q.y * 1.1));
                     float where = smoothstep(0.30, 0.6, sin(q.y * 0.55 + floor(q.x * 0.16 + t * 0.05) * 2.4) * 0.5 + 0.5 - (1.0 - gust) * 0.25);
-                    cap = step(bits, 0.42 * where * smoothstep(0.80, 0.97, streak)) * smoothstep(0.06, 0.16, swell.z + gust * 0.06) * (1.0 - smoothstep(90.0, 160.0, far));
+                    cap = step(bits, 0.30 * where * smoothstep(0.80, 0.97, streak)) * smoothstep(0.06, 0.16, swell.z + gust * 0.06) * (1.0 - smoothstep(90.0, 160.0, far)) * smoothstep(28.0, 50.0, far);   // de perto viraria bolacha branca
                 }
                 float breathe = 0.35 + 0.25 * sin(t * 0.9 + along * 1.7);
                 float bub = Cells(p.xz * 4.5 - float2(0, t * 0.2));

@@ -12,7 +12,7 @@ namespace Whiskers.EditorTools
     {
         static readonly Dictionary<string, string> SeaColors = new()
         {
-            ["MarAzul"] = "#3F6FA3", ["MarVinho"] = "#A8483F", ["MarCreme"] = "#F1E8D6", ["MarVerde"] = "#5E9C8C", ["MarOcre"] = "#D9A441", ["MarMadeira"] = "#A97B50",
+            ["MarAzul"] = "#3F6FA3", ["MarVinho"] = "#A8483F", ["MarCreme"] = "#F1E8D6", ["MarVerde"] = "#5E9C8C", ["MarOcre"] = "#C98F4A", ["MarMadeira"] = "#A97B50",
             ["MarEscura"] = "#6E4E38", ["MarVela"] = "#FBF6EC", ["MarVidro"] = "#35566B", ["MarRede"] = "#7FA08C", ["MarBoia"] = "#E8734F", ["MarFerro"] = "#4A4550",
             ["MarGaivota"] = "#F7F4EC", ["MarAsa"] = "#A9B4BE", ["MarPreto"] = "#2E2C33", ["MarBico"] = "#EBA33C", ["MarGolfinho"] = "#6E8CA3", ["MarBarriga"] = "#DCE6EA", ["MarPeixe"] = "#8FB7C4",
         };
@@ -27,6 +27,7 @@ namespace Whiskers.EditorTools
                 r.sharedMaterials = r.sharedMaterials.Select(m =>
                 {
                     var t = Mat(m.name, colors[m.name]);
+                    t.SetColor("_ShadowColor", HexColor(m.name == "MarVela" ? "#EFE3D8" : "#CDBFC6"));   // pano deixa passar luz; pintura clara nao vira rosa na sombra
                     t.SetFloat("_Cull", 0f);   // borda do casco, pano e nadadeira aparecem dos dois lados
                     return t;
                 }).ToArray();
@@ -103,15 +104,10 @@ namespace Whiskers.EditorTools
             Vector3[] R(params (float f, float s)[] p) => p.Select(q => P(q.f, q.s)).ToArray();
 
             var v = Ship(root, "Veleiro", 7f, 2.1f, 1.9f, 0.1f, 0.05f, R((45, -22), (58, -2), (85, 8), (108, 0), (88, -20), (64, -30))); v.heel = 9f;
-            v = Ship(root, "Veleiro", 7f, 2.1f, 2.1f, 0.55f, 0.05f, R((115, 15), (135, 40), (165, 32), (170, -4), (146, -26), (122, -12))); v.heel = 10f; v.name = "Veleiro 2";
             v = Ship(root, "Traineira", 9f, 3.1f, 2.2f, 0.05f, 0.1f, R((38, 24), (50, 48), (82, 58), (104, 44), (84, 28), (58, 20))); v.roll = 3f;
             NightGlow(v.transform, (new Vector3(0f, 5.0f, 0.75f), Vector3.one * 0.22f), (new Vector3(0f, 1.95f, 0.2f), new Vector3(1.4f, 0.5f, 0.03f)), (new Vector3(0f, 1.95f, -1f), new Vector3(1.8f, 0.45f, 1.5f)));
             v = Ship(root, "Balsa", 24f, 6.2f, 4.2f, 0.12f, 0.3f, R((225, -180), (222, 0), (228, 180), (250, 195), (258, 0), (250, -195))); v.roll = 0.6f;
             NightGlow(v.transform, (new Vector3(0f, 2.45f, -1.6f), new Vector3(4.78f, 0.6f, 12.6f)), (new Vector3(0f, 4.4f, -0.4f), new Vector3(3.98f, 0.5f, 8.2f)), (new Vector3(0f, 8.7f, 3f), Vector3.one * 0.3f));
-            // jangada: volta inteira na ilha, perto o bastante pra ver da praia
-            v = Ship(root, "Jangada", 5.5f, 1.8f, 1.25f, 0.02f, 0.02f,
-                Enumerable.Range(0, 18).Select(i => { float a = i * Mathf.PI * 2f / 18f; return IslandCenter + new Vector3(Mathf.Cos(a) * (RX + 20f), 0f, Mathf.Sin(a) * (RZ + 20f)); })); v.heel = 5f; v.roll = 3f;
-
             // espirro de agua, um so pra todos os saltos
             var sp = new GameObject("Espirro"); sp.transform.SetParent(root, false);
             var ps = sp.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -129,8 +125,6 @@ namespace Whiskers.EditorTools
                 l.center = c; l.area = area; l.across = side; l.height = h; l.reach = reach; l.seconds = sec; l.every = every; l.jumps = jumps; l.follow = follow; l.size = size;
                 l.model = body; l.tail = g.GetComponentsInChildren<Transform>().First(x => x.name == "Rabo"); l.splash = ps;
             }
-            Leap("Peixe", P(19f, -4f), new Vector2(5f, 4f), 0.8f, 1.5f, 0.75f, new Vector2(4f, 11f), 1, 0f, 0.7f);
-            Leap("Peixe", P(22f, 8f), new Vector2(5f, 5f), 0.95f, 1.7f, 0.8f, new Vector2(6f, 15f), 2, 3f, 0.7f);
             // dois golfinhos em grupo
             Leap("Golfinho", P(40f, 4f), new Vector2(16f, 5f), 1.7f, 4.6f, 1.35f, new Vector2(12f, 26f), 3, 0f, 2.4f);
             Leap("Golfinho", P(43f, 4f), new Vector2(16f, 5f), 1.5f, 4.3f, 1.3f, new Vector2(12f, 26f), 3, 0.7f, 2.2f);
@@ -144,17 +138,15 @@ namespace Whiskers.EditorTools
                 b.center = c; b.radius = radius; b.height = h; b.speed = speed; b.perch = perch;
                 b.arm = new[] { T("Asa.L"), T("Asa.R") }; b.hand = new[] { T("Mao.L"), T("Mao.R") }; b.feet = T("Patas");
             }
-            Bird(P(24f, 5f), 13f, 6.5f, 5f, null); Bird(P(33f, -9f), 17f, 8.5f, 5.6f, null); Bird(P(52f, 14f), 20f, 11f, 6f, null);
-            Bird(P(48f, 30f), 9f, 5f, 5f, null); Bird(IslandCenter + new Vector3(-24f, 0f, -6f), 15f, 7f, 5f, null);
+            // poucas e bem colocadas: duas no ceu, uma no pier
+            Bird(P(30f, -8f), 15f, 8f, 5.4f, null); Bird(P(46f, 12f), 19f, 11f, 6f, null);
             foreach (var pp in GameObject.Find("Pier").GetComponentsInChildren<Transform>().Where(x => x.name == "Pouso").ToArray()) Bird(P(12f, 0f), 11f, 4.5f, 5f, pp);
-            foreach (var pp in root.GetComponentsInChildren<Transform>().Where(x => x.name == "Pouso").ToArray()) Bird(pp.position, 12f, 5f, 5f, pp);
         }
 
-        // Em cima e em volta do pier: guarda-corpo de corda, espuma nas estacas, varal de lampadas, covos, barril, balde, vara de pesca.
+        // Em cima do pier, so o que conta historia: guarda-corpo de corda, luzinhas ate o poste, pescaria e um covo. O resto fica livre pro mar.
         static void PierLife(Transform root, float len, float half, float top, System.Func<float, float> Y)
         {
-            Material post = Mat("Trunk", "#8A6A4F"), corda = Mat("Corda", "#D8C39A"), madeira = Mat("Caixote", "#B88A5C"), ferro = Mat("MarFerro", "#4A4550");
-            Transform Perch(Vector3 at) { var p = Child(root, "Pouso"); p.localPosition = at + Vector3.up * 0.27f; return p; }
+            Material post = Mat("Trunk", "#8A6A4F"), corda = Mat("Corda", "#D8C39A"), ferro = Mat("MarFerro", "#4A4550");
             void Sag(Vector3 a, Vector3 b, float drop, Material m)   // corda bamba em 6 gomos
             {
                 Vector3 last = a;
@@ -170,7 +162,7 @@ namespace Whiskers.EditorTools
                 tops.Add(a);
             }
             for (int i = 1; i < tops.Count; i++) { Sag(tops[i - 1] - Vector3.up * 0.12f, tops[i] - Vector3.up * 0.12f, 0.16f, corda); Sag(tops[i - 1] - Vector3.up * 0.45f, tops[i] - Vector3.up * 0.45f, 0.12f, corda); }
-            Perch(tops[2]); Perch(new Vector3(half, top + 0.1f, 14f));
+            Child(root, "Pouso").localPosition = new Vector3(half, top + 0.37f, len);
             // espuma batendo nas estacas
             var foam = AssetDatabase.LoadAssetAtPath<Material>($"{MatDir}/Espuma do barco.mat");
             for (float z = 2f; z <= len; z += 3f)
@@ -182,37 +174,23 @@ namespace Whiskers.EditorTools
                     var f = MeshObject("Espuma estaca", foam, v, t, uv); f.transform.SetParent(root, false); f.transform.localPosition = new Vector3(x, -0.165f, z);
                     f.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
                 }
-            // varal de lampadas da areia ate o poste do fim: acende com as luzes da rua
+            // luzinhas do mastro ate o poste do fim: acendem com as da rua
             var varal = Child(root, "Varal do pier"); varal.gameObject.AddComponent<NightLight>();
-            Vector3 v0 = new(-half, Y(2f) + 2.3f, 2f), v1 = new(-half + 0.15f, top + 2.5f, len - 0.4f);
-            Cyl(root, "Mastro do varal", post, new Vector3(-half, Y(2f) + 1.15f, 2f), new Vector3(0.12f, 1.2f, 0.12f));
+            Vector3 v1 = new(-half + 0.15f, top + 2.5f, len - 0.4f);
             Vector3 mid = new(-half, top + 2.35f, 8f); Cyl(root, "Mastro do varal", post, new Vector3(-half, top + 1.18f, 8f), new Vector3(0.12f, 1.22f, 0.12f));
-            foreach (var (a, b) in new[] { (v0, mid), (mid, v1) })
+            Sag(mid, v1, 0.3f, ferro);
+            for (int i = 1; i < 6; i++)
             {
-                Sag(a, b, 0.32f, ferro);
-                for (int i = 1; i < 6; i++)
-                {
-                    float u = i / 6f; var q = Vector3.Lerp(a, b, u) + Vector3.down * (0.32f * 4f * u * (1f - u) + 0.09f);
-                    Ball(root, "Lampada", Mat("LampadaFria", "#F3E6C4"), q, 0.08f); var g = Ball(varal, "Brilho", MatUnlit("Glow", "#FFD58A"), q, 0.092f); g.GetComponent<Renderer>().enabled = false;
-                }
+                float u = i / 6f; var q = Vector3.Lerp(mid, v1, u) + Vector3.down * (0.3f * 4f * u * (1f - u) + 0.07f);
+                Cyl(root, "Soquete", ferro, q + Vector3.up * 0.045f, new Vector3(0.035f, 0.03f, 0.035f));
+                Ball(root, "Lampada", Mat("LampadaFria", "#F3E6C4"), q, 0.07f).transform.localScale = new Vector3(0.07f, 0.09f, 0.07f);
+                var g = Ball(varal, "Brilho", MatUnlit("Glow", "#FFD58A"), q, 0.08f); g.transform.localScale = new Vector3(0.08f, 0.1f, 0.08f); g.GetComponent<Renderer>().enabled = false;
             }
-            // covos de caranguejo empilhados, barril com vara, balde e rolo de rede, junto da borda pra nao fechar a passagem
-            var rede = Mat("MarRede", "#7FA08C");
-            void Covo(Vector3 at, float yaw)
-            {
-                var c = Child(root, "Covo"); c.localPosition = at; c.localRotation = Quaternion.Euler(0f, yaw, 0f);
-                foreach (float x in new[] { -0.24f, 0.24f }) foreach (float z in new[] { -0.17f, 0.17f }) Part(c, "Ripa", madeira, new Vector3(x, 0.16f, z), new Vector3(0.035f, 0.32f, 0.035f), false);
-                foreach (float y in new[] { 0.02f, 0.31f }) { foreach (float z in new[] { -0.17f, 0f, 0.17f }) Part(c, "Ripa", madeira, new Vector3(0f, y, z), new Vector3(0.52f, 0.03f, 0.035f), false); foreach (float x in new[] { -0.24f, 0.24f }) Part(c, "Ripa", madeira, new Vector3(x, y, 0f), new Vector3(0.035f, 0.03f, 0.37f), false); }
-                Part(c, "Tela", rede, new Vector3(0f, 0.16f, 0f), new Vector3(0.45f, 0.26f, 0.31f), false);
-            }
-            Covo(new Vector3(-half + 0.34f, top, 9.9f), 86f); Covo(new Vector3(-half + 0.36f, top + 0.33f, 9.95f), 97f); Covo(new Vector3(-half + 0.33f, top, 10.55f), 78f);
-            Cyl(root, "Barril", Mat("MarOcre", "#D9A441"), new Vector3(-half + 0.35f, top + 0.3f, 7.1f), new Vector3(0.46f, 0.3f, 0.46f), true);
-            foreach (float y in new[] { 0.14f, 0.46f }) Cyl(root, "Barril aro", ferro, new Vector3(-half + 0.35f, top + y, 7.1f), new Vector3(0.485f, 0.025f, 0.485f));
-            Rope(root, Mat("MarEscura", "#6E4E38"), new Vector3(-half + 0.3f, top + 0.5f, 7.1f), new Vector3(-half - 1.1f, top + 1.9f, 7.9f));
-            Rope(root, Mat("MarVela", "#FBF6EC"), new Vector3(-half - 1.1f, top + 1.9f, 7.9f), new Vector3(-half - 1.35f, -0.2f, 8.1f));
-            Ball(root, "Boinha", Mat("MarBoia", "#E8734F"), new Vector3(-half - 1.35f, -0.17f, 8.1f), 0.13f);
-            Cyl(root, "Balde", Mat("MarAzul", "#3F6FA3"), new Vector3(half - 0.25f, top + 0.14f, 6.4f), new Vector3(0.28f, 0.14f, 0.28f)); Cyl(root, "Balde agua", Mat("Agua", "#8FD0E8"), new Vector3(half - 0.25f, top + 0.275f, 6.4f), new Vector3(0.24f, 0.008f, 0.24f));
-            foreach (var (x, z, s) in new[] { (0.36f, 12.0f, 0.5f), (0.52f, 12.35f, 0.38f) }) Ball(root, "Rede", rede, new Vector3(-half + x, top + 0.08f, z), s).transform.localScale = new Vector3(s, s * 0.45f, s * 0.8f);
+            var pesca = SeaModel("Pesca", root); pesca.localPosition = new Vector3(-half + 0.32f, top, 10.2f);
+            var ponta = new Vector3(-half + 0.32f - 1.55f, top + 2.02f, 10.2f);
+            Cyl(root, "Linha", Mat("MarVela", "#FBF6EC"), (ponta + new Vector3(ponta.x, -0.2f, 10.2f)) / 2f, new Vector3(0.008f, (ponta.y + 0.2f) / 2f, 0.008f));
+            Ball(root, "Boinha", Mat("MarBoia", "#E8734F"), new Vector3(ponta.x, -0.17f, 10.2f), 0.1f);
+            var covo = SeaModel("Covo", root); covo.localPosition = new Vector3(-half + 0.4f, top, len - 1.3f); covo.localRotation *= Quaternion.Euler(0f, 82f, 0f);
         }
     }
 }

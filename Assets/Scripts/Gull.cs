@@ -70,7 +70,7 @@ namespace Whiskers
         void Wings(float beat, float fold, float dt)
         {
             folded = Mathf.MoveTowards(folded, fold, dt * 3f);
-            if (feet != null) feet.localRotation = Quaternion.Euler(folded > 0.5f ? 0f : 80f, 0f, 0f);
+            if (feet != null) feet.localScale = Vector3.one * Mathf.Clamp01(folded * 2f + 0.001f);   // voando, recolhe nas penas
             for (int i = 0; i < 2; i++)
             {
                 float s = i == 0 ? -1f : 1f;   // Unity: a asa esquerda do modelo fica em -x

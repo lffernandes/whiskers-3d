@@ -558,6 +558,7 @@ namespace Whiskers.EditorTools
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null) { m = new Material(Shader.Find("Whiskers/Water")); AssetDatabase.CreateAsset(m, path); }
             m.shader = Shader.Find("Whiskers/Water");
+            m.SetColor("_Shallow", HexColor("#7FDCD2")); m.SetColor("_Deep", HexColor("#2F86B0"));
             return m;
         }
 
@@ -629,10 +630,6 @@ namespace Whiskers.EditorTools
                 Cyl(root, "Cabeco", post, new Vector3(x, Y(z) + 0.17f, z), new Vector3(0.18f, 0.16f, 0.18f), false);
                 Cyl(root, "Corda", corda, new Vector3(x, Y(z) + 0.15f, z), new Vector3(0.22f, 0.03f, 0.22f), false);
             }
-            var boia = Mat("Boia", "#E8734F");
-            var aro = Cyl(root, "Boia", boia, new Vector3(-half - 0.06f, top - 0.1f, 8f), new Vector3(0.5f, 0.06f, 0.5f), false);
-            aro.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            Part(root, "Caixote", Mat("Caixote", "#B88A5C"), new Vector3(-half + 0.4f, top + 0.25f, len - 1.2f), new Vector3(0.5f, 0.5f, 0.5f), false);
             // paredes invisiveis dos lados e na ponta (so a partir da areia: pela frente se entra)
             // a borda comeca bem na linha da parede da praia: fecha o vao sem avancar na areia
             foreach (float x in new[] { -half - 0.1f, half + 0.1f })

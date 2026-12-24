@@ -42,6 +42,15 @@ Shader "Whiskers/Sky"
             }
             float Fbm(float2 p) { return Noise(p) * 0.55 + Noise(p * 2.1 + 3.7) * 0.28 + Noise(p * 4.3 + 7.1) * 0.17; }
 
+            // gomos redondos de nuvem (1 no centro do gomo)
+            float Puff(float2 q)
+            {
+                float2 c = floor(q), f = frac(q); float d = 8.0;
+                for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { float2 o = float2(x, y); float2 h = float2(Hash(c + o), Hash(c + o + 17.3)); d = min(d, length(o + h * 0.7 + 0.15 - f)); }
+                return 1.0 - saturate(d);
+            }
+            float Cloud(float2 q) { return (Noise(q * 0.75) * 0.7 + Noise(q * 1.7 + 3.7) * 0.3) * 0.72 + Puff(q * 2.2) * 0.22 + Puff(q * 4.6 + 3.1) * 0.06; }
+
             half4 frag(V i) : SV_Target
             {
                 float3 d = normalize(i.dir);
@@ -63,7 +72,7 @@ Shader "Whiskers/Sky"
                 // cirros: fiapos altos e finos, esticados pelo vento
                 float2 ci = d.xz / (d.y + 0.25) * float2(0.7, 2.6) + _Time.y * _CloudSpeed * float2(0.5, 0.1);
                 float wisp = smoothstep(0.52, 0.85, Fbm(ci + Noise(ci * 0.6) * 1.4)) * smoothstep(0.10, 0.3, d.y) * (1.0 - smoothstep(0.75, 0.98, d.y));
-                col = lerp(col, lerp(half3(1, 1, 1), _SkySunColor.rgb, 0.4 + dusk * 0.4), wisp * lerp(0.42, 0.06, night));
+                col = lerp(col, lerp(half3(1, 1, 1), _SkySunColor.rgb, 0.4 + dusk * 0.4), wisp * lerp(0.24, 0.05, night));
 
                 // estrelas
                 float2 sp = floor(d.xz / max(d.y, 0.05) * 60.0);
@@ -72,14 +81,14 @@ Shader "Whiskers/Sky"
 
                 // nuvens: projetadas num teto, contorno firme (toon), base sombreada
                 float2 cp = d.xz / (d.y + 0.12) * 1.4 + _Time.y * _CloudSpeed * float2(1.0, 0.35);
-                float n = Fbm(cp);
-                float cover = 1.0 - _CloudCover;
-                float shape = smoothstep(cover, cover + 0.04, n);
-                float shade = smoothstep(cover + 0.02, cover + 0.16, Fbm(cp + float2(0.06, 0.09)));   // lado de baixo mais escuro
+                float n = Cloud(cp);
+                float cover = 1.02 - _CloudCover;
+                float shape = smoothstep(cover, cover + 0.025, n);
+                float shade = smoothstep(cover + 0.02, cover + 0.16, Cloud(cp + float2(0.06, 0.09)));   // lado de baixo mais escuro
                 half3 lit = lerp(half3(1, 1, 1), _SkySunColor.rgb, 0.35);
                 half3 dark = lerp(_SkyTop.rgb, _SkyHorizon.rgb, 0.5) * 1.05;
                 half3 cloud = lerp(lerp(dark, lit, shade), _SkyTop.rgb * 1.5 + _SkySunColor.rgb * 0.05 * shade, night);   // de noite: silhueta pouco mais clara que o ceu, borda tocada pela lua   // de noite: nuvem azulada pela lua
-                float fade = smoothstep(0.004, 0.05, d.y) * (1.0 - smoothstep(0.6, 0.9, d.y));   // nuvens baixas: aparecem na faixa vista do pier
+                float fade = smoothstep(0.07, 0.17, d.y) * (1.0 - smoothstep(0.6, 0.9, d.y));   // nuvens baixas: aparecem na faixa vista do pier
                 // borda acesa: nuvem na frente do sol ganha um fio de luz
                 cloud += _SkySunColor.rgb * (1.0 - smoothstep(cover + 0.03, cover + 0.09, n)) * pow(sd, 6.0) * 0.55 * (1.0 - night);
                 col = lerp(col, cloud, shape * fade * lerp(0.95, 0.45, night));

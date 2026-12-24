@@ -112,12 +112,14 @@ namespace Whiskers
             // a noite o clareado quase some: neblina branca deixava mar, morros e ceu cinza-claros
             float nightK = sun != null ? 1f - Mathf.InverseLerp(0.15f, 0.6f, sun.intensity) : 0f;
             // de dia puxa pro creme do papel (luz quente), nao pro branco; a noite quase nao clareia
-            if (Camera.main != null) RenderSettings.fogColor = Color.Lerp(Camera.main.backgroundColor, Color.Lerp(Paper, Color.white, nightK), Mathf.Lerp(0.38f, 0.05f, nightK));
+            if (Camera.main != null) RenderSettings.fogColor = Color.Lerp(Camera.main.backgroundColor, Color.Lerp(Paper, Color.white, nightK), Mathf.Lerp(0.26f, 0.05f, nightK));
             // ceu (Whiskers/Sky): horizonte = neblina, alto = cor do periodo mais funda
             var skyCol = Color.Lerp(Hex(a.sky), Hex(b.sky), k);
             Shader.SetGlobalColor(SkyHorizonId, RenderSettings.fogColor.linear);   // SetGlobalColor nao converte: sem .linear o ceu saia claro (cinza de noite)
             Color.RGBToHSV(skyCol, out float hh, out float ss, out float vv);
-            Shader.SetGlobalColor(SkyTopId, Color.HSVToRGB(hh, Mathf.Min(1f, ss * 1.5f + 0.08f), vv * 0.82f).linear);
+            var top = Color.HSVToRGB(hh, Mathf.Min(1f, ss * 1.5f + 0.08f), vv * 0.82f);
+            if (sun != null) top = Color.Lerp(top, Hex("#58AEE0"), Mathf.InverseLerp(0.3f, 0.75f, -sun.transform.forward.y) * (1f - nightK));   // sol alto: azul limpo, nao cinza
+            Shader.SetGlobalColor(SkyTopId, top.linear);
             if (sun != null)
             {
                 float night = 1f - Mathf.InverseLerp(0.15f, 0.6f, sun.intensity);

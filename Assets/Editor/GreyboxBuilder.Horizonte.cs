@@ -32,9 +32,8 @@ namespace Whiskers.EditorTools
                 m.GetComponent<Renderer>().sharedMaterial = WithVertexColor(morro, wind: false);
                 m.transform.SetParent(root, true);
             }
-            // boias; barcos e bichos em GreyboxBuilder.Mar.cs
+            // boia; barcos e bichos em GreyboxBuilder.Mar.cs
             Buoy(root, o + pierDir * 26f + side * 6f, "#E4574A");
-            Buoy(root, o + pierDir * 34f - side * 7f, "#F2F0E8");
             SeaLife(root);
 
             foreach (var r in root.GetComponentsInChildren<Renderer>(true))
@@ -232,7 +231,6 @@ namespace Whiskers.EditorTools
             b.position = at + Vector3.down * 0.25f;
             Cyl(b, "Boia", Mat($"Boia{hex}", hex), new Vector3(0f, 0.35f, 0f), new Vector3(0.7f, 0.45f, 0.7f));
             Cone(b, "Topo", Mat($"Boia{hex}", hex), new Vector3(0f, 0.8f, 0f), 0.35f, 0.6f);
-            var pouso = Child(b, "Pouso"); pouso.localPosition = Vector3.up * 1.62f;
             var d = b.gameObject.AddComponent<Drift>();
             d.bob = 0.04f; d.bobSpeed = 1.3f; d.roll = 6f; d.afloat = true;
         }
