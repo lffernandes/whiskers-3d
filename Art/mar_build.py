@@ -265,17 +265,18 @@ def covo():
     p.done("Covo", 50, normals=False)
 
 def pesca():
-    """Vara apoiada na corda do pier (lado -x) e balde de madeira ao pe dela."""
-    p = Peca(); pts = [Vector((0.12, 0, 0.02)), Vector((-0.5, 0, 0.9)), Vector((-1.12, 0, 1.66)), Vector((-1.55, 0, 2.02))]
+    """Vara apoiada na corda do pier e balde de madeira ao pe dela. +x daqui vira -x na Unity: e o lado do mar."""
+    p = Peca(); pts = [Vector((-0.12, 0, 0.02)), Vector((0.5, 0, 0.9)), Vector((1.12, 0, 1.66)), Vector((1.55, 0, 2.02))]
     for (a, b), r, r2 in zip(zip(pts, pts[1:]), (0.022, 0.016, 0.01), (0.016, 0.01, 0.005)): p.cyl(a, b, r, "MarMadeira", r2, 10)
-    p.cyl(pts[0], pts[0].lerp(pts[1], 0.3), 0.03, "MarEscura", 0.028, 12); c = pts[0].lerp(pts[1], 0.42) + Vector((0.03, 0, 0.045)); p.cyl(c - Vector((0, 0.04, 0)), c + Vector((0, 0.04, 0)), 0.045, "MarFerro", n=16)
+    p.cyl(pts[0], pts[0].lerp(pts[1], 0.3), 0.03, "MarEscura", 0.028, 12); c = pts[0].lerp(pts[1], 0.42) + Vector((0.03, 0, -0.045)); p.cyl(c - Vector((0, 0.04, 0)), c + Vector((0, 0.04, 0)), 0.045, "MarFerro", n=16)
+    p.done("Vara", 50, pts[0], normals=False); p = Peca()
     n = 20; an = lambda r, z: [(0.12 + r * math.cos(a), 0.42 + r * math.sin(a), z) for a in [k * math.tau / n for k in range(n)]]
     p.loft([an(0.13, 0), an(0.165, 0.28), an(0.145, 0.28), an(0.138, 0.2)], "MarMadeira", caps=True)
     for z, r in ((0.07, 0.141), (0.215, 0.16)): p.loft([an(r, z - 0.018), an(r + 0.008, z - 0.018), an(r + 0.01, z + 0.018), an(r, z + 0.018)], "MarFerro", caps=False)
     p.loft([an(0.139, 0.205), an(0.001, 0.206)], "MarVidro", caps=False)
     al = [Vector((0.12 + 0.165 * math.cos(a), 0.42 - 0.05 * math.sin(a), 0.27 + 0.13 * math.sin(a))) for a in [k * math.pi / 8 for k in range(9)]]
     for a, b in zip(al, al[1:]): p.cyl(a, b, 0.008, "MarFerro", n=6)
-    p.done("Pesca", 50, normals=False)
+    p.done("Balde", 50, normals=False)
 
 FEITOS = {"Veleiro": veleiro, "Traineira": traineira, "Balsa": balsa, "Gaivota": gaivota, "Golfinho": golfinho, "Cabine": cabine, "Covo": covo, "Pesca": pesca}
 show = []

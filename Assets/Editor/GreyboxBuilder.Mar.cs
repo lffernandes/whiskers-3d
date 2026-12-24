@@ -186,10 +186,19 @@ namespace Whiskers.EditorTools
                 Ball(root, "Lampada", Mat("LampadaFria", "#F3E6C4"), q, 0.07f).transform.localScale = new Vector3(0.07f, 0.09f, 0.07f);
                 var g = Ball(varal, "Brilho", MatUnlit("Glow", "#FFD58A"), q, 0.08f); g.transform.localScale = new Vector3(0.08f, 0.1f, 0.08f); g.GetComponent<Renderer>().enabled = false;
             }
-            var pesca = SeaModel("Pesca", root); pesca.localPosition = new Vector3(-half + 0.32f, top, 10.2f);
-            var ponta = new Vector3(-half + 0.32f - 1.55f, top + 2.02f, 10.2f);
-            Cyl(root, "Linha", Mat("MarVela", "#FBF6EC"), (ponta + new Vector3(ponta.x, -0.2f, 10.2f)) / 2f, new Vector3(0.008f, (ponta.y + 0.2f) / 2f, 0.008f));
-            Ball(root, "Boinha", Mat("MarBoia", "#E8734F"), new Vector3(ponta.x, -0.17f, 10.2f), 0.1f);
+            // pescaria: a vara e o balde vem do modelo; boia e linha se mexem (FishingRod)
+            var pesca = Child(root, "Pescaria"); pesca.localPosition = new Vector3(-half + 0.32f, top, 10.2f);
+            var rod = SeaModel("Pesca", pesca).GetComponentsInChildren<Transform>().First(x => x.name == "Vara");
+            var f0 = pesca.gameObject.AddComponent<FishingRod>();
+            f0.rod = rod;
+            f0.tip = rod.GetComponent<MeshFilter>().sharedMesh.vertices.OrderByDescending(q => q.sqrMagnitude).First();   // o ponto mais longe do cabo
+            var bob = Child(pesca, "Boinha");
+            var drop = f0.TipNow + root.TransformDirection(Vector3.left) * 0.45f; drop.y = Sea.Level; bob.position = drop; bob.localScale = Vector3.one * 2f; f0.bob = bob;   // grande de proposito: tem que se ver do pier
+            Ball(bob, "Boia baixo", Mat("MarVela", "#FBF6EC"), new Vector3(0f, -0.012f, 0f), 0.105f); Ball(bob, "Boia cima", Mat("MarBoia", "#E8734F"), new Vector3(0f, 0.012f, 0f), 0.108f);
+            Cyl(bob, "Antena", Mat("MarBoia", "#E8734F"), new Vector3(0f, 0.08f, 0f), new Vector3(0.016f, 0.035f, 0.016f));
+            var line = Child(pesca, "Linha").gameObject.AddComponent<LineRenderer>(); f0.line = line;
+            line.useWorldSpace = true; line.positionCount = 10; line.widthMultiplier = 0.011f; line.sharedMaterial = MatUnlit("LinhaPesca", "#F4EFE2"); line.shadowCastingMode = ShadowCastingMode.Off;
+            for (int i = 0; i < 10; i++) line.SetPosition(i, Vector3.Lerp(f0.TipNow, bob.position, i / 9f));
             var covo = SeaModel("Covo", root); covo.localPosition = new Vector3(-half + 0.4f, top, len - 1.3f); covo.localRotation *= Quaternion.Euler(0f, 82f, 0f);
         }
     }

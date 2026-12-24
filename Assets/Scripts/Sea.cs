@@ -29,7 +29,10 @@ namespace Whiskers
         }
 
         /// <summary>Altura da agua (y do mundo) neste ponto, agora.</summary>
-        public static float Height(Vector3 p) => Level + Swell(p, Shore(p), Time.time);
+        public static float Height(Vector3 p) => Level + Swell(p, Shore(p), Time.time) + Ripple(p, Shore(p), Time.timeSinceLevelLoad);
+
+        // marola curta do WhiskersWater (vert): 3 cm, chega ate perto da praia. O relogio dela e o _Time do shader.
+        static float Ripple(Vector3 p, float shore, float t) => Mathf.Sin(p.x * 0.4f + t) * Mathf.Cos(p.z * 0.35f + t * 0.8f) * 0.03f * Mathf.Clamp01(shore / 15.3f * 4f);
 
         public static float Swell(Vector3 p, float shore, float time)
         {

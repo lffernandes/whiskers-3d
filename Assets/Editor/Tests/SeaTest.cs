@@ -24,6 +24,7 @@ namespace Whiskers.Tests
                 for (int i = 0; i < 3; i++) h += f[i][0] * Mathf.Sin((p.x * w[i][0] + p.z * w[i][1]) * w[i][2] + t * w[i][3] + f[i][1]);
                 Assert.AreEqual(h, Sea.Swell(p, 60f, t), 1e-3f);
             }
+            StringAssert.Contains("sin(ws.x * 0.4 + t) * cos(ws.z * 0.35 + t * 0.8) * 0.03 * saturate(v.uv.y * 4)", File.ReadAllText("Assets/Shaders/WhiskersWater.shader"), "mudou a marola do shader: mude tambem Sea.Ripple");
             Assert.AreEqual(0f, Sea.Swell(Vector3.one * 20f, 0f, 5f), "a praia nao tem onda longa");
         }
     }
