@@ -44,6 +44,35 @@ namespace Whiskers
             return Take(id);
         }
 
+        // ---------- bau da casa: sem limite, como a mochila ----------
+        readonly Dictionary<string, int> stored = new();
+        public int Stored(string id) => stored.TryGetValue(id, out var n) ? n : 0;
+
+        /// <summary>Mochila pro bau. Devolve por que nao deu (null = guardou).</summary>
+        public string Store(string id, int n = 1)
+        {
+            if (Items.Get(id) is not { } it || n < 1) return "Nada para guardar.";
+            if (it.kind == ItemKind.Chave) return "A Izzy precisa levar isso com ela.";
+            if (id == "caixa" && CatPartner.InCarrier != null) return $"{CatPartner.InCarrier.Name} está dentro da caixa.";
+            if (!Take(id, n)) return "Está em uso agora.";
+            if (id == "caixa") equipped = false;
+            stored[id] = Stored(id) + n;
+            return null;
+        }
+
+        /// <summary>Bau pra mochila. Devolve por que nao deu (null = pegou).</summary>
+        public string Retrieve(string id, int n = 1)
+        {
+            if (n < 1 || Stored(id) < n) return "Não tem isso no baú.";
+            stored[id] -= n;
+            if (stored[id] == 0) stored.Remove(id);
+            Add(id, n);
+            return null;
+        }
+
+        /// <summary>Tem em algum lugar: na mochila ou no bau.</summary>
+        public bool Has(string id) => Owned(id) + Stored(id) > 0;
+
         public void Add(string id, int n = 1) => counts[id] = Owned(id) + n;
 
         public bool Take(string id, int n = 1)
@@ -57,7 +86,7 @@ namespace Whiskers
         public bool Buy(Item item)
         {
             if (item.price <= 0 || Money < item.price) return false;
-            if (item.kind == ItemKind.Ferramenta && Owned(item.id) > 0) return false; // ferramenta: uma por vez
+            if (item.kind == ItemKind.Ferramenta && Has(item.id)) return false; // ferramenta: uma por vez, contando a do bau (o desgaste e um so)
             Money -= item.price;
             Add(item.id);
             if (item.uses > 0) wear[item.id] = item.uses;
@@ -82,7 +111,7 @@ namespace Whiskers
         // Gato entra na caixa: gasta 1 uso. Falso = nao tem caixa (ou ja tem gato dentro).
         public bool BoxIn(CatPartner cat)
         {
-            if (Count("caixa") == 0) { Notify("Sem caixa de transporte, a Izzy não leva gato. Compre uma no pet shop.", "inventory_2"); return false; }
+            if (Count("caixa") == 0) { if (Stored("caixa") > 0) Notify("A caixa de transporte está no baú, em casa.", "inventory_2"); else Notify("Sem caixa de transporte, a Izzy não leva gato. Compre uma no pet shop.", "inventory_2"); return false; }
             if (CatPartner.InCarrier != null) { Notify("A caixa já tem um gato dentro.", "inventory_2"); return false; }
             int left = --wear["caixa"];
             if (left == 0) Notify($"Último uso da caixa! Ela quebra quando {cat.Name} sair. Compre outra no pet shop (R$ {Items.Get("caixa").price}).", "inventory_2");
@@ -105,6 +134,7 @@ namespace Whiskers
         {
             d.money = Money; d.quick = Quick; d.boxTaught = taught; d.boxEquipped = equipped;
             foreach (var (id, n) in counts) d.items.Add(new SaveData.Amount { id = id, n = n });
+            foreach (var (id, n) in stored) d.stored.Add(new SaveData.Amount { id = id, n = n });
             foreach (var (id, n) in wear) d.wear.Add(new SaveData.Amount { id = id, n = n });
         }
 
@@ -114,6 +144,8 @@ namespace Whiskers
             inUse.Clear();
             counts.Clear();
             wear.Clear();
+            stored.Clear();
+            foreach (var a in d.stored) stored[a.id] = a.n;
             foreach (var a in d.items) counts[a.id] = a.n;
             foreach (var a in d.wear) wear[a.id] = a.n;
         }

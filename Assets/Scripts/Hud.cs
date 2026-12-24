@@ -48,7 +48,7 @@ namespace Whiskers
 
         void LateUpdate()
         {
-            if (GameTime.Instance != null) GameTime.Instance.Hold = Dialogue.IsOpen || bag.IsOpen || phone.Open;
+            if (GameTime.Instance != null) GameTime.Instance.Hold = Dialogue.IsOpen || bag.IsOpen || phone.Open || Home.Asleep;
             if (!Menus.Playing) { newsUntil = Time.time + 1f; return; }
 
             still = izzy.RawMove > 0.1f || izzy.Frozen ? 0f : still + Time.deltaTime;

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Whiskers
 {
-    public enum Grip { Relaxada, Aberta, Apontar, Agarrar, Pinca, Brinquedo, Lancar, Acenar, Tocar }
+    public enum Grip { Relaxada, Aberta, Apontar, Agarrar, Pinca, Brinquedo, Lancar, Acenar, Tocar, Digitar, Mouse }
 
     // Dedos da Izzy: poses reutilizaveis por cima de qualquer animacao. Cada dedo dobra no proprio osso, a partir da
     // pose de descanso do esqueleto, entao a mao fecha igual em qualquer postura do braco.
@@ -19,6 +19,8 @@ namespace Whiskers
             Grip.Lancar => new[] { 6f, 10f, 4f, 8f, 6f, 10f, 10f, 12f, 14f, 6f, 5f },
             Grip.Acenar => new[] { 0f, 2f, -2f, 2f, 0f, 3f, 3f, 5f, 4f, 0f, 9f },
             Grip.Tocar => new[] { 1f, 12f, -2f, 11f, -2f, 10f, 0f, 8f, -12f, 0f, 3f },        // mao em concha rasa no pelo, polegar solto do lado
+            Grip.Digitar => new[] { 26f, 34f, 24f, 36f, 26f, 35f, 32f, 32f, 14f, 10f, 5f },       // dedos em arco sobre as teclas
+            Grip.Mouse => new[] { 12f, 22f, 12f, 24f, 24f, 34f, 30f, 38f, 10f, 14f, 3f },         // palma pousada, indicador e medio nos botoes
             _ => new[] { 16f, 20f, 20f, 24f, 24f, 27f, 28f, 30f, 24f, 14f, 1f },
         };
 
@@ -75,6 +77,10 @@ namespace Whiskers
             Ready = true;
         }
 
+        /// <summary>Quanto cada dedo aperta alem da pose (graus): indicador, medio, anelar, minimo.</summary>
+        public readonly float[] press = new float[4];
+        /// <summary>Ponta do dedo (0 indicador .. 3 minimo).</summary>
+        public Vector3 Tip(int finger) => bones[finger * 3 + 2].position + (bones[finger * 3 + 2].position - bones[finger * 3 + 1].position) * 0.9f;
         public void Pose(Grip g) => goal = Table(g);
 
         public void Apply(float dt)
@@ -85,7 +91,7 @@ namespace Whiskers
             for (int i = 0; i < 12; i++)
             {
                 int f = i / 3;
-                var q = Quaternion.AngleAxis(now[f * 2 + (i % 3 == 0 ? 0 : 1)] * (i % 3 == 2 ? 0.75f : 1f), curl[i]);
+                var q = Quaternion.AngleAxis(now[f * 2 + (i % 3 == 0 ? 0 : 1)] * (i % 3 == 2 ? 0.75f : 1f) + (i % 3 == 0 ? press[f] : press[f] * 0.35f), curl[i]);
                 if (i % 3 == 0) q = Quaternion.AngleAxis(now[10] * (1.2f - f) * Side, fan[i]) * q;
                 bones[i].localRotation = rest[i] * q;
             }

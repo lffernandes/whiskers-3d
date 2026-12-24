@@ -95,16 +95,17 @@ namespace Whiskers.EditorTools
                 var (pos, yaw) = Facing(best, 1, 11f + IzzySetback);
                 izzyHouse = House(pos, yaw, true, "Casa da Izzy", wall, roof);
                 izzyHouse.localScale = Vector3.one * IzzyScale;   // a maior casa da rua
-                FurnishIzzy(izzyHouse);
-                IzzyAttic(izzyHouse, wall, roof);
+                IzzyHome(izzyHouse, wall, roof);
                 IzzyFacade(izzyHouse);
                 IzzyLot(izzyHouse, leaf, trunk);
                 taken.Add((pos, 6.4f));
+                taken.Add((izzyHouse.TransformPoint(new Vector3(0f, 0f, HomeBack - 1.5f)), 5.2f));   // a parte dos fundos
                 taken.Add((YardCenter(izzyHouse), 4.8f));
             }
             var praca = rua.At(best) + Via.Normal(rua.Tangent(best)) * -9.5f;
             taken.Add((praca, 6.2f));
             Praca(praca, leaf, trunk, 0.62f);
+            DecorSetup(izzyHouse, praca, 0.62f);
             CatSanctuary(praca, 0.62f);
             // gatos da praca: vivem no anel entre a fonte e os bancos, sempre fazendo alguma coisa (HouseCat)
             // shortcut: reusam modelos dos gatos da Izzy/estatua ate chegarem os modelos novos
@@ -238,33 +239,8 @@ namespace Whiskers.EditorTools
             MarkStatic(mapa); MarkStatic(bairro); MarkStatic(centro);
         }
 
-        const float IzzyScale = 1.22f, IzzySetback = 2.6f;   // recuo extra da casa da Izzy: caminho mais longo, placa na rua
+        const float IzzyScale = 1.22f, IzzySetback = 2.6f;   // recuo extra da casa da Izzy: caminho mais longo
         static Vector3 YardCenter(Transform house) => house.position + house.rotation * new Vector3(W / 2 * IzzyScale + 4.6f, 0f, 0.4f - IzzySetback * 0.5f);   // lado norte: o sul da casa ja e praia
-
-        // Casa da Izzy diferente das vizinhas: sotao com telhado de duas aguas, janela redonda e chamine.
-        // Tudo entra no telhado do Interior: some junto quando ela entra ou passa do lado.
-        static void IzzyAttic(Transform house, Material wall, Material roof)
-        {
-            var parts = new List<GameObject>
-            {
-                Part(house, "Sotao", wall, new Vector3(0f, H + 1.15f, 0.2f), new Vector3(W * 0.62f, 1.5f, D * 0.6f), false),
-                Part(house, "Chamine", wall, new Vector3(W / 2 - 1f, H + 1.6f, 1.2f), new Vector3(0.6f, 2.2f, 0.6f), false),
-            };
-            foreach (float sx in new[] { -1f, 1f })
-            {
-                var agua = Part(house, "Telhado sotao", roof, new Vector3(sx * W * 0.19f, H + 2.25f, 0.2f), new Vector3(W * 0.44f, 0.18f, D * 0.7f), false);
-                agua.transform.localRotation = Quaternion.Euler(0f, 0f, -sx * 32f);
-                parts.Add(agua);
-            }
-            var janela = Cyl(house, "Janela redonda", MatUnlit("Glow", "#FFD58A"), new Vector3(0f, H + 1.2f, 0.2f - D * 0.3f - 0.02f), new Vector3(0.75f, 0.03f, 0.75f));
-            janela.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            parts.Add(janela);
-            var moldura = Cyl(house, "Moldura", Mat("Cerca", "#F3EBDD"), new Vector3(0f, H + 1.2f, 0.2f - D * 0.3f - 0.01f), new Vector3(0.95f, 0.02f, 0.95f));
-            moldura.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            parts.Add(moldura);
-            var it = house.GetComponent<Interior>();
-            it.roof = it.roof.Concat(parts.Select(g => g.GetComponent<Renderer>())).ToArray();
-        }
 
         // Fachada da casa amarela (docs/identidade-visual.md): caixilho branco nas janelas e na porta, e o fio
         // vermelho pintado na parede, do novelo ate a patinha ao lado da porta (a marca da Izzy no mundo).
@@ -529,15 +505,12 @@ namespace Whiskers.EditorTools
             Tree(yard.TransformPoint(new Vector3(-2.4f, 0f, -0.2f)), trunk, leaf, "Arvore_Florida", Mat("LeafFlor", "#F0AFC6")).transform.SetParent(yard, true);
             izzyYard = new Bounds(yard.position + new Vector3(0.6f, 0f, 0f), new Vector3(2 * hw - 1.6f, 1f, 2 * hd - 1.4f));
 
-            // caminho comprido ate a calcada; caixa de correio e placa com o nome la na beira da rua
+            // caminho comprido ate a calcada; caixa de correio la na beira da rua
             float rua = -D / 2 - 1.55f - IzzySetback / IzzyScale;   // em coordenadas locais (a casa esta escalada)
             var correio = Mat("Correio", "#D95B5B");
             Cyl(house, "Correio poste", Mat("Pole", "#4A4550"), new Vector3(-1.4f, 0.45f, rua + 0.2f), new Vector3(0.08f, 0.45f, 0.08f), true);
             Part(house, "Correio", correio, new Vector3(-1.4f, 1f, rua + 0.2f), new Vector3(0.3f, 0.26f, 0.45f), false);
-            var placa = Sign(house, "Izzy");
-            placa.transform.localPosition = new Vector3(1.9f, 0.9f, rua + 0.35f);
-            placa.transform.rotation = Quaternion.Euler(25f, 0f, 0f);   // de frente pra camera, nao pra rua
-            placa.transform.localScale = Vector3.one * 0.6f;
+            IzzyPlaque(house);
 
             // casa que evolui: cada estagio liga com um gato devolvido
             var stages = new List<GameObject>();
@@ -556,38 +529,17 @@ namespace Whiskers.EditorTools
             var madeira = Mat("Cerca", "#F3EBDD");
             Part(varanda, "Deck", Mat("FloorWood", "#C99B6D"), new Vector3(0f, 0.08f, -D / 2 - 0.7f), new Vector3(W, 0.16f, 1.2f));
             Part(varanda, "Banco", Mat("Banco", "#A9714B"), new Vector3(2.1f, 0.3f, -D / 2 - 0.45f), new Vector3(1.3f, 0.1f, 0.4f), false);
-            Part(varanda, "Toldo", madeira, new Vector3(0f, 2.55f, -D / 2 - 0.6f), new Vector3(W, 0.1f, 1.2f), false);
+            var toldo = Part(varanda, "Toldo", madeira, new Vector3(0f, 2.5f, -D / 2 - 0.45f), new Vector3(1.9f, 0.1f, 0.85f), false);   // so em cima da porta: a placa fica a vista
             stages.Add(varanda.gameObject);
             house.gameObject.AddComponent<Whiskers.HomeUpgrades>().stages = stages.ToArray();
+            var it = house.GetComponent<Whiskers.Interior>();   // presos na parede da frente: somem com ela
+            it.offInside = it.offInside.Concat(new[] { toldo.gameObject }).Concat(luzes.Cast<Transform>().Select(l => l.gameObject)).ToArray();
         }
 
         static void FlowerPatchLocal(Transform root, Vector3 at, int i)
         {
             Part(root, "Canteiro", Mat("Canteiro", "#7DB36B"), at + new Vector3(0f, 0.1f, 0f), new Vector3(0.8f, 0.2f, 0.4f));
             Flowers(root, at + new Vector3(0f, 0.2f, 0f), new Vector2(0.35f, 0.15f), 5, i * 17 + 3, i % FlowerKinds.Length, (i + 1) % FlowerKinds.Length, 0.16f);
-        }
-
-        // Interior da casa da Izzy: cama (dormir avanca o dia), escrivaninha com computador e o cantinho dos gatos.
-        static void FurnishIzzy(Transform p)
-        {
-            Part(p, "Tapete", Mat("Rug", "#D98C6A"), new Vector3(-0.3f, 0.07f, 0.4f), new Vector3(2.2f, 0.02f, 1.6f), false);
-            Part(p, "Cama", Mat("Lencol", "#EDE3D2"), new Vector3(1.8f, 0.25f, 1.4f), new Vector3(1.4f, 0.5f, 2.0f));
-            Part(p, "Coberta", Mat("Coberta", "#E3B5C4"), new Vector3(1.8f, 0.52f, 1.1f), new Vector3(1.42f, 0.06f, 1.3f), false);
-            Part(p, "Travesseiro", Mat("Lencol", "#EDE3D2"), new Vector3(1.8f, 0.58f, 2.1f), new Vector3(0.9f, 0.12f, 0.4f), false);
-            var shelf = Mat("Shelf", "#A9714B");
-            Part(p, "Escrivaninha", shelf, new Vector3(-1.6f, 0.38f, 1.95f), new Vector3(1.6f, 0.08f, 0.6f));
-            foreach (float x in new[] { -2.3f, -0.9f }) Part(p, "Perna", shelf, new Vector3(x, 0.18f, 1.95f), new Vector3(0.08f, 0.36f, 0.5f), false);
-            Part(p, "Computador", Mat("Pole", "#4A4550"), new Vector3(-1.6f, 0.62f, 2.1f), new Vector3(0.7f, 0.42f, 0.06f), false);
-            Part(p, "Tela", MatUnlit("Tela", "#BFE3E8"), new Vector3(-1.6f, 0.63f, 2.06f), new Vector3(0.6f, 0.33f, 0.02f), false);
-            Part(p, "Cadeira", Mat("Sofa", "#7FA6C9"), new Vector3(-1.6f, 0.25f, 1.3f), new Vector3(0.5f, 0.5f, 0.5f));
-            // cantinho dos gatos: caminha, arranhador e potes (resgatado em tratamento fica aqui)
-            Part(p, "Caminha", Mat("Feltro", "#C9746A"), new Vector3(-2.1f, 0.08f, -1.4f), new Vector3(0.8f, 0.16f, 0.6f));
-            Cyl(p, "Arranhador", Mat("Sisal", "#D9B98C"), new Vector3(-0.9f, 0.45f, -1.6f), new Vector3(0.2f, 0.45f, 0.2f), true);
-            Part(p, "Pote", Mat("Racao", "#6A9FD4"), new Vector3(-1.4f, 0.06f, -0.6f), new Vector3(0.28f, 0.12f, 0.28f), false);
-            Part(p, "Vaso", Mat("Vaso", "#B5654A"), new Vector3(2.4f, 0.2f, -1.9f), new Vector3(0.35f, 0.4f, 0.35f));
-            Part(p, "Planta", Mat("Leaf", "#8DBF7A"), new Vector3(2.4f, 0.65f, -1.9f), new Vector3(0.55f, 0.55f, 0.55f), false);
-            Lamp(p, new Vector3(0.75f, 0.06f, 2.2f), 1.1f);
-            Lamp(p, new Vector3(-2.4f, 0.06f, -0.2f), 1.2f);
         }
 
         // Moita e arvore so nascem onde nasce grama: fora da areia e de tudo que cobre o chao
@@ -702,12 +654,12 @@ namespace Whiskers.EditorTools
         // Fora: telhado/fachada dos interiores (trocam de material ao sumir) e textos das placas.
         static void MarkStatic(Transform region)
         {
-            var swaps = new HashSet<Renderer>(region.GetComponentsInChildren<Interior>().SelectMany(i => i.roof.Concat(i.walls)));
+            var swaps = new HashSet<Renderer>(region.GetComponentsInChildren<Interior>().SelectMany(i => i.roof.Concat(i.walls).Concat(i.upperWalls)));
             foreach (var r in region.GetComponentsInChildren<Renderer>(true))
             {
                 var mf = r.GetComponent<MeshFilter>();
                 bool meshLod = mf != null && mf.sharedMesh != null && mf.sharedMesh.lodCount > 1;   // lote estatico prenderia no LOD 0
-                bool moves = r.GetComponentInParent<Drift>() != null;   // barco, boia, feixe do farol
+                bool moves = r.GetComponentInParent<Drift>() != null || r.name is "Mouse" or "Tampa" || r.transform.parent != null && r.transform.parent.name == "Tampa" || r.name.StartsWith("Espuma");   // barco, boia, feixe do farol; em casa, o que mexe com o uso
                 if (!swaps.Contains(r) && r.GetComponent<TextMesh>() == null && !meshLod && !moves)
                     GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
                 // miudeza (flor, pedrinha, prego, placa pequena) nao lanca sombra: some da passada de sombra, ninguem nota

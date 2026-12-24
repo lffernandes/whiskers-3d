@@ -1,59 +1,65 @@
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace Whiskers
 {
-    // Porta da casa da Izzy: E pra dormir e avancar pro proximo dia (GDD §8.2 regra 1, §15.1 Dormir).
-    // De manha ainda e' cedo; fim da noite na rua leva a Izzy pra casa sozinha (fail-soft §10.2).
-    public class Home : MonoBehaviour
+    // Cama da Izzy: dormir passa um periodo (manha, tarde, noite; da noite pra manha vira o dia), sempre perguntando antes.
+    // A coreografia (sentar, escurecer, acordar ao lado da cama) e do Interactions; aqui ficam a pergunta e a cortina escura.
+    // Este ponto fica no chao ao lado da cama, com o +z virado pra fora dela.
+    public class Home : Spot
     {
-        public float radius = 2f;
+        /// <summary>Dormindo: o relogio espera.</summary>
+        public static bool Asleep;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Asleep = false;
 
-        Izzy izzy;
+        public Collider bed;
 
-        void Start() => izzy = FindAnyObjectByType<Izzy>();
+        VisualElement dark;
+        Label when;
 
-        bool Near => izzy != null && Vector3.Distance(Flat(izzy.transform.position), Flat(transform.position)) <= radius;
+        protected override (string, string)? Offer => ("bedtime", "Dormir");
 
-        void Update()
+        static string Next(GameTime.Period p) => p switch { GameTime.Period.Manha => "à tarde", GameTime.Period.Tarde => "à noite", _ => "de manhã" };
+
+        public override void Use()
         {
-            if (izzy == null || izzy.Frozen || !Near || !izzy.UseInteract()) return;
-            if (GameTime.Instance.Current == GameTime.Period.Manha) { Say("Ainda é cedo pra dormir."); return; }
-            Sleep(false);
+            var now = GameTime.Instance;
+            izzy.Frozen = true;
+            string wake = Next(now.Current), day = now.Current == GameTime.Period.Noite ? $"{GameTime.WeekDay(now.Day + 1)}, dia {now.Day + 1}" : $"{GameTime.WeekDay(now.Day)}, dia {now.Day}";
+            Ui.Confirm("bedtime", $"Dormir e acordar {wake}?", $"Agora é {GameTime.Name(now.Current).ToLower()}. A Izzy acorda no começo do próximo período ({day}).", "Dormir", "Agora não",
+                       () => { izzy.Frozen = false; Sleep(); }, () => izzy.Frozen = false);
         }
 
-        public void Sleep(bool exhausted)
+        /// <summary>Dorme sem perguntar (a pergunta ja foi respondida; teste automatico).</summary>
+        public bool Sleep() => izzy.GetComponent<Interactions>().Sleep(this);
+
+        /// <summary>Cortina: 0 aberta, 1 escuro total.</summary>
+        internal void Dark(float k)
         {
-            if (exhausted)
+            if (dark == null)
             {
-                // Volta pra porta; gato na caixa vem junto (Carrier).
-                var cc = izzy.GetComponent<CharacterController>();
-                cc.enabled = false;
-                izzy.transform.position = transform.position + transform.forward * 1.2f;
-                cc.enabled = true;
+                dark = Ui.El("layer", Ui.Overlay(new GameObject("Cortina do sono")));
+                dark.pickingMode = PickingMode.Ignore;
+                dark.style.backgroundColor = new Color(0.07f, 0.06f, 0.13f);
+                dark.style.alignItems = Align.Center; dark.style.justifyContent = Justify.Center;
+                Ui.Icon("bedtime", "icon--xl icon--honey", dark);
+                when = Ui.Text("", "title", dark);
+                when.style.color = new Color(0.98f, 0.95f, 0.9f);
             }
-            GameTime.Instance.SkipToMorning();
-            var dia = $"{GameTime.WeekDay(GameTime.Instance.Day)}, dia {GameTime.Instance.Day}";
-            Say(exhausted ? $"A Izzy ficou cansada e voltou pra casa. {dia}, manhã."
-                          : $"Boa noite! {dia}, manhã.");
+            dark.style.opacity = k;
+            Ui.Show(dark, k > 0.001f);
         }
 
-        void Say(string text)
+        /// <summary>Um periodo so, mesmo que o relogio tenha virado sozinho enquanto ela se deitava.</summary>
+        internal void Advance(GameTime.Period from)
         {
-            var phone = izzy.GetComponent<Whiskbook>();
-            if (phone != null) phone.Notify(text, "bedtime");
+            var t = GameTime.Instance;
+            if (t.Current == from) t.Advance();   // grava o jogo (PeriodChanged)
+            Dark(1f);
+            when.text = $"{GameTime.WeekDay(t.Day)}, {GameTime.Name(t.Current).ToLower()}";
         }
 
-        static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
-
-        Ui.Prompt prompt;
-
-        void LateUpdate()
-        {
-            prompt ??= new Ui.Prompt();
-            if (!Near || izzy.Frozen || GameTime.Instance == null) { prompt.Hide(); return; }
-            var at = transform.position + Vector3.up * 2.2f;
-            if (GameTime.Instance.Current == GameTime.Period.Manha) prompt.Set(at, "home", "Casa", false);
-            else prompt.Set(at, "bedtime", "Dormir");
-        }
+        void OnDestroy() => Asleep = false;
     }
 }

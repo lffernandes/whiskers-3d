@@ -18,7 +18,6 @@ namespace Whiskers
         [Tooltip("Segundos reais por periodo (GDD §12 sistema 4, a balancear).")]
         public float periodSeconds = 120f;
         public Light sun;
-        public Home home;
 
         public int Day { get; private set; } = 1;
         public Period Current { get; private set; } = Period.Manha;
@@ -87,14 +86,6 @@ namespace Whiskers
 
         public void Write(SaveData d) { d.day = Day; d.period = Current; d.progress = Progress; }
         public void Read(SaveData d) { Day = d.day; Current = d.period; elapsed = d.progress * periodSeconds; }
-
-        public void SkipToMorning()
-        {
-            elapsed = 0f;
-            Current = Period.Manha;
-            Day++;
-            Apply();
-        }
 
         // Interpola a curva do dia na hora atual; roda todo frame.
         void UpdateLight()

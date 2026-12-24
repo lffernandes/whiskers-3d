@@ -494,3 +494,14 @@ Label { padding: 0; margin: 0; }
 .big .toasts { top: 150px; }
 .big .hud-br { flex-wrap: wrap-reverse; justify-content: flex-end; max-width: 62%; }
 .big .hud-br > * { margin-top: 8px; }
+
+/* casa: bau, notebook e bancada de tintas */
+.icon--sky { -unity-background-image-tint-color: var(--sky); }
+.chest__side { flex-basis: 0; flex-grow: 1; }
+.scrim--side { background-color: rgba(42, 36, 56, 0); align-items: flex-end; padding-right: 40px; }
+.screen--side { width: 560px; }
+.swatch { width: 150px; height: 118px; }
+.swatch__color { width: 92px; height: 48px; margin: 4px 0 6px 0; border-radius: 12px; border-width: 2px; border-color: var(--ink); overflow: hidden; }
+.swatch--locked > .swatch__color { opacity: 0.35; }
+.swatch--locked { border-color: var(--text-soft); background-color: var(--cream-shade); }
+.slot__count.swatch__lock { top: 26px; left: 2px; right: 2px; padding: 0; -unity-text-align: middle-center; }

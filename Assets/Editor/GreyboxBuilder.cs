@@ -88,7 +88,7 @@ namespace Whiskers.EditorTools
             // Mel tem dona procurando no Whiskbook; Fumaca nao (testa foto do gato errado).
             // Mel chega suja e doente: banho no pet shop e consulta no veterinario antes da foto valer (GDD §9.1 Dia 2).
             var mel = Cat("Mel", catCalm, melSpawn, StreetCat.Temperament.Calm).GetComponent<StreetCat>();
-            mel.dirty = true;
+            mel.dirt = Dirt.Pesada;
             mel.sick = true;
             // Fumaca e' gato noturno: so aparece a noite (o tempo muda o que da pra fazer, GDD §1.5).
             var fumaca = Cat("Fumaça", catCurious, fumacaSpawn, StreetCat.Temperament.Curious);
@@ -97,6 +97,7 @@ namespace Whiskers.EditorTools
             avail.tarde = false;
             // Fumaca tem so um arranhao: da pra tratar com a cura leve da mochila, com ela fora da caixa.
             fumaca.GetComponent<StreetCat>().injury = Injury.Leve;
+            fumaca.GetComponent<StreetCat>().dirt = Dirt.Leve;   // banho e curativo dela da pra fazer em casa
 
             // Lanterna da Izzy: liga/desliga com L, bateria (Lantern.cs). Referencia do rewind02.
             var lantern = new GameObject("Lanterna").AddComponent<Light>();
@@ -109,15 +110,15 @@ namespace Whiskers.EditorTools
             lantern.enabled = false;
             izzy.AddComponent<Lantern>().lightSource = lantern;
 
-            // Porta da casa da Izzy, virada pra rua: dormir avanca o dia.
-            var home = new GameObject("Casa da Izzy (porta)").AddComponent<Home>();
-            // Dormir: na cama, dentro da casa (a Izzy entra pela porta; Interior.cs abre a vista)
-            home.transform.SetPositionAndRotation(izzyHouse.TransformPoint(new Vector3(1.8f, 0f, 0.2f)), izzyHouse.rotation * Quaternion.Euler(0f, 180f, 0f));
-            home.radius = 1.6f;
+            var home = new GameObject("Cama da Izzy").AddComponent<Home>();
+            // Dormir: na beira da cama, no quarto de cima; o +z e o lado pra onde ela senta virada
+            home.transform.SetPositionAndRotation(izzyHouse.TransformPoint(new Vector3(-0.42f, Floor2, 3.9f)), izzyHouse.rotation * Quaternion.Euler(0f, 90f, 0f));
+            home.radius = 1.2f;
+            home.promptHeight = 1.1f;
+            home.bed = izzyHouse.Find("Andar de cima/Cama base").GetComponent<Collider>();
 
             var time = new GameObject("GameTime").AddComponent<GameTime>();
             time.sun = sun;
-            time.home = home;
 
             // Dona Cida na porta da ultima casa da rua, com farol que acende quando a missao de entrega abre.
             var cida = Character("Dona Cida", Mat("Owner", "#7FA6C9", 0.012f, painted: false), cidaHouse.TransformPoint(new Vector3(-1.7f, 0f, -D / 2 - 0.7f)), 0.35f, 1.6f);   // ao lado da porta, sem bloquear a entrada
@@ -699,7 +700,9 @@ namespace Whiskers.EditorTools
                         if (name == "Morro") return ("Folhagem", 0.06f, 0.9f);   // de longe: mata
             if (name is "Casco0" or "Casco1" or "Casco2") return ("Madeira", 0.6f, 0.6f);   // veleiros; o casco do barco da viagem e pintado
             if (name is "Cerca" or "Caixote") return ("Madeira", 0.8f, 0.7f);
-            if (name == "FloorWood") return ("Assoalho", 0.5f, 0.8f);
+            if (name is "FloorWood" or "FloorTerreo" or "FloorQuarto") return ("Assoalho", 0.5f, 0.8f);
+            if (name.StartsWith("CasaMadeira")) return ("Madeira", 0.8f, 0.6f);
+            if (name is "ParedeSala" or "ParedeQuarto") return ("Reboco", 0.5f, 0.45f);
             if (name == "FloorTile") return ("Ceramica", 0.55f, 0.7f);
             if (name == "Trunk") return ("Casca", 1f, 0.9f);
             if (name.StartsWith("Leaf")) return ("Folhagem", 0.32f, 0.85f);   // folhas de ~15 cm

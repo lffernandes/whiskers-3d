@@ -344,15 +344,16 @@ namespace Whiskers
         }
 
         /// <summary>Pergunta antes de algo caro ou sem volta. O foco comeca no "nao".</summary>
-        public static void Confirm(string icon, string title, string text, string yes, string no, Action onYes)
+        public static void Confirm(string icon, string title, string text, string yes, string no, Action onYes, Action onNo = null)
         {
             Screen s = null;
             void Close() { s.Show(false); s.scrim.RemoveFromHierarchy(); }
-            s = NewScreen(icon, title, Close);
+            void No() { Close(); onNo?.Invoke(); }
+            s = NewScreen(icon, title, No);
             s.card.AddToClassList("screen--ask");
             Text(text, "body", s.body);
             var row = El("row ask", s.body);
-            var stay = Btn(null, no, Close, "grow", row);
+            var stay = Btn(null, no, No, "grow", row);
             Btn(null, yes, () => { Close(); onYes(); }, "btn--primary grow", row);
             s.Show(true);
             stay.schedule.Execute(() => stay.Focus());

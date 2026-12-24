@@ -10,11 +10,13 @@ namespace Whiskers
     public class SaveData
     {
         [Serializable] public struct Amount { public string id; public int n; }
-        [Serializable] public struct Cat { public string name; public StreetCat.State state; public float trust; public bool dirty, hurt, sick; public Injury injury; public Vector3 pos; }   // hurt: so leitura de save antigo
+        [Serializable] public struct Cat { public string name; public StreetCat.State state; public float trust; public bool dirty, hurt, sick; public Dirt dirt; public Injury injury; public Vector3 pos; }   // hurt: so leitura de save antigo; dirty sem dirt: sujeira de antes dos niveis
         [Serializable] public struct Request { public string cat; public Whiskbook.RequestState state; }
         [Serializable] public struct Post { public string author, text; public int photo; }
         [Serializable] public struct Reply { public string cat, text; public bool recognized; public float wait; }
         [Serializable] public struct Photo { public int file, score; public string subject, cat; public bool healthy; }
+
+        [Serializable] public struct Look { public string id, option; }
 
         public int version;
         public int day;
@@ -27,7 +29,8 @@ namespace Whiskers
         public string boxedHouseCat;      // gato de casa dentro da caixa (o de rua esta em cats)
         public float battery;
         public int homeLevel, photosTaken, feedSeen;
-        public List<Amount> items = new(), wear = new();
+        public List<Amount> items = new(), wear = new(), stored = new();   // stored: no bau da casa
+        public List<Look> decor = new();
         public List<Cat> cats = new();
         public List<Request> requests = new();
         public List<Post> feed = new();
@@ -169,6 +172,7 @@ namespace Whiskers
             izzy.GetComponent<Journal>().Write(d);
             PhotoMode.Write(d);
             if (HomeUpgrades.Instance != null) HomeUpgrades.Instance.Write(d);
+            if (Decor.Instance != null) Decor.Instance.Write(d);
             foreach (var c in FindObjectsByType<StreetCat>(FindObjectsInactive.Include)) c.Write(d);
             var inside = CatPartner.InCarrier;
             d.boxedHouseCat = inside != null && inside.House != null ? inside.name : null;
@@ -201,6 +205,7 @@ namespace Whiskers
             izzy.GetComponent<Whiskbook>().Read(d);
             izzy.GetComponent<Journal>().Read(d);
             if (HomeUpgrades.Instance != null) HomeUpgrades.Instance.Read(d);
+            if (Decor.Instance != null) Decor.Instance.Read(d);
             foreach (var c in FindObjectsByType<StreetCat>(FindObjectsInactive.Include)) c.Read(d);
             if (!string.IsNullOrEmpty(d.boxedHouseCat) && CatPartner.InCarrier == null)
                 foreach (var h in FindObjectsByType<HouseCat>()) if (h.name == d.boxedHouseCat) { h.Boxed = true; break; }

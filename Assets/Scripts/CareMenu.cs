@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 namespace Whiskers
 {
     // Tela de cuidado (GDD §8.1 passo 3 Tratar, §15.1 "Cuidado do gato", §16.4 mini-games de cuidado).
-    // Cada lugar trata uma coisa (pedido do autor, 17/12): banho so no pet shop, gato doente so no veterinario (que tambem
+    // Cada lugar trata uma coisa (pedido do autor, 17/12): banho no pet shop (sujeira leve tambem na bacia de casa, CatCorner), gato doente so no veterinario (que tambem
     // cuida de ferida). Servico e' pago. Ferimento com item da mochila e pela roda, com o gato fora da caixa (Interactions).
     // Aberta com um gato na caixa, no balcao. Cada cuidado = segurar o botao ate encher:
     // mouse/toque segurando em cima, ou controle/teclado segurando A/Enter com o botao focado.
@@ -133,7 +133,7 @@ namespace Whiskers
                     break;
             }
             // O que este lugar nao resolve: diz pra onde levar (guia o jogador sem popup).
-            if (place != Place.PetShop && cat.dirty) Pending("water_drop", "Suja: banho só no pet shop");
+            if (place != Place.PetShop && cat.dirty) Pending("water_drop", cat.dirt == Dirt.Leve ? "Um pouco suja: banho em casa ou no pet shop" : "Muito suja: banho só no pet shop");
             if (place != Place.Veterinario && cat.sick) Pending("medical_services", "Doente: leve ao veterinário");
             Button first = null;
             foreach (var b in screen.body.Children()) if (b is Button bt && bt.enabledSelf) { first = bt; break; }

@@ -34,34 +34,40 @@ namespace Whiskers.EditorTools
 
         /// <summary>Import e materiais da Izzy v4: corpo com contorno, tracos do rosto sem (miudeza com contorno vira rabisco).</summary>
         [MenuItem("Whiskers/Setup Izzy v4")]
-        public static void SetupModel()
+        public static void SetupModel() => SetupModel(ModelPath, "Izzy");
+
+        public const string DwellerPath = "Assets/Art/V4/Morador/Morador_V4.fbx";
+        [MenuItem("Whiskers/Setup Morador")]
+        public static void SetupDweller() => SetupModel(DwellerPath, "Morador");
+
+        static void SetupModel(string model, string who)
         {
-            var imp = (ModelImporter)AssetImporter.GetAtPath(ModelPath);
+            var imp = (ModelImporter)AssetImporter.GetAtPath(model);
             imp.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
             imp.importBlendShapes = true;
             imp.importBlendShapeNormals = ModelImporterNormals.None;   // o relevo do rosto e miudo: a normal de repouso serve
             imp.maxBonesPerVertex = 4;
-            ConfigureHumanoid(ModelPath, isLibrary: false);
-            string dir = System.IO.Path.GetDirectoryName(ModelPath).Replace('\\', '/');
-            foreach (var n in new[] { "Izzy_V4", "Izzy_V4_Rosto" })
+            ConfigureHumanoid(model, isLibrary: false);
+            string dir = System.IO.Path.GetDirectoryName(model).Replace('\\', '/');
+            foreach (var n in new[] { $"{who}_V4", $"{who}_V4_Rosto" })
             {
                 string path = $"{dir}/{n}.mat";
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (m == null) { m = new Material(AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/V3/Izzy/Izzy_V3.mat")); AssetDatabase.CreateAsset(m, path); }
-                m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/Textures/Izzy_Albedo.png"));
+                m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/Textures/{who}_Albedo.png"));
                 m.SetFloat("_OutlineWidth", n.EndsWith("Rosto") ? 0f : 0.006f);
                 EditorUtility.SetDirty(m);
             }
             AssetDatabase.SaveAssets();
-            Debug.Log("[IzzyAnim] Izzy v4 configurada.");
+            Debug.Log("[IzzyAnim] " + who + " v4 configurado.");
         }
 
         static readonly float[] Heights = { 0.55f, 0.15f };
 
         /// <summary>Material certo pra cada parte do modelo, pelo nome que veio do Blender.</summary>
-        public static void Dress(GameObject art)
+        public static void Dress(GameObject art, string model = ModelPath)
         {
-            string dir = System.IO.Path.GetDirectoryName(ModelPath).Replace('\\', '/');
+            string dir = System.IO.Path.GetDirectoryName(model).Replace('\\', '/');
             foreach (var r in art.GetComponentsInChildren<Renderer>())
                 r.sharedMaterials = r.sharedMaterials.Select(m => AssetDatabase.LoadAssetAtPath<Material>($"{dir}/{m.name}.mat") ?? m).ToArray();
             // Troca pela altura dela na tela (x lodBias do perfil; PC = 2). No jogo ela tem ~19%: LOD1. Foto e conversa de perto: LOD0.

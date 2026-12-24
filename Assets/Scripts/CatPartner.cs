@@ -118,13 +118,13 @@ namespace Whiskers
             if (Time.time < bubbleUntil) Ui.Place(bubble, transform.position + Vector3.up * 0.9f); else Ui.Show(bubble, false);
         }
 
-        /// <summary>Coracoes pequenos subindo do gato.</summary>
-        public void Hearts(int n)
+        /// <summary>Coracoes (ou gotas, brilhos) pequenos subindo do gato.</summary>
+        public void Hearts(int n, string icon = "favorite", string tint = "icon--terracotta")
         {
             for (int i = 0; i < n; i++)
             {
                 var h = Ui.El("tag", Ui.Layer("world"));
-                Ui.Icon("favorite", "icon--terracotta", h);
+                Ui.Icon(icon, tint, h);
                 float born = Time.time + i * 0.35f, side = (i % 2 == 0 ? 1f : -1f) * 0.12f;
                 h.style.opacity = 0f;
                 var cat = transform;

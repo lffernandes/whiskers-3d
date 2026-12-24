@@ -96,6 +96,14 @@ espelhadas, ponta do rabo branca.
 **Fumaça** (cinza esfumaçado): uma orelha com ponta dobrada, outra com
 cortezinho em V (marca de castração de gato de rua), ponta do rabo mais
 escura.
+**Morador da casa** (sem nome, sem fala; arte aguardando aprovação): fica no
+computador do térreo. Mesmo corpo, mãos e rosto da Izzy; pele mais escura,
+cabelo cacheado, boné azul, óculos quadrados, moletom verde.
+Assimetria: um cordão do capuz mais curto. Marca única: patinha bordada no
+boné. Detalhe vivido: lápis na orelha e remendo no cotovelo. Fonte
+`Art/izzy_v4_build.py` (CHAR=morador), que recusa exportar se algum triângulo
+do cabelo cruzar o boné. Comportamento em `Dweller.cs`.
+
 **Todo personagem/gato novo:** nasce com 1 assimetria + 1 marca única +
 1 detalhe vivido, registrados na ficha. Sem isso, não entra.
 

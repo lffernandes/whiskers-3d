@@ -3,6 +3,9 @@ using UnityEngine.UIElements;
 
 namespace Whiskers
 {
+    /// <summary>Sujeira: leve sai no banho de casa; pesada, so no pet shop.</summary>
+    public enum Dirt { Limpo, Leve, Pesada }
+
     // Gato de rua, mecanica 1 do GDD (§7.2, §8.3): Idle -> Alert (Izzy no raio) -> Captured (Confianca >= 70 + caixa pela roda, Interactions).
     // Portado do StreetCat 2D (E:\whiskers): mesma regra de Confianca, distancia agora no plano XZ.
     [RequireComponent(typeof(CatPartner))]
@@ -27,12 +30,13 @@ namespace Whiskers
         public float followSpeed = 4.5f;
 
         // Saude (GDD §8.3 parametro 2): precisa de cuidado antes da foto valer. Cada problema tem seu lugar:
-        // suja -> banho no pet shop; ferida -> cura da mochila do mesmo nivel ou veterinario; doente -> so veterinario.
-        public bool dirty;
+        // suja -> banho em casa (leve) ou no pet shop; ferida -> cura da mochila do mesmo nivel ou veterinario; doente -> so veterinario.
+        public Dirt dirt;
+        public bool dirty => dirt > Dirt.Limpo;
         public Injury injury;
         public bool sick;
         public bool Healthy => !dirty && injury == Injury.Nenhum && !sick;
-        public string HealthLabel => Healthy ? "saudável" : string.Join(" · ", System.Linq.Enumerable.Where(new[] { dirty ? "suja" : null, injury == Injury.Nenhum ? null : injury == Injury.Leve ? "ferida leve" : "ferida média", sick ? "doente" : null }, x => x != null));
+        public string HealthLabel => Healthy ? "saudável" : string.Join(" · ", System.Linq.Enumerable.Where(new[] { dirt == Dirt.Leve ? "um pouco suja" : dirty ? "muito suja" : null, injury == Injury.Nenhum ? null : injury == Injury.Leve ? "ferida leve" : "ferida média", sick ? "doente" : null }, x => x != null));
 
         // Gato de rua dentro da caixa da Izzy (lojas e entrega perguntam). Gato de casa na caixa nao conta aqui.
         public static StreetCat Carried() => CatPartner.InCarrier != null ? CatPartner.InCarrier.Street : null;
@@ -168,14 +172,14 @@ namespace Whiskers
 
         public void Say(string text, float seconds) { floatText = text; floatUntil = Time.time + seconds; }
 
-        public void Write(SaveData d) => d.cats.Add(new SaveData.Cat { name = catName, state = CurrentState, trust = Trust, dirty = dirty, injury = injury, sick = sick, pos = transform.position });
+        public void Write(SaveData d) => d.cats.Add(new SaveData.Cat { name = catName, state = CurrentState, trust = Trust, dirty = dirty, dirt = dirt, injury = injury, sick = sick, pos = transform.position });
 
         public void Read(SaveData d)
         {
             int i = d.cats.FindIndex(c => c.name == catName);
             if (i < 0) return;   // gato novo, que nao existia nesse save
             var s = d.cats[i];
-            Trust = s.trust; dirty = s.dirty; sick = s.sick;
+            Trust = s.trust; dirt = s.dirt > Dirt.Limpo ? s.dirt : s.dirty ? Dirt.Pesada : Dirt.Limpo; sick = s.sick;
             injury = s.injury > Injury.Nenhum ? s.injury : s.hurt ? Injury.Leve : Injury.Nenhum;   // save de antes dos niveis so tinha "hurt"
             transform.position = s.pos;
             CurrentState = s.state;
@@ -197,7 +201,7 @@ namespace Whiskers
             Say(text, 2f);
         }
 
-        public void Clean() { dirty = false; ApplyLook(); Say("*limpinha!*", 2f); }
+        public void Clean() { dirt = Dirt.Limpo; ApplyLook(); Say("*limpinha!*", 2f); }
         /// <summary>Trata ferimento ate este nivel; mais grave continua.</summary>
         public void Heal(Injury level) { if (injury > level) return; injury = Injury.Nenhum; Say("*ronrona, bem melhor*", 2.5f); }
         public void Cure() { injury = Injury.Nenhum; sick = false; ApplyLook(); Say("*bem melhor depois do veterinário*", 2.5f); }
@@ -210,7 +214,7 @@ namespace Whiskers
             {
                 r.GetPropertyBlock(block);
                 var baseColor = r.sharedMaterial.GetColor("_BaseColor");
-                block.SetColor("_BaseColor", dirty ? Color.Lerp(baseColor, new Color(0.35f, 0.3f, 0.28f), 0.55f) : baseColor);
+                block.SetColor("_BaseColor", dirty ? Color.Lerp(baseColor, new Color(0.35f, 0.3f, 0.28f), dirt == Dirt.Leve ? 0.32f : 0.55f) : baseColor);
                 r.SetPropertyBlock(block);
             }
         }

@@ -125,7 +125,7 @@ namespace Whiskers
                 var id = stock[i];
                 int row_ = i;
                 var item = Items.Get(id);
-                bool owned = item.kind == ItemKind.Ferramenta && inv.Owned(id) > 0;
+                bool owned = item.kind == ItemKind.Ferramenta && inv.Has(id);
                 if (section != Items.CategoryOf(item)) Ui.Text(Items.NameOf((section = Items.CategoryOf(item)).Value), "section", screen.body);
                 var row = Ui.El("card card--dim shop-row", screen.body);
                 Ui.Icon(item.icon, "", row);

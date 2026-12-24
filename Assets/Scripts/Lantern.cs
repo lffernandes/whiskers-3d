@@ -43,7 +43,7 @@ namespace Whiskers
             if (On)
             {
                 Battery = Mathf.Max(0f, Battery - 100f / batterySeconds * Time.deltaTime);
-                if (Battery <= 0f) { Set(false); Say("A bateria da lanterna acabou. Recarrega quando a Izzy dormir."); }
+                if (Battery <= 0f) { Set(false); Say("A bateria da lanterna acabou. Recarrega de manhã."); }
             }
 
             if (lightSource != null)

@@ -25,6 +25,17 @@ Capturas: `Art/Interface_previas/`. UI Toolkit montado por código (`Ui.cs` + `A
 - Fio vermelho separa o título em toda tela. Estado nunca é só cor: tem palavra, ícone ou contorno junto.
 - Letra mínima 18 px em 1080p; margem do HUD 40 px.
 
+## Casa da Izzy (interações e cores)
+
+- Todo ponto de uso herda de `Spot` (alcance, andar, aviso da tecla): `Home` (cama), `Laptop`, `Chest`, `CatCorner`, `DecorStation`.
+- Cama: avança um período por vez, com confirmação, e grava o save. Pode dormir de manhã.
+- Notebook: destinos em `Worlds.All`. Mundo bloqueado fica sem nome no código; a tela mostra `???`.
+- Baú: regras em `Inventory.Store/Retrieve`, sem limite. Lanterna e item em uso não entram.
+- Canto dos gatos: `CatCorner.For` decide. Só sujeira leve e ferimento leve (gasta um curativo). Mel nasce com sujeira pesada, Fumaça com leve.
+- Cores: opções em `GreyboxBuilder.Decor.cs`, a primeira é a do começo, `level` = gatos devolvidos. Cada superfície tem material próprio.
+- Dois andares: `Interior` esconde o andar de cima quando ela está embaixo e só abre o que está entre ela e a câmera.
+- Regras cobertas por `HouseRulesTest`.
+
 ## Tela inicial e carregamento
 
 - Duas cenas: `Titulo` (câmera, painel e `Menus`, sem 3D) e `Greybox_Rua`. Trocar de cena é só por `Loading.Go`.

@@ -32,6 +32,9 @@ namespace Whiskers
         /// <summary>Pra onde os olhos vao (o alvo das maos tem prioridade). Nulo = olha solto.</summary>
         public Vector3? Interest { get; private set; }
 
+        /// <summary>Alvo do olhar de quem nao e a Izzy (o morador no computador).</summary>
+        public Vector3? Watch;
+
         Animator anim;
         Izzy izzy;
         IzzyHands hands;
@@ -88,7 +91,7 @@ namespace Whiskers
 
         void Update()
         {
-            if (Time.time >= nextScan) { nextScan = Time.time + 0.25f; Scan(); }
+            if (izzy != null && Time.time >= nextScan) { nextScan = Time.time + 0.25f; Scan(); }
             if (Time.time >= moodUntil) Set(Mind());
         }
 
@@ -121,7 +124,7 @@ namespace Whiskers
         void LateUpdate()
         {
             float dt = Time.deltaTime;
-            Interest = near != null ? near.Body.Crown : null;
+            Interest = near != null ? near.Body.Crown : Watch;
 
             if (Time.time >= nextBlink) { blink = 0f; nextBlink = Time.time + (UnityEngine.Random.value < 0.15f ? 0.32f : UnityEngine.Random.Range(2.4f, 5.6f)); }
             blink = Mathf.Min(1f, blink + dt / 0.17f);
