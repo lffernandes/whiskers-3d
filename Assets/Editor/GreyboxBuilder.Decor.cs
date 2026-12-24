@@ -116,7 +116,7 @@ namespace Whiskers.EditorTools
         static GameObject Strings(Transform p, float s, bool lights)
         {
             var t = Child(p, lights ? "Luzinhas" : "Bandeirinhas");
-            if (lights) t.gameObject.AddComponent<NightLight>();
+            if (lights) t.gameObject.AddComponent<NightLight>(); else t.gameObject.AddComponent<Pennant>();
             var fio = Mat("FioVermelho", "#C23A33", painted: false);
             string[] pano = { "#EEA324", "#C9463D", "#8DBF7A", "#7FA6C9", "#F4EEE2" };
             for (int side = 0; side < 4; side++)

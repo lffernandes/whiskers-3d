@@ -661,7 +661,7 @@ namespace Whiskers.EditorTools
             {
                 var mf = r.GetComponent<MeshFilter>();
                 bool meshLod = mf != null && mf.sharedMesh != null && mf.sharedMesh.lodCount > 1;   // lote estatico prenderia no LOD 0
-                bool moves = r.GetComponentInParent<Drift>() != null || r.GetComponentInParent<Ferry>() != null || r.GetComponentInParent<Vessel>() != null || r.GetComponentInParent<FishingRod>() != null || r.GetComponentInParent<Gull>() != null || r.GetComponentInParent<Leaper>() != null || r.name == "Mar" || r.name is "Mouse" or "Tampa" || r.transform.parent != null && r.transform.parent.name == "Tampa" || r.name.StartsWith("Espuma");   // barco, boia, feixe do farol; em casa, o que mexe com o uso
+                bool moves = r.GetComponentInParent<Drift>() != null || r.GetComponentInParent<Ferry>() != null || r.GetComponentInParent<Pennant>() != null || r.GetComponentInParent<Vessel>() != null || r.GetComponentInParent<FishingRod>() != null || r.GetComponentInParent<Gull>() != null || r.GetComponentInParent<Leaper>() != null || r.name == "Mar" || r.name is "Mouse" or "Tampa" || r.transform.parent != null && r.transform.parent.name == "Tampa" || r.name.StartsWith("Espuma");   // barco, boia, feixe do farol; em casa, o que mexe com o uso
                 if (!swaps.Contains(r) && r.GetComponent<TextMesh>() == null && !meshLod && !moves)
                     GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
                 // miudeza (flor, pedrinha, prego, placa pequena) nao lanca sombra: some da passada de sombra, ninguem nota

@@ -142,7 +142,7 @@ namespace Whiskers
             int steps = 0;
             while (acc >= Step) { acc -= Step; steps++; }
 
-            float t = Time.timeSinceLevelLoad;   // mesmo relogio do _Time.y do shader das arvores
+            float t = Wind.Clock, blow = wind * Wind.Low;   // o vento das plantas
             bool boxed = box != null && box.isActiveAndEnabled && box.OnBack;
             foreach (var n in nodes)
             {
@@ -168,7 +168,7 @@ namespace Whiskers
                     float ph = root.x * 0.13f + root.z * 0.19f;
                     var w = new Vector3(Mathf.Sin(ts * 0.9f + ph) + 0.4f * Mathf.Sin(ts * 2.1f + ph * 1.7f), 0f, 0.6f * Mathf.Cos(ts * 0.7f + ph * 1.3f));
                     n.relPrev = n.rel;
-                    n.rel += vel + (Vector3.down * gravity + w * (wind * n.windK)) * (Step * Step);
+                    n.rel += vel + (Vector3.down * gravity + w * (blow * n.windK)) * (Step * Step);
                     n.rel = Vector3.Lerp(n.rel, Vector3.Slerp(n.rest, rest, u), Mathf.Clamp01(n.stiff));
                 }
                 n.root = root; n.rest = rest;

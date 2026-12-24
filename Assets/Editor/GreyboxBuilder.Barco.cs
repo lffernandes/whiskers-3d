@@ -58,8 +58,11 @@ namespace Whiskers.EditorTools
             Cyl(lamp, "Tampa", ferro, new Vector3(0f, 0.33f, 0f), new Vector3(0.18f, 0.03f, 0.18f));
             PointLight(lamp, "Luz", "#FFC978", new Vector3(0f, 0.2f, 0f), 2.5f, 6f).enabled = false;
             // bandeirinha no mastro da popa
-            Part(boat, "Bandeira", Mat("MarVinho", SeaColors["MarVinho"]), new Vector3(0f, 2.98f, -2.49f), new Vector3(0.025f, 0.3f, 0.5f), false);
-            Part(boat, "Faixa da bandeira", Mat("MarMostarda", SeaColors["MarMostarda"]), new Vector3(0f, 2.98f, -2.5f), new Vector3(0.03f, 0.09f, 0.44f), false);
+            var pano = Child(boat, "Pano da popa"); pano.localPosition = new Vector3(0f, 2.98f, -2.24f);
+            var flag = pano.gameObject.AddComponent<Pennant>(); flag.hinge = Vector3.zero; flag.axis = Vector3.up; flag.rest = 0f; flag.swing = 11f;
+            var solto = Child(pano, "Bandeira solta");
+            Part(solto, "Tecido", Mat("MarVinho", SeaColors["MarVinho"]), new Vector3(0f, 0f, -0.25f), new Vector3(0.025f, 0.3f, 0.5f), false);
+            Part(solto, "Faixa", Mat("MarMostarda", SeaColors["MarMostarda"]), new Vector3(0f, 0f, -0.26f), new Vector3(0.03f, 0.09f, 0.44f), false);
 
             // cordas: a malha nasce no poste e o Ferry aponta a outra ponta pro cunho do barco
             spot.cleats = new[] { new Vector3(-0.82f, 0.73f, -2.3f), new Vector3(-0.44f, 1.0f, 2.2f) };

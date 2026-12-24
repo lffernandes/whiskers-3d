@@ -182,6 +182,8 @@ Shader "Whiskers/Toon"
 
             float4 _Pushers[8];      // global (GrassField): xyz = pes de quem passa (Izzy, gatos), w = raio
             float _PusherCount;
+            float4 _Vento;          // global (Wind): x relogio, z forca nas copas, w ligado
+            half4 _LuzGente;        // global (GameTime): luz minima dos personagens a noite
 
             Varyings vert(Attributes v)
             {
@@ -198,10 +200,12 @@ Shader "Whiskers/Toon"
                     float3 ws = TransformObjectToWorld(v.positionOS.xyz);
                     float hgt = max(0.0, ws.y);
                     float ph = dot(ws.xz, float2(0.13, 0.19));
-                    float t = _Time.y;
+                    float gust = _Vento.w > 0.5 ? _Vento.z : 1.0;
+                    float t = _Vento.w > 0.5 ? _Vento.x : _Time.y;
                     float bend = hgt * hgt / 16.0;
-                    float3 off = float3(sin(t * 0.9 + ph) + 0.4 * sin(t * 2.1 + ph * 1.7), 0, 0.6 * cos(t * 0.7 + ph * 1.3)) * 0.07 * bend;
-                    off += sin(t * 4.5 + dot(ws, float3(3.1, 2.3, 2.7))) * 0.018 * v.color.a * saturate(hgt / 0.6) * float3(1, 0.5, 1);
+                    float3 off = float3(sin(t * 0.9 + ph) + 0.4 * sin(t * 2.1 + ph * 1.7), 0, 0.6 * cos(t * 0.7 + ph * 1.3)) * 0.07 * bend * gust;
+                    off.xz += float2(0.928, 0.371) * max(0.0, gust - 1.0) * 0.045 * bend;   // na rajada a copa tambem cede pro lado do vento
+                    off += sin(t * 4.5 + dot(ws, float3(3.1, 2.3, 2.7))) * 0.018 * v.color.a * saturate(hgt / 0.6) * float3(1, 0.5, 1) * gust;
                     // moita e flor abrem quando a Izzy ou um gato passa (igual a grama); so perto do chao e so folha (alfa 1)
                     float low = saturate((1.6 - ws.y) / 0.6) * v.color.a * saturate(hgt / 0.35);
                     for (int k = 0; k < 8; k++)
@@ -373,6 +377,9 @@ Shader "Whiskers/Toon"
                     color += albedo * l.color * a * band;
                 LIGHT_LOOP_END
                 #endif
+
+                // noite: quem importa nunca some. So personagem (_WcAmount 0); o volume continua, mais claro de frente pra camera
+                if (_WcAmount < 0.01h) color = max(color, albedo * _LuzGente.rgb * (0.62h + 0.38h * saturate(dot(N, V))));
 
                 if (wc > 0.001h) color = WcFinish(color, i.paintPos, lit, wc);
                 color = MixFog(color, i.fog);

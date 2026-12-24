@@ -37,6 +37,7 @@ Shader "Whiskers/Grass"
 
         float4 _Pushers[8];    // global (GrassField): xyz = pes de quem passa (Izzy, gatos), w = raio
         float _PusherCount;
+        float4 _Vento;         // global (Wind): x relogio, y forca, w ligado
 
         struct Attributes
         {
@@ -49,11 +50,12 @@ Shader "Whiskers/Grass"
         float3 Sway(float3 ws, float h, float3 origin)
         {
             float bend = h * h;
-            float t = _Time.y * _WindSpeed;
+            float gust = _Vento.w > 0.5 ? _Vento.y : 1.0;
+            float t = (_Vento.w > 0.5 ? _Vento.x : _Time.y) * _WindSpeed;
             float2 dir = normalize(_WindDir.xz);
             float wave = sin(t * 0.8 - dot(origin.xz, dir) * 0.35) * 0.5 + 0.5;
             float flutter = sin(t * 3.1 + origin.x * 1.7 + origin.z * 1.3) * 0.3;
-            float2 disp = dir * (wave * 0.9 + flutter) * _WindStrength * bend;
+            float2 disp = dir * (wave * 0.9 + flutter) * _WindStrength * gust * bend;
             // Izzy e os gatos abrem a grama ao passar
             for (int k = 0; k < 8; k++)
             {
