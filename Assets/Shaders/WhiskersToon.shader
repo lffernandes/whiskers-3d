@@ -27,7 +27,6 @@ Shader "Whiskers/Toon"
         [Toggle(_ALPHATEST_ON)] _AlphaClip ("Recortar pelo alfa (raminhos de folha)", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Lados", Float) = 2
         _Fade ("Sumir (interiores)", Range(0, 1)) = 0
-        _Cut ("Recorte em volta da Izzy", Range(0, 1)) = 0
         _See ("Ver atraves (arvores)", Range(0, 1)) = 0
         [HideInInspector] _SrcBlend ("", Float) = 1
         [HideInInspector] _DstBlend ("", Float) = 0
@@ -272,7 +271,7 @@ Shader "Whiskers/Toon"
             half4 frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-                WhiskersCut(i.positionCS, _Fade, _Cut);
+                WhiskersCut(i.positionCS, _Fade);
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
                 #if defined(_ALPHATEST_ON)
                 clip(tex.a - _Cutoff);
@@ -411,7 +410,7 @@ Shader "Whiskers/Toon"
             {
                 clip(_OutlineWidth - 1e-5);
                 clip(0.001h - _See);   // sem contorno no que esta translucido
-                WhiskersCut(i.positionCS, _Fade, _Cut);
+                WhiskersCut(i.positionCS, _Fade);
                 return half4(MixFog(WcOutline(_OutlineColor.rgb, _BaseColor.rgb, (half)_Watercolor * _WcAmount), i.fog), 1);
             }
             ENDHLSL
@@ -445,7 +444,7 @@ Shader "Whiskers/Toon"
             #pragma shader_feature_local _ALPHATEST_ON
             #include "ToonInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
-            half CutFragment(Varyings i) : SV_TARGET { WhiskersCut(i.positionCS, _Fade, _Cut); return DepthOnlyFragment(i); }
+            half CutFragment(Varyings i) : SV_TARGET { WhiskersCut(i.positionCS, _Fade); return DepthOnlyFragment(i); }
             ENDHLSL
         }
 

@@ -6,7 +6,8 @@ namespace Whiskers
     // Camera em tres quartos seguindo a Izzy (referencia de genero: Cozy Grove): baixa e perto o bastante
     // pra ver a frente das casas, das arvores e o rosto da Izzy e dos gatos, sem perder o mapa ao redor.
     // Direcao de camera: segue amortecida (independe do fps), olha um pouco pra onde a Izzy anda, respira
-    // quase nada com ela parada. O que tapa a Izzy: casa abre um recorte redondo, arvore e moita ficam translucidas.
+    // quase nada com ela parada. O que tapa a Izzy: casa com interior abre e mostra
+    // os moveis; construcao fechada, arvore e moita ficam translucidas.
     public class TopDownCamera : MonoBehaviour
     {
         public Transform target;
@@ -27,11 +28,9 @@ namespace Whiskers
         public float leadSeconds = 0.35f, leadMax = 1.2f, leadSmooth = 2.5f;
         [Header("Respiracao com a Izzy parada (quase imperceptivel)")]
         public float breathAfter = 2f, breathMeters = 0.035f, breathDegrees = 0.12f;
-        [Header("Oclusao: recorte na casa, arvore e moita translucidas")]
+        [Header("Oclusao: quanto se ve atraves do que tapa a Izzy")]
         [Range(0, 1)] public float treeSee = 0.7f;
         public float treeSpeed = 4f;
-        public float cutRadius = 2.3f;
-        public float cutSpeed = 2.5f;
 
         Camera cam;
         float baseFov, still, breath;
@@ -45,8 +44,15 @@ namespace Whiskers
             CollectOccluders();
         }
 
-        // Desligada (Ver, modo foto): fecha na hora o recorte, senao fica congelado assim.
-        void OnDisable() { foreach (var o in occluders) SetCut(o, 0f); }
+        // Desligada (Ver, modo foto): volta tudo ao normal na hora, senao fica congelado assim.
+        void OnDisable()
+        {
+            foreach (var o in occluders)
+            {
+                SetSee(o, 0f);
+                if (o.house != null && o.house.Interior != null) o.house.Interior.Peek = false;
+            }
+        }
 
         void LateUpdate()
         {
@@ -81,12 +87,12 @@ namespace Whiskers
         }
 
         // ---- oclusao ----------------------------------------------------------------------------------
-        // Construcao (HouseShell) abre um recorte, com moveis e enfeites; arvore, moita e poste ficam translucidos.
+        // Casa com interior abre (Interior.Peek) e so a parede do fundo fica translucida; construcao fechada, arvore, moita e poste ficam translucidos.
         // Chao, mar e horizonte ficam de fora pelo tamanho.
         // shortcut: lista fixa feita no Start; objeto criado depois nao entra (recolher quando houver mapa dinamico)
-        sealed class Occluder { public Renderer[] rs; public HouseShell house; public float cut; public Material[] opaque, clear; }
+        sealed class Occluder { public Renderer[] rs; public HouseShell house; public float see; public Material[][] opaque, clear; }
         readonly List<Occluder> occluders = new();
-        static readonly int CutId = Shader.PropertyToID("_Cut"), CutAtId = Shader.PropertyToID("_CutAt"), SeeId = Shader.PropertyToID("_See");
+        static readonly int CutAtId = Shader.PropertyToID("_CutAt"), SeeId = Shader.PropertyToID("_See");
         static readonly Dictionary<Material, Material> Clear = new();
         MaterialPropertyBlock mpb;
 
@@ -94,7 +100,7 @@ namespace Whiskers
         {
             mpb = new MaterialPropertyBlock();
             foreach (var h in FindObjectsByType<HouseShell>(FindObjectsInactive.Exclude))
-                occluders.Add(new Occluder { house = h, rs = System.Array.FindAll(h.GetComponentsInChildren<Renderer>(true), r => r is not ParticleSystemRenderer) });
+                occluders.Add(new Occluder { house = h, rs = h.Interior == null ? h.Body() : null });   // aberta: as paredes do fundo, depois do Start do Interior
             foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude))
             {
                 var b = r.bounds;
@@ -107,37 +113,46 @@ namespace Whiskers
             }
         }
 
-        void SetCut(Occluder o, float cut)
+        void SetSee(Occluder o, float see)
         {
-            if (Mathf.Approximately(o.cut, cut)) return;
-            o.cut = cut;
-            float eased = cut * cut * (3f - 2f * cut);
-            if (o.house == null)
+            if (Mathf.Approximately(o.see, see)) return;
+            o.see = see;
+            float eased = see * see * (3f - 2f * see);   // a sombra fica: ela sumindo chamava mais atencao que a arvore
+            o.opaque ??= System.Array.ConvertAll(o.rs, r => r != null ? r.sharedMaterials : null);   // arvore: tronco + folhas, todos somem juntos
+            o.clear ??= System.Array.ConvertAll(o.opaque, ms => ms != null ? System.Array.ConvertAll(ms, ClearOf) : null);
+            for (int i = 0; i < o.rs.Length; i++)
             {
-                var r = o.rs[0];
-                if (r == null) return;
-                o.opaque ??= r.sharedMaterials;   // arvore: tronco + folhas, todos somem juntos
-                o.clear ??= System.Array.ConvertAll(o.opaque, ClearOf);
-                r.sharedMaterials = cut > 0f ? o.clear : o.opaque;
+                var r = o.rs[i];
+                if (r == null) continue;
+                r.sharedMaterials = see > 0f ? o.clear[i] : o.opaque[i];
                 r.GetPropertyBlock(mpb);
                 mpb.SetFloat(SeeId, eased);
                 r.SetPropertyBlock(mpb);
-                return;   // a sombra fica: ela sumindo chamava mais atencao que a arvore
             }
+        }
+
+        // Profundidade da construcao inteira antes da cor: so a face mais perto da camera se mistura com o fundo.
+        public Shader veilShader;   // ligado na cena: achado so pelo nome, ficaria fora do jogo gerado
+        Material veil;
+        void Veil(Occluder o)
+        {
+            if (veil == null) veil = new Material(veilShader);
+            var rp = new RenderParams(veil);
             foreach (var r in o.rs)
             {
-                if (r == null) continue;   // saindo do Play a cena some antes
-                r.GetPropertyBlock(mpb);
-                mpb.SetFloat(CutId, eased);
-                r.SetPropertyBlock(mpb);
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || !r.TryGetComponent<MeshFilter>(out var mf)) continue;
+                bool batch = r.isPartOfStaticBatch;   // no lote a malha ja esta em coordenadas do mundo
+                int first = batch ? ((MeshRenderer)r).subMeshStartIndex : 0;
+                for (int i = 0; i < r.sharedMaterials.Length; i++)
+                    Graphics.RenderMesh(rp, mf.sharedMesh, first + i, batch ? Matrix4x4.identity : r.localToWorldMatrix);
             }
         }
 
         static Material ClearOf(Material m)
         {
-            if (m == null || m.shader.name != "Whiskers/Toon") return m;
+            if (m == null || m.shader.name is not ("Whiskers/Toon" or "Whiskers/Sign")) return m;
             if (Clear.TryGetValue(m, out var t) && t != null) return t;
-            t = new Material(m) { name = m.name + " (translucido)", renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent };
+            t = new Material(m) { name = m.name + " (translucido)", renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + (m.shader.name == "Whiskers/Sign" ? 60 : 50) };   // depois do Veil; a letra depois da placa
             t.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
             t.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             t.SetFloat("_ZWrite", 1f);   // com profundidade: uma folha nao aparece por tras da outra
@@ -148,13 +163,18 @@ namespace Whiskers
         {
             var eye = transform.position;
             var feet = target.position;
-            Shader.SetGlobalVector(CutAtId, new Vector4(feet.x, feet.y + 0.85f, feet.z, cutRadius));
+            Shader.SetGlobalVector(CutAtId, new Vector4(feet.x, feet.y + 0.85f, feet.z, 0f));
             var ray = new Ray(eye, feet + Vector3.up * lookHeight - eye);
             float len = Vector3.Distance(eye, feet + Vector3.up * lookHeight) - 0.6f;
             foreach (var o in occluders)
             {
                 bool hides;
-                if (o.house != null) hides = o.house.Hides(eye, feet);
+                if (o.house != null)
+                {
+                    hides = o.house.Hides(eye, feet);
+                    var room = o.house.Interior;
+                    if (room != null) { room.Peek = hides; o.rs ??= room.BackWalls; }
+                }
                 else
                 {
                     if (o.rs[0] == null || !o.rs[0].enabled) continue;
@@ -162,7 +182,8 @@ namespace Whiskers
                     b.Expand(new Vector3(0.6f, 0f, 0.6f));   // um pouco de folga: o corpo inteiro dela, nao so o raio
                     hides = b.IntersectRay(ray, out float d) && d < len;
                 }
-                SetCut(o, Mathf.MoveTowards(o.cut, hides ? o.house != null ? 1f : treeSee : 0f, (o.house != null ? cutSpeed : treeSpeed) * dt));
+                SetSee(o, Mathf.MoveTowards(o.see, hides ? treeSee : 0f, treeSpeed * dt));
+                if (o.house != null && o.see > 0f) Veil(o);
             }
         }
     }

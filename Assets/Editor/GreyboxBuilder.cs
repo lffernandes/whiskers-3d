@@ -159,6 +159,7 @@ namespace Whiskers.EditorTools
             cam.backgroundColor = HexColor("#BFE3E8");
             camGo.AddComponent<AudioListener>();
             var follow = camGo.AddComponent<TopDownCamera>();
+            follow.veilShader = Shader.Find("Whiskers/Veil");
             follow.target = izzy.transform;
             follow.horizonZone = horizonZone;
             follow.horizonYaw = Mathf.Atan2(pierDir.x, pierDir.z) * Mathf.Rad2Deg;

@@ -23,5 +23,17 @@ namespace Whiskers.Tests
             }
             finally { Object.DestroyImmediate(go); }
         }
+
+        [Test]
+        public void SoAConstrucaoFicaTranslucida()
+        {
+            var go = new GameObject("casa"); var h = go.AddComponent<HouseShell>();
+            h.shell = new Bounds(new Vector3(0f, 2f, 0f), new Vector3(6f, 4f, 6f));
+            void Peca(string n, Vector3 at) { var p = GameObject.CreatePrimitive(PrimitiveType.Cube); p.name = n; p.transform.SetParent(go.transform, false); p.transform.localPosition = at; }
+            Peca("Parede", new Vector3(0f, 1.5f, 3f)); Peca("Toldo", new Vector3(0f, 2.4f, -3.5f)); Peca("Chamine", new Vector3(1f, 5f, 0f));
+            Peca("Cerca", new Vector3(0f, 0.4f, -5f)); Peca("Caixote", new Vector3(2f, 0.3f, -3.6f));
+            try { CollectionAssert.AreEquivalent(new[] { "Parede", "Toldo", "Chamine" }, System.Array.ConvertAll(h.Body(), r => r.name)); }
+            finally { Object.DestroyImmediate(go); }
+        }
     }
 }

@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 namespace Whiskers
 {
     // Construcao com interior aberto (mercado, pet shop, casa dos vizinhos), sem cena nova.
-    // De fora a casa e sempre solida; se tapa a Izzy, quem abre o recorte em volta dela e a TopDownCamera.
+    // De fora a casa e solida; se ela tapa a Izzy (Peek, dito pela TopDownCamera), abre igual e mostra os moveis.
     // Izzy dentro: o telhado e as paredes entre a camera e o interior se abrem a partir dela (continuam bloqueando a passagem).
     // Qual parede some depende da posicao da camera, nao de onde fica a porta.
     // Com andar de cima (floorY > 0, casa da Izzy): embaixo, some tudo que esta acima dela; em cima, o terreo fica
@@ -45,6 +45,10 @@ namespace Whiskers
         bool inside, up;
 
         public bool IzzyInside => inside;
+        /// <summary>Izzy escondida atras: abre como se ela estivesse no terreo.</summary>
+        public bool Peek { get; set; }
+        /// <summary>O que sobra em pe com a casa aberta: paredes do fundo do terreo e o quadro pendurado nelas.</summary>
+        public Renderer[] BackWalls => back.rs.Concat(GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("Quadro"))).ToArray();
         /// <summary>Andar da Izzy: 0 terreo, 1 de cima.</summary>
         public int Floor => up ? 1 : 0;
 
@@ -93,13 +97,14 @@ namespace Whiskers
             bool near = !now && nearArea.Contains(p);
             if (now && !inside && !string.IsNullOrEmpty(displayName)) Ui.Banner(displayName.StartsWith("Casa") ? "home" : "storefront", displayName);
             inside = now;
+            bool open = inside || Peek;
 
-            if (floorY > 0f) TwoFloors(transform.InverseTransformPoint(izzy.position).y, near);
+            if (floorY > 0f) TwoFloors(transform.InverseTransformPoint(izzy.position).y, near, open);
             else
             {
-                Fade(top, inside ? 1f : 0f);
-                Fade(front, inside ? 1f : 0f);
-                SetLit(inside || near);
+                Fade(top, open ? 1f : 0f);
+                Fade(front, open ? 1f : 0f);
+                SetLit(open || near);
             }
             Calm(back, front.fade > 0.5f);
             foreach (var g in offInside) FadeDecor(g);
@@ -108,18 +113,18 @@ namespace Whiskers
         }
 
         // ---------- dois andares ----------
-        void TwoFloors(float y, bool near)
+        void TwoFloors(float y, bool near, bool open)
         {
             // troca no meio da escada, com folga: parada num degrau ela nao fica alternando
             up = inside && y > floorY * (up ? 0.4f : 0.6f);
-            Fade(top, inside ? 1f : 0f);
-            Fade(upFront, inside ? 1f : 0f);
-            Fade(upBack, inside && !up ? 1f : 0f);
-            Fade(slab, inside && !up ? 1f : 0f);
-            Fade(front, inside && !up ? 1f : 0f);
+            Fade(top, open ? 1f : 0f);
+            Fade(upFront, open ? 1f : 0f);
+            Fade(upBack, open && !up ? 1f : 0f);
+            Fade(slab, open && !up ? 1f : 0f);
+            Fade(front, open && !up ? 1f : 0f);
             Calm(upBack, up && upFront.fade > 0.5f);
             Hide(upStuff, !up || slab.fade > 0.5f);
-            SetLit(inside || near);
+            SetLit(open || near);
         }
 
         static void Hide(Renderer[] rs, bool off)
