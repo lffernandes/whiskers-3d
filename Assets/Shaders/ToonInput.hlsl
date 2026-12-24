@@ -25,6 +25,7 @@ CBUFFER_START(UnityPerMaterial)
     half4 _OutlineColor;
     float _OutlineWidth;
     half _Fade;   // 0 = inteiro, 1 = invisivel (WhiskersCut.hlsl)
+    half _See;    // arvore e moita na frente da Izzy: quanto deixa ver atraves (com o material transparente)
     half _Cut;    // recorte em volta da Izzy: 0 fechado, 1 aberto
     float _DetailScale;      // repeticoes por metro (0,5 = textura cobre 2 m)
     half _DetailStrength;    // quanto a textura muda a cor do material

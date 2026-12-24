@@ -56,6 +56,7 @@ Material:
     - _DetailScale: 0.5
     - _DetailStrength: 1
     - _DetailSwap: 0
+    - _DstBlend: 0
     - _Fade: 0
     - _Hair: 0
     - _HairSpecCut: 0.88
@@ -68,10 +69,13 @@ Material:
     - _RimStrength: 0.25
     - _SandBlend: 0
     - _SandScale: 0.5
+    - _See: 0
+    - _SrcBlend: 1
     - _VertexColor: 0
     - _WcAmount: 1
     - _Wind: 0
     - _WorldDetail: 0
+    - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 0.3372549, g: 0.3882353, b: 0.43529412, a: 1}
     - _HairShadow: {r: 0.62, g: 0.41999996, b: 0.62, a: 1}

@@ -28,6 +28,10 @@ Shader "Whiskers/Toon"
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Lados", Float) = 2
         _Fade ("Sumir (interiores)", Range(0, 1)) = 0
         _Cut ("Recorte em volta da Izzy", Range(0, 1)) = 0
+        _See ("Ver atraves (arvores)", Range(0, 1)) = 0
+        [HideInInspector] _SrcBlend ("", Float) = 1
+        [HideInInspector] _DstBlend ("", Float) = 0
+        [HideInInspector] _ZWrite ("", Float) = 1
         [Header(Detalhe no mundo (ambiente))]
         [Toggle(_WORLD_DETAIL)] _WorldDetail ("Textura pelo mundo", Float) = 0
         [NoScaleOffset] _DetailMap ("Detalhe (0.5 = neutro)", 2D) = "grey" {}
@@ -60,6 +64,8 @@ Shader "Whiskers/Toon"
         {
             Name "ToonForward"
             Tags { "LightMode" = "UniversalForward" }
+            Blend [_SrcBlend] [_DstBlend]
+            ZWrite [_ZWrite]
             Cull [_Cull]
 
             HLSLPROGRAM
@@ -363,7 +369,7 @@ Shader "Whiskers/Toon"
 
                 if (wc > 0.001h) color = WcFinish(color, i.positionWS, lit, wc);
                 color = MixFog(color, i.fog);
-                return half4(color, 1.0h);
+                return half4(color, 1.0h - _See);
             }
             ENDHLSL
         }
@@ -404,6 +410,7 @@ Shader "Whiskers/Toon"
             half4 frag(Varyings i) : SV_Target
             {
                 clip(_OutlineWidth - 1e-5);
+                clip(0.001h - _See);   // sem contorno no que esta translucido
                 WhiskersCut(i.positionCS, _Fade, _Cut);
                 return half4(MixFog(WcOutline(_OutlineColor.rgb, _BaseColor.rgb, (half)_Watercolor * _WcAmount), i.fog), 1);
             }

@@ -70,6 +70,7 @@ Material:
     - _RimStrength: 0.25
     - _SandBlend: 0
     - _SandScale: 0.5
+    - _See: 0
     - _SrcBlend: 1
     - _VertexColor: 0
     - _WcAmount: 1

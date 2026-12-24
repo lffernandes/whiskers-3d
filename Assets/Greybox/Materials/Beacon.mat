@@ -136,6 +136,7 @@ Material:
     - _RimStrength: 0.25
     - _SandBlend: 0
     - _SandScale: 0.5
+    - _See: 0
     - _Smoothness: 0.15
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1

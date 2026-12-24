@@ -300,7 +300,7 @@ namespace Whiskers.EditorTools
             var luz = house.Find("Janelas");
             Part(luz, "Brilho", MatUnlit("Glow", "#FFD58A"), new Vector3(1.05f, 2.08f, z - 0.17f), new Vector3(0.16f, 0.21f, 0.16f), false).GetComponent<Renderer>().enabled = false;
 
-            Part(deco, "Capacho", Mat("Capacho", "#A8785A"), new Vector3(0f, 0.02f, z - 0.4f), new Vector3(1.05f, 0.03f, 0.55f), false);   // porta em que ela entra tem capacho
+            Doormat(house, 0f);
             // vasos de barro dos dois lados da porta
             foreach (float sx in new[] { -1f, 1f })
             {
@@ -517,7 +517,8 @@ namespace Whiskers.EditorTools
             var stages = new List<GameObject>();
             var jardim = new GameObject("Evolucao 1 - Jardim").transform;
             jardim.SetParent(house, false);
-            for (int i = 0; i < 6; i++) FlowerPatchLocal(jardim, new Vector3(-2.6f + i * 1.05f, 0f, -D / 2 - 0.35f), i);
+            // atras do muro, tres de cada lado: em linha na parede, dois nasciam em cima do capacho e tapavam a porta
+            for (int i = 0; i < 6; i++) FlowerPatchLocal(jardim, new Vector3((i < 3 ? -1f : 1f) * (1.65f + i % 3 * 0.95f), 0f, -D / 2 - 1.17f), i);
             stages.Add(jardim.gameObject);
             var luzes = new GameObject("Evolucao 2 - Luzinhas").transform;
             luzes.SetParent(house, false);
@@ -529,6 +530,7 @@ namespace Whiskers.EditorTools
             varanda.SetParent(house, false);
             var madeira = Mat("Cerca", "#F3EBDD");
             Part(varanda, "Deck", Mat("FloorWood", "#C99B6D"), new Vector3(0f, 0.08f, -D / 2 - 0.7f), new Vector3(W, 0.16f, 1.2f));
+            Doormat(varanda, 0.16f);   // o deck cobre o do chao
             Part(varanda, "Banco", Mat("Banco", "#A9714B"), new Vector3(2.1f, 0.3f, -D / 2 - 0.45f), new Vector3(1.3f, 0.1f, 0.4f), false);
             var toldo = Part(varanda, "Toldo", madeira, new Vector3(0f, 2.5f, -D / 2 - 0.45f), new Vector3(1.9f, 0.1f, 0.85f), false);   // so em cima da porta: a placa fica a vista
             stages.Add(varanda.gameObject);

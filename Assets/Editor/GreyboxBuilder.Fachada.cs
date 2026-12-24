@@ -249,7 +249,7 @@ namespace Whiskers.EditorTools
         static void Welcome(Transform root, bool home, List<GameObject> walls)
         {
             const float z = -D / 2; var ferro = Mat("Pole", "#4A4550"); float lx = home ? 1.05f : 0.98f, ly = home ? 2.05f : 2.2f;
-            Part(root, "Capacho", Mat("Capacho", "#A8785A"), new Vector3(0f, home ? 0.02f : 0.125f, z - 0.42f), new Vector3(1.05f, 0.03f, 0.55f), false);
+            Doormat(root, home ? 0f : 0.12f);
             walls.Add(Part(root, "Lampiao", ferro, new Vector3(lx, ly + 0.15f, z - 0.12f), new Vector3(0.17f, 0.04f, 0.2f), false));
             walls.Add(Part(root, "Lampiao", ferro, new Vector3(lx, ly - 0.14f, z - 0.12f), new Vector3(0.15f, 0.03f, 0.17f), false));
             walls.Add(Part(root, "Lampada", MatUnlit("GlowDia", "#FFE3A6"), new Vector3(lx, ly, z - 0.12f), new Vector3(0.12f, 0.25f, 0.13f), false));
@@ -265,6 +265,12 @@ namespace Whiskers.EditorTools
                     leg.transform.localRotation = Quaternion.Euler(back * -32f, 0f, 0f);
                 }
             var box = s.gameObject.AddComponent<BoxCollider>(); box.center = new Vector3(0f, -0.4f, 0.2f); box.size = new Vector3(2.3f, 1.9f, 0.7f);
+        }
+        // ground: altura do piso. O caminho de pedra fica a 3,5 cm do chao: o tapete passa dele, senao os dois disputam a mesma face.
+        static void Doormat(Transform p, float ground)
+        {
+            float y = Mathf.Max(ground, 0.035f);
+            Part(p, "Capacho", Mat("Capacho", "#A8785A"), new Vector3(0f, y + 0.02f, -D / 2 - 0.44f), new Vector3(1.05f, 0.05f, 0.55f), false);
         }
         static void ClosedSign(Transform root)
         {

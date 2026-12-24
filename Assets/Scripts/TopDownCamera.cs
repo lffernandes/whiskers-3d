@@ -6,7 +6,7 @@ namespace Whiskers
     // Camera em tres quartos seguindo a Izzy (referencia de genero: Cozy Grove): baixa e perto o bastante
     // pra ver a frente das casas, das arvores e o rosto da Izzy e dos gatos, sem perder o mapa ao redor.
     // Direcao de camera: segue amortecida (independe do fps), olha um pouco pra onde a Izzy anda, respira
-    // quase nada com ela parada e abre um recorte redondo no que fica entre a camera e ela.
+    // quase nada com ela parada. O que tapa a Izzy: casa abre um recorte redondo, arvore e moita ficam translucidas.
     public class TopDownCamera : MonoBehaviour
     {
         public Transform target;
@@ -27,9 +27,11 @@ namespace Whiskers
         public float leadSeconds = 0.35f, leadMax = 1.2f, leadSmooth = 2.5f;
         [Header("Respiracao com a Izzy parada (quase imperceptivel)")]
         public float breathAfter = 2f, breathMeters = 0.035f, breathDegrees = 0.12f;
-        [Header("Oclusao: recorte em volta da Izzy na casa ou arvore que a tapa")]
+        [Header("Oclusao: recorte na casa, arvore e moita translucidas")]
+        [Range(0, 1)] public float treeSee = 0.7f;
+        public float treeSpeed = 4f;
         public float cutRadius = 2.3f;
-        public float cutSpeed = 4.5f;
+        public float cutSpeed = 2.5f;
 
         Camera cam;
         float baseFov, still, breath;
@@ -79,12 +81,13 @@ namespace Whiskers
         }
 
         // ---- oclusao ----------------------------------------------------------------------------------
-        // Construcao (HouseShell) abre inteira, com moveis e enfeites; arvore abre sozinha. Poste e haste fina nao
-        // tapam nada, e chao, mar e horizonte ficam de fora pelo tamanho.
+        // Construcao (HouseShell) abre um recorte, com moveis e enfeites; arvore, moita e poste ficam translucidos.
+        // Chao, mar e horizonte ficam de fora pelo tamanho.
         // shortcut: lista fixa feita no Start; objeto criado depois nao entra (recolher quando houver mapa dinamico)
-        sealed class Occluder { public Renderer[] rs; public HouseShell house; public float cut; }
+        sealed class Occluder { public Renderer[] rs; public HouseShell house; public float cut; public Material[] opaque, clear; }
         readonly List<Occluder> occluders = new();
-        static readonly int CutId = Shader.PropertyToID("_Cut"), CutAtId = Shader.PropertyToID("_CutAt");
+        static readonly int CutId = Shader.PropertyToID("_Cut"), CutAtId = Shader.PropertyToID("_CutAt"), SeeId = Shader.PropertyToID("_See");
+        static readonly Dictionary<Material, Material> Clear = new();
         MaterialPropertyBlock mpb;
 
         void CollectOccluders()
@@ -96,7 +99,7 @@ namespace Whiskers
             {
                 var b = r.bounds;
                 if (r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue;   // so sombra, nao tapa nada
-                if (b.size.y < 1.6f || b.size.x > 25f || b.size.z > 25f || Mathf.Max(b.size.x, b.size.z) < 0.8f) continue;
+                if (b.size.y < 1.6f || b.size.x > 25f || b.size.z > 25f) continue;
                 if (System.Array.TrueForAll(r.sharedMaterials, m => m == null || m.shader.name != "Whiskers/Toon")) continue;
                 if (r.GetComponentInParent<HouseShell>() != null || r.GetComponentInParent<Izzy>() != null) continue;
                 if (r.GetComponentInParent<HouseCat>() != null || r.GetComponentInParent<StreetCat>() != null) continue;
@@ -108,13 +111,37 @@ namespace Whiskers
         {
             if (Mathf.Approximately(o.cut, cut)) return;
             o.cut = cut;
+            float eased = cut * cut * (3f - 2f * cut);
+            if (o.house == null)
+            {
+                var r = o.rs[0];
+                if (r == null) return;
+                o.opaque ??= r.sharedMaterials;   // arvore: tronco + folhas, todos somem juntos
+                o.clear ??= System.Array.ConvertAll(o.opaque, ClearOf);
+                r.sharedMaterials = cut > 0f ? o.clear : o.opaque;
+                r.GetPropertyBlock(mpb);
+                mpb.SetFloat(SeeId, eased);
+                r.SetPropertyBlock(mpb);
+                return;   // a sombra fica: ela sumindo chamava mais atencao que a arvore
+            }
             foreach (var r in o.rs)
             {
                 if (r == null) continue;   // saindo do Play a cena some antes
                 r.GetPropertyBlock(mpb);
-                mpb.SetFloat(CutId, cut * cut * (3f - 2f * cut));
+                mpb.SetFloat(CutId, eased);
                 r.SetPropertyBlock(mpb);
             }
+        }
+
+        static Material ClearOf(Material m)
+        {
+            if (m == null || m.shader.name != "Whiskers/Toon") return m;
+            if (Clear.TryGetValue(m, out var t) && t != null) return t;
+            t = new Material(m) { name = m.name + " (translucido)", renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent };
+            t.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            t.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            t.SetFloat("_ZWrite", 1f);   // com profundidade: uma folha nao aparece por tras da outra
+            return Clear[m] = t;
         }
 
         void UpdateOcclusion(float dt)
@@ -135,7 +162,7 @@ namespace Whiskers
                     b.Expand(new Vector3(0.6f, 0f, 0.6f));   // um pouco de folga: o corpo inteiro dela, nao so o raio
                     hides = b.IntersectRay(ray, out float d) && d < len;
                 }
-                SetCut(o, Mathf.MoveTowards(o.cut, hides ? 1f : 0f, cutSpeed * dt));
+                SetCut(o, Mathf.MoveTowards(o.cut, hides ? o.house != null ? 1f : treeSee : 0f, (o.house != null ? cutSpeed : treeSpeed) * dt));
             }
         }
     }

@@ -50,6 +50,6 @@ A casa da Izzy segue a mesma regra, com a arandela dela no lugar do lampião. Pr
 
 ## O que sai da frente da Izzy
 
-- De fora, a casa é sempre sólida. Se ela tapa a Izzy, abre um recorte redondo em volta dela (`HouseShell` + `TopDownCamera`, raio 2,3 m). Vale para casa aberta, casa fechada e árvore.
-- Com ela dentro, telhado e paredes do lado da câmera se desfazem em manchas (`Interior`).
-- Nada fica meio transparente. O corte é por pixel, em `WhiskersCut.hlsl`. Material usado em construção precisa de um shader com `_Fade` e `_Cut` (Toon, Glow ou Sign).
+- De fora, a casa é sempre sólida. Se ela tapa a Izzy, abre um recorte redondo em volta dela (`HouseShell` + `TopDownCamera`, raio 2,3 m). Vale para casa aberta e fechada.
+- Com ela dentro, telhado e paredes do lado da câmera se abrem com a mesma borda enevoada, crescendo a partir dela em pouco mais de meio segundo (`Interior`).
+- Árvore, moita e poste ficam translúcidos (70%), do jeito que o usuário aprovou. Casa nunca fica meio transparente. O corte é por pixel, em `WhiskersCut.hlsl`. Material usado em construção precisa de um shader com `_Fade` e `_Cut` (Toon, Glow ou Sign).

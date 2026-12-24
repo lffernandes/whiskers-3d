@@ -47,7 +47,7 @@ namespace Whiskers.EditorTools
                 float cut = n.StartsWith("Parede") ? T : 0f;
                 var f = Part(house, "Forro", sala, c + inward * (T / 2 + 0.012f), new Vector3(inward.x != 0 ? 0.024f : s.x - cut, s.y, inward.z != 0 ? 0.024f : s.z - cut), false); walls.Add(f);
                 if (c.y > Ceiling * 0.75f) return;
-                var rp = Part(house, "Rodape", branco, new Vector3(c.x, 0.13f, c.z) + inward * 0.02f, new Vector3(s.x + 0.02f, 0.26f, s.z + 0.02f), false);
+                var rp = Part(house, "Rodape", branco, new Vector3(c.x, 0.13f, c.z) + inward * 0.02f, new Vector3(inward.x != 0 ? s.x + 0.02f : s.x - Mathf.Max(cut, 0.02f), 0.26f, inward.z != 0 ? s.z + 0.02f : s.z - Mathf.Max(cut, 0.02f)), false);   // como o forro: a ponta nao sai na fachada
                 rp.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             }
             Wall("Parede_Fundo", new Vector3(0f, Ceiling / 2, zb), new Vector3(W, Ceiling, T), Vector3.back);

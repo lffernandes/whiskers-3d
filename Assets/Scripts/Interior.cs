@@ -7,7 +7,7 @@ namespace Whiskers
 {
     // Construcao com interior aberto (mercado, pet shop, casa dos vizinhos), sem cena nova.
     // De fora a casa e sempre solida; se tapa a Izzy, quem abre o recorte em volta dela e a TopDownCamera.
-    // Izzy dentro: o telhado e as paredes entre a camera e o interior se desfazem (continuam bloqueando a passagem).
+    // Izzy dentro: o telhado e as paredes entre a camera e o interior se abrem a partir dela (continuam bloqueando a passagem).
     // Qual parede some depende da posicao da camera, nao de onde fica a porta.
     // Com andar de cima (floorY > 0, casa da Izzy): embaixo, some tudo que esta acima dela; em cima, o terreo fica
     // inteiro e so abre o andar dela.
@@ -25,7 +25,8 @@ namespace Whiskers
         public float facingCamera = 0.3f;
         public Bounds area;                 // espaco interno, em coordenadas locais da construcao
         public float nearMargin = 2.2f;     // a essa distancia as luzes de dentro acendem
-        public float fadeSpeed = 3f;
+        [Tooltip("Aberturas por segundo: 1,6 = pouco mais de meio segundo.")]
+        public float fadeSpeed = 1.6f;
 
         [Header("Andar de cima (floorY 0 = construcao terrea)")]
         [Tooltip("Altura local do piso de cima.")]
@@ -101,8 +102,9 @@ namespace Whiskers
                 SetLit(inside || near);
             }
             Calm(back, front.fade > 0.5f);
-            foreach (var g in offInside) if (g.activeSelf != front.fade < 0.5f) g.SetActive(front.fade < 0.5f);
-            if (doorSideHidden) foreach (var g in doorDecor) if (g.activeSelf != front.fade < 0.5f) g.SetActive(front.fade < 0.5f);
+            foreach (var g in offInside) FadeDecor(g);
+            if (doorSideHidden) foreach (var g in doorDecor) FadeDecor(g);
+            shownDecor = front.fade;
         }
 
         // ---------- dois andares ----------
@@ -131,6 +133,20 @@ namespace Whiskers
             if (g.noShadow == on) return;
             g.noShadow = on;
             foreach (var r in g.rs) r.shadowCastingMode = on ? ShadowCastingMode.Off : casts[r];
+        }
+
+        // Placa e enfeite da fachada abrem junto com a parede: sumindo depois dela, ficavam no ar.
+        float shownDecor;
+        void FadeDecor(GameObject g)
+        {
+            if (front.fade == shownDecor) return;
+            if (g.activeSelf != front.fade < 1f) g.SetActive(front.fade < 1f);
+            foreach (var r in g.GetComponentsInChildren<Renderer>(true))
+            {
+                r.GetPropertyBlock(mpb);
+                mpb.SetFloat(FadeId, Eased(front.fade));
+                r.SetPropertyBlock(mpb);
+            }
         }
 
         bool doorSideHidden;
@@ -162,7 +178,7 @@ namespace Whiskers
             Apply(g.rs, Eased(g.fade));
         }
 
-        // Desfaz em manchas (WhiskersCut.hlsl); invisivel nem e desenhado.
+        // A abertura cresce a partir dela (WhiskersCut.hlsl); invisivel nem e desenhado.
         void Apply(Renderer[] rs, float f)
         {
             foreach (var r in rs)
