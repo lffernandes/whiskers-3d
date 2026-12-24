@@ -160,9 +160,11 @@ namespace Whiskers
 
         // Corpo inclina na direcao da aceleracao (pra frente ao arrancar, pra tras ao frear) e, ao parar,
         // passa do ponto e volta (mola amortecida): o follow-through que tira a cara de boneco deslizando.
+        /// <summary>Deitada: quem deita cuida do modelo.</summary>
+        [System.NonSerialized] public bool Lying;
         void Lean(Vector3 acc)
         {
-            if (visual == null) return;
+            if (visual == null || Lying) return;
             float dt = Time.deltaTime;
             var local = transform.InverseTransformDirection(acc);
             var target = new Vector2(Mathf.Clamp(local.z * leanPerAccel, -10f, 10f), Mathf.Clamp(-local.x * leanPerAccel, -8f, 8f));

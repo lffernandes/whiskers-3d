@@ -70,17 +70,30 @@ namespace Whiskers
         public void NextMorning()
         {
             Day++; Current = Period.Manha;
+            Dawn(PhotoMode.Taken, FindAnyObjectByType<Whiskbook>()?.HomeCount ?? 0);
             Turned = true;
             Apply();
             Turned = false;
         }
 
-        public void Write(SaveData d) { d.day = Day; d.period = Current; }
-        public void Read(SaveData d) { Day = d.day; Current = d.period; }
+        /// <summary>Contas do comeco do dia, pro resumo ao acordar (Home).</summary>
+        public int DawnPhotos { get; private set; }
+        public int DawnHome { get; private set; }
+        void Dawn(int photos, int home) { DawnPhotos = photos; DawnHome = home; }
+
+        public void Write(SaveData d) { d.day = Day; d.period = Current; d.dawnDay = Day; d.dawnPhotos = DawnPhotos; d.dawnHome = DawnHome; }
+        public void Read(SaveData d)
+        {
+            Day = d.day; Current = d.period;
+            if (d.dawnDay == d.day) Dawn(d.dawnPhotos, d.dawnHome);
+            else Dawn(d.photosTaken, d.requests.FindAll(r => r.state == Whiskbook.RequestState.Delivered).Count);   // o dia virou na viagem (ou save antigo): conta daqui
+        }
 
         // Interpola a curva do dia na hora atual; roda todo frame.
         void UpdateLight()
         {
+            // personagens legiveis fora do poste: piso de luz fria so neles (WhiskersToon)
+            Shader.SetGlobalColor(LuzGenteId, Current == Period.Noite ? NightPeople : Color.black);
             float t = DayTime;
             int i = 0;
             while (i < Curve.Length - 2 && t > Curve[i + 1].t) i++;
@@ -140,6 +153,8 @@ namespace Whiskers
             Debug.Log($"[GameTime] Dia {Day} - {Current}");
         }
 
+        static readonly Color NightPeople = new(0.30f, 0.32f, 0.42f);   // linear
+        static readonly int LuzGenteId = Shader.PropertyToID("_LuzGente");
         static readonly int SkyHorizonId = Shader.PropertyToID("_SkyHorizon"), SkyTopId = Shader.PropertyToID("_SkyTop"),
                             SkySunDirId = Shader.PropertyToID("_SkySunDir"), SkySunColorId = Shader.PropertyToID("_SkySunColor");
 

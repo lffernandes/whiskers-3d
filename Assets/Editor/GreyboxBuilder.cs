@@ -62,6 +62,7 @@ namespace Whiskers.EditorTools
             home.radius = 1.2f;
             home.promptHeight = 1.1f;
             home.bed = izzyHouse.Find("Andar de cima/Cama base").GetComponent<Collider>();
+            home.pillow = izzyHouse.TransformPoint(new Vector3(-1.0f, Floor2 + 0.6f, 4.72f)); home.feet = izzyHouse.TransformPoint(new Vector3(-1.0f, Floor2 + 0.6f, 3.35f));
 
             var time = new GameObject("GameTime").AddComponent<GameTime>();
             time.sun = sun;
@@ -80,8 +81,8 @@ namespace Whiskers.EditorTools
 
         static void DonaCida(Transform house)
         {
-            // Dona Cida na porta de casa, com farol que acende quando a missao de entrega abre.
-            var cida = Character("Dona Cida", Mat("Owner", "#7FA6C9", 0.012f, painted: false), house.TransformPoint(new Vector3(-1.7f, 0f, -D / 2 - 0.7f)), 0.35f, 1.6f);   // ao lado da porta, sem bloquear a entrada
+            // Dona Cida no portao de casa, do lado de fora da cerca; o fio vermelho se desenrola quando a entrega abre.
+            var cida = Character("Dona Cida", Mat("Owner", "#7FA6C9", 0.012f, painted: false), house.TransformPoint(new Vector3(-1.25f, 0f, -D / 2 - 2.15f)), 0.35f, 1.6f);   // ao lado do portao, sem bloquear a entrada
             cida.transform.rotation = house.rotation * Quaternion.Euler(0f, 180f, 0f);
             // modelo v3 (Art/izzy_v3_build.py, CHAR=cida) no lugar da capsula, mesmo esqueleto e idle da Izzy
             var cidaFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/V3/Cida/Cida_V3.fbx");
@@ -98,14 +99,10 @@ namespace Whiskers.EditorTools
             var tutor = cida.AddComponent<Tutor>();
             tutor.tutorName = "Dona Cida";
             tutor.catName = "Mel";
-            var farol = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            farol.name = "Farol";
-            Object.DestroyImmediate(farol.GetComponent<Collider>());
-            farol.GetComponent<Renderer>().sharedMaterial = Mat("Beacon", "#F2C74D");
-            farol.transform.SetParent(cida.transform, false);
-            farol.transform.localPosition = new Vector3(0f, 5f, 0f);
-            farol.transform.localScale = new Vector3(0.35f, 3f, 0.35f);
-            farol.SetActive(false);
+            var fio = Child(cida.transform, "Fio vermelho"); fio.localPosition = new Vector3(0.62f, 0f, 0.25f);
+            var trilha = fio.gameObject.AddComponent<YarnTrail>();
+            trilha.ball = Ball(fio, "Novelo", Mat("FioVermelho", "#C23A33", painted: false), new Vector3(0f, 0.15f, 0f), 0.3f).transform;
+            trilha.ball.gameObject.SetActive(false);
         }
 
         static Light Sun()

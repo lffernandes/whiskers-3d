@@ -22,6 +22,7 @@ namespace Whiskers
         public int day;
         public GameTime.Period period;
         public string outing;    // cena da saida ativa (vazio = na ilha): continuar o jogo encerra a saida em casa, na mesma hora
+        public int dawnDay, dawnPhotos, dawnHome;   // contas do comeco do dia (GameTime)
         public bool returned;    // acabou de encerrar uma saida: a ilha conta que o periodo passou
         public int money;
         public string quick;
@@ -181,6 +182,7 @@ namespace Whiskers
 
         bool Save(string to)
         {
+            PhotoMode.Flush();   // nenhuma foto citada no arquivo pode faltar
             var d = new SaveData { version = Version };
             GameTime.Instance.Write(d);
             izzy.GetComponent<Inventory>().Write(d);
@@ -250,6 +252,7 @@ namespace Whiskers
             foreach (var c in FindObjectsByType<StreetCat>(FindObjectsInactive.Include)) c.Read(d);
             if (!string.IsNullOrEmpty(d.boxedHouseCat) && CatPartner.InCarrier == null)
                 foreach (var h in FindObjectsByType<HouseCat>()) if (h.name == d.boxedHouseCat) { h.Boxed = true; break; }
+            if (CatPartner.InCarrier == null) izzy.GetComponent<Inventory>().BoxOut();   // fechou no meio da ultima entrega da caixa: ela quebra agora
             Debug.Log($"[Save] Carregado: dia {d.day}, {d.period}");
             return true;
         }

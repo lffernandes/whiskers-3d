@@ -75,6 +75,29 @@ namespace Whiskers
         /// <summary>Ritmo dos clipes (1 = normal): o pulo alto dura mais que o bote.</summary>
         public float Pace { set { if (anim != null) anim.speed = value; } }
 
+        // ---- marco da confianca: pisca devagar e o rabo sobe
+        const float BlinkAt = 0.3f, BlinkFor = 0.5f, TailAt = 1f, TailFor = 1.3f, TailLift = 38f;
+        float trusting = -99f;
+        Transform[] lids; Transform tail;
+        public void Trusting()
+        {
+            trusting = Time.time;
+            if (lids != null || anim == null) return;
+            var bones = anim.GetComponentsInChildren<Transform>();
+            lids = System.Array.FindAll(bones, t => t.name is "eye.L" or "eye.R");
+            tail = System.Array.Find(bones, t => t.name == "Tail_1");
+        }
+
+        void LateUpdate()
+        {
+            float t = Time.time - trusting;
+            if (t > TailAt + TailFor || lids == null) return;
+            float shut = Mathf.Sin(Mathf.Clamp01((t - BlinkAt) / BlinkFor) * Mathf.PI);
+            foreach (var l in lids) { var s = l.localScale; s.y *= 1f - 0.88f * shut; l.localScale = s; }   // o clipe reescreve a escala a cada quadro
+            float up = Mathf.Sin(Mathf.Clamp01((t - TailAt) / TailFor) * Mathf.PI);
+            if (tail != null && up > 0f) tail.RotateAround(tail.position, transform.right, TailLift * up);
+        }
+
         public const string ActionTag = "Acao";
 
         /// <summary>No meio do banho, da brincadeira ou do miado.</summary>

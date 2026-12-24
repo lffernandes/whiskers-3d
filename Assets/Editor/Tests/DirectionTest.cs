@@ -33,5 +33,17 @@ namespace Whiskers.Tests
         }
 
         [Test] public void CameraIgnoraGatoNasCostas() => Assert.AreEqual((0f, 20f), PhotoMode.Aim(Vector3.up, 0f, new[] { Vector3.back }));
+
+        [Test] public void RajadaSobeSeguraEAssentaSemDegrau()
+        {
+            Assert.AreEqual(0f, Wind.Envelope(0f)); Assert.AreEqual(1f, Wind.Envelope(Wind.Rise + Wind.Hold / 2f)); Assert.AreEqual(0f, Wind.Envelope(60f));
+            for (float t = 0f; t < 6f; t += 0.02f) Assert.Less(Mathf.Abs(Wind.Envelope(t + 0.02f) - Wind.Envelope(t)), 0.03f, $"degrau em {t:F2} s");
+        }
+
+        [TestCase(0, null, "Ontem foi um dia tranquilo.")]
+        [TestCase(1, null, "Ontem a Izzy tirou 1 foto.")]
+        [TestCase(3, null, "Ontem a Izzy tirou 3 fotos.")]
+        [TestCase(3, "a Mel", "Ontem a Mel voltou para casa.")]
+        public void ResumoDeOntemContaUmaCoisaSo(int photos, string home, string line) => Assert.AreEqual(line, Home.Recap(photos, home));
     }
 }

@@ -104,7 +104,7 @@ namespace Whiskers
             // Mesma foto duas vezes nao gera pedido/resposta duplicada.
             if (!published.Add(photo.image)) { Notify("Essa foto já foi publicada", "photo_camera"); return; }
             Feed.Add(new Post { author = "Izzy", text = photo.catName != null ? "Achei esse gatinho na rua. É de alguém?" : "Olha que foto :)", image = photo.image, photo = photo.file });
-            Notify("Foto publicada no Whiskbook", "photo_camera");
+            if (Open) { Show("feed"); Celebrate(); } else Notify("Foto publicada no Whiskbook", "photo_camera");
 
             foreach (var req in Requests)
             {
@@ -119,6 +119,59 @@ namespace Whiskers
                 pending.Add((Time.time + replyDelay, req, reply, good));
             }
         }
+
+        /// <summary>Quantos gatos ja voltaram pra casa.</summary>
+        public int HomeCount => Requests.FindAll(r => r.state == RequestState.Delivered).Count;
+        /// <summary>Quem voltou depois de "before" entregas ("a Mel"); nulo = ninguem.</summary>
+        public string HomeSince(int before) => HomeCount > before ? "a " + Requests.FindLast(r => r.state == RequestState.Delivered).catName : null;
+
+        // ---------- publicar: a foto pousa, o fio vermelho costura a borda, a patinha carimba ----------
+        const float LandFor = 0.4f, StitchFor = 0.7f, StampFall = 0.12f, StampSettle = 0.18f;
+        VisualElement dim;
+
+        void Celebrate()
+        {
+            var photo = body.Q(className: "photo");
+            if (photo == null) return;
+            var stitch = Ui.El("layer", photo); stitch.pickingMode = PickingMode.Ignore;
+            var stamp = Ui.El("stamp", photo); Ui.Icon("pets", "", stamp);
+            float sewn = 1f;
+            stitch.generateVisualContent += m => Sew(m, stitch.contentRect, sewn);
+            if (Prefs.Now.reduceMotion) return;
+            float born = Time.unscaledTime;
+            dim.AddToClassList("phone__dim--on");
+            void Step()
+            {
+                float t = Time.unscaledTime - born, land = Ease.Settle(t / LandFor);
+                photo.style.opacity = Mathf.Clamp01(t / 0.15f);
+                photo.style.scale = new Scale(Vector2.one * Mathf.LerpUnclamped(1.3f, 1f, land));
+                photo.style.translate = new Translate(0f, (1f - land) * 120f);
+                float s = Ease.InOut((t - LandFor) / StitchFor);
+                if (s != sewn) { sewn = s; stitch.MarkDirtyRepaint(); }
+                float f = t - LandFor - StitchFor;
+                stamp.style.opacity = f < 0f ? 0f : 1f;
+                stamp.style.scale = new Scale(Vector2.one * (f < StampFall ? Mathf.Lerp(1.9f, 0.88f, f / StampFall) : Mathf.Lerp(0.88f, 1f, Ease.Out((f - StampFall) / StampSettle))));
+                if (f > StampFall + StampSettle) dim.RemoveFromClassList("phone__dim--on");
+            }
+            Step();
+            photo.schedule.Execute(Step).Every(16).Until(() => Time.unscaledTime - born > LandFor + StitchFor + StampFall + StampSettle + 0.1f);
+        }
+
+        // Pontos de costura em volta da foto, ate a fracao k do contorno.
+        static void Sew(MeshGenerationContext m, Rect r, float k)
+        {
+            const float inset = 9f, dash = 13f, gap = 8f;
+            float w = r.width - inset * 2f, h = r.height - inset * 2f, all = 2f * (w + h);
+            Vector2 At(float d) => d < w ? new(inset + d, inset) : (d -= w) < h ? new(inset + w, inset + d) : (d -= h) < w ? new(inset + w - d, inset + h) : new(inset, inset + h - (d - w));
+            var g = m.painter2D;
+            g.strokeColor = new Color(0.76f, 0.227f, 0.2f); g.lineWidth = 4f; g.lineCap = LineCap.Round;
+            for (float d = 0f; d + dash < all * k; d += dash + gap) { g.BeginPath(); g.MoveTo(At(d)); g.LineTo(At(d + dash)); g.Stroke(); }
+        }
+
+        // ---------- a resposta sendo escrita ----------
+        const float ReadsFor = 0.8f;   // s ate ela comecar a digitar
+        string Typing() { foreach (var p in pending) if (Time.time > p.at - replyDelay + ReadsFor) return p.req.tutor; return null; }
+        string shownTyping;
 
         public void Write(SaveData d)
         {
@@ -160,6 +213,7 @@ namespace Whiskers
 
         void Build()
         {
+            dim = Ui.El("layer phone__dim", Ui.Layer("phone")); dim.pickingMode = PickingMode.Ignore;
             phone = Ui.El("phone", Ui.Layer("phone"));
             var screen = Ui.El("phone__screen", phone);
             var status = Ui.El("phone__status", screen);
@@ -190,7 +244,8 @@ namespace Whiskers
                 money.text = $"R$ {wallet.Money}";
             }
             // Post novo ou foto nova com o app aberto: redesenha a tela atual.
-            if (shownFeed != Feed.Count || shownAlbum != PhotoMode.Taken) Show(App);
+            string typing = App == "feed" ? Typing() : null;
+            if (shownFeed != Feed.Count || shownAlbum != PhotoMode.Taken || typing != shownTyping) Show(App);
         }
 
         public void Show(string app)
@@ -199,6 +254,8 @@ namespace Whiskers
             if (app == "feed") seenFeed = Feed.Count;
             shownFeed = Feed.Count;
             shownAlbum = PhotoMode.Taken;
+            shownTyping = app == "feed" ? Typing() : null;
+            dim.RemoveFromClassList("phone__dim--on");
             Ui.Show(homeBtn, app != "home");
             body.Clear();
             Button focus = null;
@@ -219,6 +276,14 @@ namespace Whiskers
 
                 case "feed":
                     title.text = "Whiskbook";
+                    if (shownTyping != null)
+                    {
+                        var wait = Ui.El("card post typing", body);
+                        Ui.Text(shownTyping.Substring(0, 1), "avatar", wait);
+                        string who = shownTyping;
+                        var dots = Ui.Text($"{who} está digitando...", "caption", wait);
+                        if (!Prefs.Now.reduceMotion) dots.schedule.Execute(() => dots.text = $"{who} está digitando{"...".Substring(0, 1 + (int)(Time.unscaledTime * 2.5f) % 3)}").Every(200);
+                    }
                     for (int i = Feed.Count - 1; i >= 0; i--)
                     {
                         var p = Feed[i];

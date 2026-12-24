@@ -64,7 +64,6 @@ namespace Whiskers
         Izzy izzy;
         CatBody body;
         bool turning;
-        float walkingHome;
         /// <summary>No meio de uma interacao com a Izzy: quem conduz e o Interactions.</summary>
         [System.NonSerialized] public bool held;
         /// <summary>Acabou de levar susto (Izzy correndo perto): nao aceita nada agora.</summary>
@@ -90,30 +89,32 @@ namespace Whiskers
                 case State.Idle: TickIdle(dt, dist); break;
                 case State.Alert: TickAlert(dt, toIzzy, dist); break;
                 case State.Captured: break;   // viaja na caixa, nas costas da Izzy (Carrier)
-                case State.Delivered: TickDelivered(dt); break;
+                case State.Delivered: TickDelivered(dist); break;
             }
         }
 
-        Transform newHome;
+        bool promised;   // a entrega ja vale (e foi gravada), so falta a cena acabar
+        /// <summary>Daqui em diante ele e do tutor: fechar o jogo no meio do reencontro nao desfaz nem repete.</summary>
+        public void Promise() => promised = true;
 
-        // Entrega (GDD §8.1 passo 6): vai ate o tutor e some "pra dentro de casa".
-        public void HandOver(Transform tutor)
+        /// <summary>Fim do reencontro: mora com o tutor. Fica do lado dele ate a Izzy se afastar; sumir na frente dela seria um corte.</summary>
+        public void HandOver() { promised = false; CurrentState = State.Delivered; }
+
+        void TickDelivered(float dist)
         {
-            StartCoroutine(JumpOut());
-            newHome = tutor;
-            walkingHome = 0f;
-            CurrentState = State.Delivered;
-            Say($"*{catName} reconheceu a tutora!*", 2.5f);
+            if (dist > 14f || GameTime.Instance != null && GameTime.Instance.Current == GameTime.Period.Noite) gameObject.SetActive(false);
         }
 
-        void TickDelivered(float dt)
+        // Passar de "ainda nao" pra "confia em voce": para, pisca devagar, da meio passo e levanta o rabo.
+        const float StepAt = 0.8f, MomentEnd = 1.4f;
+        float moment = -99f;
+        void Gain(float trust)
         {
-            Vector3 to = newHome.position - transform.position;
-            to.y = 0f;
-            if (body.airborne) return;   // ainda pulando da caixa
-            body.Walk(newHome.position, followSpeed * 0.35f, 0.75f);
-            walkingHome += dt;
-            if ((to.magnitude <= 0.95f || walkingHome > 6f) && Time.time >= floatUntil) gameObject.SetActive(false);
+            bool before = Trust >= captureThreshold;
+            Trust = Mathf.Clamp(Trust + trust, 0f, 100f);
+            if (before || Trust < captureThreshold) return;
+            moment = Time.time;
+            if (TryGetComponent<CatAnimator>(out var a)) a.Trusting();
         }
 
         void TickIdle(float dt, float dist)
@@ -141,8 +142,13 @@ namespace Whiskers
             else if (moving) rate = trustGainWalk;
             else rate = trustGainIdle;
 
-            Trust = Mathf.Clamp(Trust + rate * dt, 0f, 100f);
+            Gain(rate * dt);
             lastRate = rate;
+            if (Time.time < moment + MomentEnd)
+            {
+                if (Time.time > moment + StepAt) body.Walk(izzy.transform.position, 0.6f, 1.05f);   // meio passo, por vontade dele
+                return;
+            }
 
             if (temperament == Temperament.Curious && rate >= 0f)
                 body.Walk(izzy.transform.position, curiousApproachSpeed, curiousStopDistance);
@@ -151,20 +157,6 @@ namespace Whiskers
         internal void BoxIn() => CurrentState = State.Captured;
         /// <summary>Saiu da caixa. A confianca continua: da pra por de novo.</summary>
         internal void BoxOut() => CurrentState = State.Alert;
-
-        // Entrega: pula da caixa pro lado da Izzy (na frente dela, ou no primeiro lado livre).
-        System.Collections.IEnumerator JumpOut()
-        {
-            var spot = izzy.transform.position + izzy.transform.forward * 0.9f;
-            for (int i = 0; i < 8; i++)
-            {
-                var p = izzy.transform.position + Quaternion.Euler(0f, (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 45f, 0f) * izzy.transform.forward * 0.9f;
-                if (CatBody.Free(p)) { spot = p; break; }
-            }
-            body.airborne = true;
-            yield return GetComponent<CatPartner>().Hop(spot);
-            izzy.GetComponent<Inventory>().BoxOut();
-        }
 
         // Acompanha a Izzy com a cabeca; so vira o corpo quando ela sai do alcance do pescoco.
         void Watch(Vector3 toIzzy)
@@ -177,7 +169,7 @@ namespace Whiskers
 
         public void Say(string text, float seconds) { floatText = text; floatUntil = Time.time + seconds; }
 
-        public void Write(SaveData d) => d.cats.Add(new SaveData.Cat { id = id, name = catName, state = CurrentState, trust = Trust, dirty = dirty, dirt = dirt, injury = injury, sick = sick, pos = visitor ? spot : transform.position });
+        public void Write(SaveData d) => d.cats.Add(new SaveData.Cat { id = id, name = catName, state = promised ? State.Delivered : CurrentState, trust = Trust, dirty = dirty, dirt = dirt, injury = injury, sick = sick, pos = visitor ? spot : transform.position });
 
         public void Read(SaveData d)
         {
@@ -204,7 +196,7 @@ namespace Whiskers
             if (CurrentState == State.Delivered) return;
             if (CurrentState != State.Captured && trust > 0f)
             {
-                Trust = Mathf.Clamp(Trust + trust, 0f, 100f);
+                Gain(trust);
                 if (CurrentState == State.Idle) CurrentState = State.Alert;
             }
             Say(text, 2f);
@@ -229,7 +221,8 @@ namespace Whiskers
         }
 
         // Etiqueta sobre o gato: fala, estado de saude, confianca e o "[E]" que abre a roda.
-        VisualElement tag, health, trust, trustBar, trustFill, grab;
+        VisualElement tag, health, sickIcon, trust, trustBar, trustFill, grab;
+        float shownTrust, healthUntil; bool seen;
         string trustWord;
         Label bubble;
 
@@ -241,30 +234,36 @@ namespace Whiskers
                 bubble = Ui.Text("", "bubble", tag);
                 health = Ui.Chip("healing", "", "chip--rose", tag);
                 trust = Ui.Chip("favorite", "", "", tag);   // a palavra diz o mesmo que a cor da barra
-                trustBar = Ui.Bar("", tag, out trustFill);
+                sickIcon = Ui.Icon("healing", "icon--rose", trust);   // o que ele tem aparece por extenso quando ela o encontra e no diario
+                trustBar = Ui.Bar("bar--fio", tag, out trustFill);
                 grab = Ui.El("chip", tag);
                 Ui.Key("Interact", grab);
                 Ui.Icon("pets", "", grab);
                 Ui.Text(catName, "", grab);
             }
             // No modo foto e nas telas a Izzy fica congelada: nada por cima do gato.
-            if (izzy == null || izzy.Frozen && !izzy.Acting) { Ui.Fade(tag, false); return; }
+            if (izzy == null || izzy.Frozen && !izzy.Acting || Interactions.Scene) { Ui.Fade(tag, false); return; }
             bool talk = Time.time < floatUntil;
             bool sick = !Healthy && CurrentState != State.Delivered && CurrentState != State.Idle;
             bool alert = CurrentState == State.Alert;
+            if (alert && !seen) { seen = true; healthUntil = Time.time + 4f; } else if (!alert) seen = false;
             bool near = InteractionWheel.Target != null && InteractionWheel.Target.Street == this;
             if (!(talk || sick || alert || near)) { Ui.Fade(tag, false); return; }
             Ui.Show(bubble, talk);   // depois do retorno: sumindo, a etiqueta fica inteira ate apagar
-            Ui.Show(health, sick);
-            Ui.Show(trustBar, alert); Ui.Show(trust, alert);
+            // uma coisa de cada vez: fala, depois o que ele tem, depois a confianca
+            bool tell = sick && !talk && (!alert || Time.time < healthUntil), bond = alert && !talk && !tell;
+            Ui.Show(health, tell);
+            Ui.Show(trustBar, bond); Ui.Show(trust, bond);
+            Ui.Show(sickIcon, sick);
             Ui.Show(grab, near);
             if (talk) bubble.text = floatText;
-            if (sick) Ui.SetChip(health, HealthLabel);
-            Ui.Fill(trustFill, Trust / 100f);
+            if (tell) Ui.SetChip(health, HealthLabel);
+            shownTrust = Mathf.Lerp(shownTrust, Trust, 1f - Mathf.Exp(-12f * Time.deltaTime));
+            Ui.Fill(trustFill, shownTrust / 100f);
             string word = TrustWord;
-            if (alert && word != trustWord) { trustWord = word; Ui.SetChip(trust, word); Ui.SetIcon(trust.Q(className: "icon"), IsCaptureReady ? "check" : "favorite"); }
-            trustBar.EnableInClassList("bar--leaf", IsCaptureReady);
-            trustBar.EnableInClassList("bar--terracotta", !IsCaptureReady && lastRate < 0f);
+            if (alert && word != trustWord) { trustWord = word; Ui.SetChip(trust, word); Ui.SetIcon(trust.Q(className: "icon"), IsCaptureReady ? "check" : word == "Assustando" ? "close" : "favorite"); }
+            // vermelho e o vinculo: cheia ou vazia, a barra nao troca de cor. Susto: treme e troca o icone
+            trust.style.translate = new Translate(lastRate < 0f && !Prefs.Now.reduceMotion ? Mathf.Sin(Time.time * 45f) * 3f : 0f, 0f);
             Ui.Place(tag, transform.position + Vector3.up * 0.9f);
         }
 

@@ -7,7 +7,7 @@ namespace Whiskers
     // Dinheiro, caixa e atalhos aparecem quando mudam ou quando a Izzy para um pouco; andando, a tela fica limpa.
     public class Hud : MonoBehaviour
     {
-        const float RestSeconds = 3f, NewsSeconds = 5f;
+        const float RestSeconds = 3f, NewsSeconds = 5f, CountSeconds = 0.6f;
 
         Izzy izzy; Inventory inv; Interactions act; Whiskbook phone; BagScreen bag;
         VisualElement money, box, hints, doing, quick, quickIcon;
@@ -15,7 +15,8 @@ namespace Whiskers
         VisualElement mission; Label missionTitle, missionStep; (string, string) shownGoal; float stepUntil;
         float still, newsUntil, quickUntil;
         string shownDoing, shownQuick;
-        int shownMoney = -1, shownCount = -1;
+        int shownMoney = -1, shownCount = -1, drawnMoney = -1, countFrom;
+        float countAt;
 
         void Start()
         {
@@ -61,7 +62,13 @@ namespace Whiskers
             bool rest = still > RestSeconds || Prefs.Now.hintsAlways;
 
             // textos so mudam quando o valor muda (sem texto nem layout novo por quadro)
-            if (shownMoney != inv.Money) { if (shownMoney >= 0) newsUntil = Time.time + NewsSeconds; shownMoney = inv.Money; Ui.SetChip(money, $"R$ {inv.Money}"); }
+            if (shownMoney != inv.Money && !Interactions.Scene)   // na entrega, so depois do abraco
+            {
+                if (shownMoney >= 0) newsUntil = Time.time + NewsSeconds;
+                countFrom = shownMoney < 0 || Prefs.Now.reduceMotion ? inv.Money : shownMoney; countAt = Time.time; shownMoney = inv.Money;
+            }
+            int count = Mathf.RoundToInt(Mathf.Lerp(countFrom, shownMoney, Ease.Out((Time.time - countAt) / CountSeconds)));
+            if (count != drawnMoney && shownMoney >= 0) { drawnMoney = count; Ui.SetChip(money, $"R$ {count}"); }
             var inside = CatPartner.InCarrier;
             int uses = inv.Count("caixa") > 0 ? inv.UsesLeft("caixa") : -1;
             string b = inside != null ? inside.Name : null;
@@ -78,9 +85,9 @@ namespace Whiskers
             Ui.Fade(hints, rest);
 
             var item = Items.Get(inv.Quick);
-            int count = item != null ? inv.Count(item.id) : 0;
-            Ui.Fade(quick, count > 0);
-            if (count > 0 && (shownQuick != inv.Quick || shownCount != count))
+            int left = item != null ? inv.Count(item.id) : 0;
+            Ui.Fade(quick, left > 0);
+            if (left > 0 && (shownQuick != inv.Quick || shownCount != left))
             {
                 if (shownQuick != inv.Quick)
                 {
@@ -89,8 +96,8 @@ namespace Whiskers
                     quickName.text = item.name;
                     if (shownQuick != null) { quickIcon.AddToClassList("quick--pop"); quickIcon.schedule.Execute(() => quickIcon.RemoveFromClassList("quick--pop")).StartingIn(30); }
                 }
-                shownQuick = inv.Quick; shownCount = count;
-                quickCount.text = item.kind == ItemKind.Ferramenta ? "" : $"x{count}";
+                shownQuick = inv.Quick; shownCount = left;
+                quickCount.text = item.kind == ItemKind.Ferramenta ? "" : $"x{left}";
             }
             Ui.Fade(quickName, rest || Time.time < quickUntil || InteractionWheel.Target != null);
 

@@ -170,6 +170,8 @@ namespace Whiskers
             if (cat == null || cat.Street == null || care == CatCorner.Care.Nada) return false;
             return Begin(null, care == CatCorner.Care.Curativo ? CatCorner.Cure : null, HomeCareFlow(corner, care), care == CatCorner.Care.Banho ? $"Dando banho em {cat.Name}" : $"Cuidando de {cat.Name}");
         }
+        /// <summary>O reencontro na porta do tutor (dados ja gravados pelo Tutor.Deliver).</summary>
+        public bool Deliver(Tutor tutor, StreetCat street) => Begin(null, null, DeliverFlow(tutor, street));
         public bool PickUp(ToyItem toy) => Begin(null, null, PickUpFlow(toy));
 
         IEnumerator PetFlow()
@@ -497,6 +499,7 @@ namespace Whiskers
             var cc = GetComponent<CharacterController>();
             if (bed.bed != null) Physics.IgnoreCollision(cc, bed.bed, true);
             canWalkAway = false;
+            var view = Camera.main != null ? Camera.main.GetComponent<TopDownCamera>() : null;
             try
             {
                 yield return StepTo(side.position);
@@ -504,14 +507,18 @@ namespace Whiskers
                 izzy.ActFace = side.forward;
                 for (float t = 0f; t < 1f && Vector3.Angle(transform.forward, side.forward) > 4f; t += Time.deltaTime) yield return null;
                 Home.Asleep = true;
+                if (box != null && box.isActiveAndEnabled) yield return BoxDown(side.forward);   // ninguem deita com a caixa nas costas
+                if (view != null) view.sceneDistance = 9f;
                 Act("Sentar");
                 face.Show(Mood.Acolhedora);
                 yield return On("sentou", 2.5f);
-                yield return Wait(0.4f);
+                yield return Lie(bed);
                 for (float t = 0f; t < 1f; t += Time.deltaTime * 1.1f) { bed.Dark(Mathf.SmoothStep(0f, 1f, t)); yield return null; }
                 State = Phase.EmAndamento;
                 bed.NextMorning();
-                yield return Wait(1.5f);
+                yield return Wait(0.4f);
+                Rise();
+                yield return Wait(1.7f);
                 face.Show(Mood.Feliz, 3f);
                 for (float t = 0f; t < 1f; t += Time.deltaTime * 0.8f) { bed.Dark(1f - Mathf.SmoothStep(0f, 1f, t)); yield return null; }
                 Act("Levantar");
@@ -522,9 +529,51 @@ namespace Whiskers
             finally
             {
                 bed.Dark(0f);
+                Rise();
+                if (box != null) box.ToBack(0.3f);
+                bed.Lamp(1f);
+                if (view != null) view.sceneDistance = 0f;
                 Home.Asleep = false;
                 if (bed.bed != null) Physics.IgnoreCollision(cc, bed.bed, false);
             }
+        }
+
+        // Da beira da cama pro travesseiro: o corpo deita inteiro (so o modelo; a capsula fica no chao) e o abajur apaga.
+        Vector3 bodyAt; Quaternion bodyTurn;
+        IEnumerator Lie(Home bed)
+        {
+            var m = anim.transform;
+            m.GetLocalPositionAndRotation(out bodyAt, out bodyTurn);
+            m.GetPositionAndRotation(out var from, out var turn);
+            var up = (bed.pillow - bed.feet).normalized;
+            var flat = Quaternion.LookRotation(Vector3.up, up) * (Quaternion.Inverse(transform.rotation) * turn);   // de barriga pra cima; o modelo tem o seu proprio giro
+            izzy.Lying = true;
+            m.GetComponent<IzzyBody>().enabled = false;   // os pes sairam do chao
+            anim.CrossFadeInFixedTime("Parada", 0.9f, 0);
+            for (float t = 0f; t < 1.5f; t += Time.deltaTime)
+            {
+                float u = Ease.InOut(t / 1.5f);
+                m.SetPositionAndRotation(Vector3.Lerp(from, bed.feet, u) + Vector3.up * (0.22f * Mathf.Sin(u * Mathf.PI)), Quaternion.Slerp(turn, flat, u));
+                if (t > 0.7f) face.Sleeping = true;
+                yield return null;
+            }
+            m.SetPositionAndRotation(bed.feet, flat);
+            yield return Wait(0.3f);
+            for (float t = 0f; t < 0.5f; t += Time.deltaTime) { bed.Lamp(1f - t / 0.5f); yield return null; }
+            bed.Lamp(0f);
+        }
+
+        // No escuro ela volta a estar sentada na beira.
+        void Rise()
+        {
+            if (!izzy.Lying) return;
+            izzy.Lying = false;
+            if (box != null) box.ToBack(0f);
+            anim.transform.SetLocalPositionAndRotation(bodyAt, bodyTurn);
+            anim.Play("Sentada", 0, 0f);
+            anim.GetComponent<IzzyBody>().enabled = true;
+            face.Sleeping = false;
+            foreach (var h in GetComponentsInChildren<HairSpring>()) h.ResetPose();
         }
 
         // O gato pula da caixa pra bacia (ou pro tapete), e cuidado e volta. Largou no meio: ele volta pra caixa e nada foi gasto.
@@ -584,6 +633,96 @@ namespace Whiskers
 
         void Solid(Bench bench, bool on) { if (bench != null) foreach (var c in bench.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(GetComponent<CharacterController>(), c, !on); }
         const float SeatAhead = 0.18f;   // onde ela para antes de sentar: o quadril do clipe recua isto (IzzyGaits.Seat)
+
+        /// <summary>Cena conduzida: HUD, etiquetas e avisos esperam.</summary>
+        public static bool Scene { get; private set; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetScene() => Scene = false;
+        float sceneAt;
+        const float SceneDistance = 6.5f;
+        UnityEngine.UIElements.VisualElement skip;
+
+        // A caixa desce, ela para, reconhece e corre; o tutor leva as maos ao peito e se abaixa; a Izzy acena por ultimo.
+        // Largou no meio (botao, troca de lugar): o settle poe tudo como a cena deixaria.
+        IEnumerator DeliverFlow(Tutor tutor, StreetCat street)
+        {
+            var cat = street.GetComponent<CatPartner>();
+            var home = tutor.transform;
+            canWalkAway = false;
+            settle = () =>
+            {
+                if (cat.Boxed) { cat.ExitBox(); cat.transform.position = home.position + home.forward * 0.62f; }
+                street.HandOver();
+                inv.BoxOut();
+                tutor.Welcomed();
+            };
+            Scene = true; sceneAt = Time.time;
+            skip ??= Skip();
+            var view = Camera.main != null ? Camera.main.GetComponent<TopDownCamera>() : null;
+            try
+            {
+                // de lado: nem na frente da camera nem no caminho da gata
+                Vector3 Stand(float a) => home.position + Quaternion.Euler(0f, a, 0f) * home.forward * 2.15f;
+                float near = Vector3.SignedAngle(home.forward, Flat(transform.position - home.position), Vector3.up) < 0f ? -48f : 48f;
+                var spot = CatBody.Free(Stand(near)) ? Stand(near) : Stand(-near);
+                if (view != null) { view.sceneWith = home; view.sceneDistance = SceneDistance; }
+                hands.LookAt(() => home.position + Vector3.up * 1.3f);
+                yield return StepTo(spot);
+                var dir = Flat(home.position + home.forward * 1.45f - transform.position);
+                izzy.ActFace = dir;
+                for (float t = 0f; t < 0.6f && Vector3.Angle(transform.forward, dir) > 6f; t += Time.deltaTime) yield return null;
+                yield return BoxDown(dir);
+                State = Phase.EmAndamento;
+                box.Door(true);
+                hands.LookAt(() => cat.Body.Crown);
+                yield return Wait(0.3f);
+                cat.ExitBox();
+                Cat = cat;
+                cat.Engage();
+                var exit = transform.position + dir * 1.5f; exit.y = GroundAt(exit, transform.position.y);
+                yield return cat.StepOut(box, exit);
+                cat.Pose(0);
+                for (float t = 0f; t < 0.4f; t += Time.deltaTime) { cat.Body.LookAt(home.position + Vector3.up * 1.3f); yield return null; }
+                cat.Say($"*{cat.Name} reconheceu {(tutor.tutorName.StartsWith("Dona") ? "a tutora" : "o tutor")}!*", 2.2f);
+                cat.Pose(-1);
+                bool arms = false;
+                for (float t = 0f; t < 2.5f; t += Time.deltaTime)
+                {
+                    float left = Vector3.Distance(cat.transform.position, home.position);
+                    if (!arms && left < 1.15f) { arms = true; tutor.HandsToChest(true); }
+                    if (cat.Body.Walk(home.position, 2.6f, 0.66f) || left < 0.85f) break;
+                    yield return null;
+                }
+                tutor.HandsToChest(true);
+                yield return Wait(0.3f);
+                tutor.Kneel(cat);
+                face.Show(Mood.Feliz);
+                cat.Hearts(3);
+                for (float t = 0f; t < 2.4f; t += Time.deltaTime)
+                {
+                    cat.Body.Face(home.position - cat.transform.position);
+                    cat.Pose(t > 0.35f ? 6 : 1);
+                    if (t > 0.9f && !waved) { waved = true; box.Door(false); hands.LookAt(null); hands.Wave(home, 0f, 1.7f); }
+                    yield return null;
+                }
+            }
+            finally
+            {
+                Scene = waved = false;
+                Ui.Fade(skip, false);
+                if (view != null) { view.sceneWith = null; view.sceneDistance = 0f; }
+                tutor.Rise();
+            }
+        }
+        bool waved;
+
+        static UnityEngine.UIElements.VisualElement Skip()
+        {
+            var e = Ui.El("doing away", Ui.Layer("screens"));
+            e.pickingMode = UnityEngine.UIElements.PickingMode.Ignore;
+            Ui.Hint("Interact", "Pular", e);
+            return e;
+        }
 
         IEnumerator PickUpFlow(ToyItem toy)
         {
@@ -742,6 +881,7 @@ namespace Whiskers
 
         bool Interrupted(ref string why)
         {
+            if (Scene && Time.time - sceneAt > 0.6f) { Ui.Fade(skip, true); if (Controls.Confirm) { cause = "pulou"; return true; } }
             if (Vector3.Distance(transform.position, last) > 1.5f) { cause = "teleporte"; return true; }   // foi levada pra casa
             if (!ReferenceEquals(Cat, null) && (Cat == null || !Cat.isActiveAndEnabled)) { why = "O gato foi embora."; return true; }
             if (Cat != null && !handed && !Cat.Boxed && FlatDist(Cat.transform.position) > 4.5f) { why = $"{Cat.Name} se afastou."; return true; }

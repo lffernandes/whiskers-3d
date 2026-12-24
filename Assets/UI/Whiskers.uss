@@ -153,6 +153,7 @@ Label { padding: 0; margin: 0; }
 .bar--leaf .bar__fill { background-color: var(--leaf); }
 .bar--terracotta .bar__fill { background-color: var(--terracotta); }
 .bar--lilac .bar__fill { background-color: var(--lilac); }
+.bar--fio .bar__fill { background-color: #C23A33; }   /* o fio vermelho: so o vinculo usa */
 
 /* ---------- HUD ---------- */
 .hud-tl { position: absolute; left: 40px; top: 40px; align-items: flex-start; }
@@ -282,6 +283,15 @@ Label { padding: 0; margin: 0; }
     transition-property: translate; transition-duration: 0.35s; transition-timing-function: ease-out-back;
 }
 .phone--in { translate: 0 0; }
+.phone__dim { background-color: var(--night-deep); opacity: 0; transition-property: opacity; transition-duration: 0.3s; }
+.phone__dim--on { opacity: 0.15; }
+.stamp {
+    position: absolute; right: 10px; bottom: 10px; width: 76px; height: 76px; border-radius: 38px;
+    border-color: #C23A33; border-width: 5px; background-color: var(--cream);
+    align-items: center; justify-content: center; rotate: -14deg;
+}
+.stamp > .icon { width: 44px; height: 44px; -unity-background-image-tint-color: #C23A33; }
+.typing { flex-direction: row; align-items: center; }
 .phone__screen {
     flex-grow: 1;
     background-color: var(--cream);
@@ -338,6 +348,9 @@ Label { padding: 0; margin: 0; }
 /* ---------- modo foto ---------- */
 .vf__corner { position: absolute; width: 70px; height: 70px; border-color: var(--cream); }
 .vf--good .vf__corner { border-color: var(--leaf); }
+.vf { transition-property: opacity; transition-duration: 0.2s; }
+.vf__shutter { position: absolute; left: 0; right: 0; height: 0; background-color: var(--night-deep); }
+.photo__blank { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: var(--cream-shade); }
 .vf__cross {
     position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; translate: -50% -50%;
     border-color: var(--cream); border-width: 3px; border-radius: 13px;

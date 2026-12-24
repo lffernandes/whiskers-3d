@@ -79,6 +79,8 @@ namespace Whiskers
         public void Show(Mood m, float seconds = 0f) { moodUntil = seconds > 0f ? Time.time + seconds : float.MaxValue; Set(m); }
         /// <summary>Devolve o rosto pro automatico.</summary>
         public void Free() => moodUntil = 0f;
+        /// <summary>Olhos fechados ate segunda ordem.</summary>
+        public bool Sleeping { get; set; }
         public void Talk(float seconds) => talkUntil = Time.time + seconds;
 
         void Set(Mood m)
@@ -136,7 +138,7 @@ namespace Whiskers
             {
                 now[k] = Mathf.Lerp(now[k], goal[k], ease);
                 float v = now[k];
-                if (k < 2) v = lid * quiet;
+                if (k < 2) v = Sleeping ? now[k] = Mathf.MoveTowards(sent[k] / 100f, 1f, dt * 2.5f) : lid * quiet;
                 else if (k == 3 || k == 5) v *= 1f - lid;                                 // meia palpebra e piscada somadas passariam do olho
                 else if (talk && k >= 11) v = k == Fala ? 0.25f + 0.55f * Mathf.Abs(Mathf.Sin(Time.time * 9f) * Mathf.Sin(Time.time * 5.3f + 1f)) : v * 0.35f;
                 v *= 100f;

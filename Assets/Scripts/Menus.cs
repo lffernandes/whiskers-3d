@@ -77,7 +77,7 @@ namespace Whiskers
                 if (!quiet && !theme.isPlaying) theme.Play();   // comeca do inicio, com a tela ja a vista
             }
             else if (!Playing && !Loading.Busy) Enter();
-            Ui.HoldToasts = Open || Dialogue.IsOpen || Ui.Top != null || izzy.Frozen && !izzy.Acting;   // o aviso espera a conversa ou o menu acabar
+            Ui.HoldToasts = Open || Interactions.Scene || Dialogue.IsOpen || Ui.Top != null || izzy.Frozen && !izzy.Acting;   // o aviso espera a conversa ou o menu acabar
             if (Playing && !Loading.Busy && !Controls.Listening && Controls.Pause.WasPressedThisFrame())
             {
                 if (Paused) { if (Ui.Top == pause.scrim && !Controls.Cancel.WasPressedThisFrame()) Pause(false); }   // Esc ja e o Voltar da tela
@@ -97,7 +97,7 @@ namespace Whiskers
         void LateUpdate()
         {
             bool on = Playing && !Paused && izzy != null && (!izzy.Frozen || izzy.Acting);
-            Ui.Fade(Ui.Layer("hud"), on);
+            Ui.Fade(Ui.Layer("hud"), on && !Interactions.Scene);
             Ui.Fade(Ui.Layer("world"), on);
             Ui.Fade(Ui.Layer("toasts"), !Ui.HoldToasts);
         }

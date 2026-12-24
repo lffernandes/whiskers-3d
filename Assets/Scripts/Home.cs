@@ -14,9 +14,11 @@ namespace Whiskers
         static void ResetStatics() => Asleep = false;
 
         public Collider bed;
+        public Vector3 pillow, feet;   // onde ela deita (mundo)
 
         VisualElement dark;
-        Label when;
+        Label when, yesterday;
+        Light[] lamps; float[] power;
 
         protected override (string, string)? Offer => ("bedtime", "Dormir");
 
@@ -44,17 +46,38 @@ namespace Whiskers
                 Ui.Icon("bedtime", "icon--xl icon--honey", dark);
                 when = Ui.Text("", "title", dark);
                 when.style.color = new Color(0.98f, 0.95f, 0.9f);
+                yesterday = Ui.Text("", "body", dark);
+                yesterday.style.color = new Color(0.86f, 0.82f, 0.9f); yesterday.style.marginTop = 8;
             }
             dark.style.opacity = k;
             Ui.Show(dark, k > 0.001f);
         }
 
+        /// <summary>Abajur da cabeceira: 1 aceso como estava, 0 apagado.</summary>
+        internal void Lamp(float k)
+        {
+            if (lamps == null)
+            {
+                lamps = System.Array.FindAll(FindObjectsByType<Light>(), l => l.type == LightType.Point && Vector3.Distance(l.transform.position, pillow) < 1.8f);
+                power = System.Array.ConvertAll(lamps, l => l.intensity);
+            }
+            for (int i = 0; i < lamps.Length; i++) lamps[i].intensity = power[i] * k;
+        }
+
+        /// <summary>O dia que acabou, numa linha.</summary>
+        public static string Recap(int photos, string home) =>
+            home != null ? $"Ontem {home} voltou para casa."
+            : photos > 0 ? $"Ontem a Izzy tirou {photos} {(photos == 1 ? "foto" : "fotos")}."
+            : "Ontem foi um dia tranquilo.";
+
         internal void NextMorning()
         {
             var t = GameTime.Instance;
+            var recap = Recap(PhotoMode.Taken - t.DawnPhotos, izzy.GetComponent<Whiskbook>().HomeSince(t.DawnHome));
             t.NextMorning();   // grava o jogo (PeriodChanged)
             Dark(1f);
             when.text = $"{GameTime.WeekDay(t.Day)}, {GameTime.Name(t.Current).ToLower()}";
+            yesterday.text = recap;
         }
 
         void OnDestroy() => Asleep = false;

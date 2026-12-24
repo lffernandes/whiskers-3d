@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -28,6 +29,7 @@ namespace Whiskers
         /// <summary>Foto pelo numero: a do album, ou lida do disco. Nulo se o arquivo sumiu.</summary>
         public static Texture2D ImageOf(int file)
         {
+            Flush();
             foreach (var p in Album) if (p.file == file) return p.image;
             if (file <= 0 || !File.Exists(FileOf(file))) return null;
             var tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
@@ -254,11 +256,47 @@ namespace Whiskers
                 if (old != null && (book == null || !book.Published(old))) Destroy(old);
             }
             lastShot = photo;
-            lastShotUntil = Time.unscaledTime + 3f;
+            lastShotUntil = Time.unscaledTime + ShotSeconds;
 
-            Directory.CreateDirectory(Path.GetDirectoryName(FileOf(photo.file)));
-            File.WriteAllBytes(FileOf(photo.file), tex.EncodeToPNG());
+            shotAt = Time.unscaledTime;
+            Keep(FileOf(photo.file), tex.GetRawTextureData(), tex.graphicsFormat, W, H);
             Debug.Log($"[Photo] #{Taken} gato={photo.catName ?? "nenhum"} nota={photo.score}");
+        }
+
+        // PNG e disco fora do quadro do clique, uma foto depois da outra.
+        static Task writing = Task.CompletedTask;
+        static void Keep(string path, byte[] pixels, UnityEngine.Experimental.Rendering.GraphicsFormat format, int w, int h)
+        {
+            writing = writing.ContinueWith(_ =>
+            {
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    File.WriteAllBytes(path, ImageConversion.EncodeArrayToPNG(pixels, format, (uint)w, (uint)h));
+                }
+                catch (System.Exception e) when (e is IOException or System.UnauthorizedAccessException) { Debug.LogError($"[Photo] {path}: {e.Message}"); }
+            });
+        }
+        /// <summary>Espera as fotos tiradas chegarem ao disco (antes de gravar o jogo ou de ler uma delas).</summary>
+        public static void Flush() => writing.Wait();
+
+        // Obturador: as duas folhas escuras fecham em 0,06 s e abrem em 0,12 s. A polaroid sobe, passa um tiquinho e assenta; a imagem se revela.
+        const float ShutterClose = 0.06f, ShutterOpen = 0.12f, PolaroidIn = 0.5f, PolaroidOut = 0.25f, Reveal = 0.8f, ShotSeconds = 3f;
+        float shotAt = -9f;
+        VisualElement shutterTop, shutterBottom, unrevealed;
+
+        void Animate()
+        {
+            float t = Time.unscaledTime - shotAt;
+            bool calm = Prefs.Now.reduceMotion;
+            float shut = !Active || calm || t >= ShutterClose + ShutterOpen ? 0f : t < ShutterClose ? t / ShutterClose : 1f - Ease.Out((t - ShutterClose) / ShutterOpen);
+            shutterTop.style.height = shutterBottom.style.height = Length.Percent(shut * 51f);
+            if (t > ShotSeconds + 0.1f) return;
+            float start = calm ? 0f : ShutterClose + ShutterOpen;
+            float rise = calm ? 1f : Ease.Settle((t - start) / PolaroidIn), end = Mathf.Clamp01((ShotSeconds - t) / PolaroidOut);
+            polaroid.style.opacity = Mathf.Min(Mathf.Clamp01((t - start) / 0.15f), end);
+            polaroid.style.translate = new Translate(0f, (1f - rise) * 90f);
+            unrevealed.style.opacity = calm ? 0f : 1f - Ease.InOut((t - start - 0.15f) / Reveal);
         }
 
         // Visor (cantos do quadro, mira, nota ao vivo; verde = foto boa) e a polaroid da ultima foto.
@@ -267,7 +305,7 @@ namespace Whiskers
 
         void BuildUi()
         {
-            finder = Ui.El("layer", Ui.Layer("screens"));
+            finder = Ui.El("layer vf", Ui.Layer("screens"));
             finder.pickingMode = PickingMode.Ignore;
             foreach (var (h, v) in new[] { ("left", "top"), ("right", "top"), ("left", "bottom"), ("right", "bottom") })
             {
@@ -276,6 +314,8 @@ namespace Whiskers
                 if (h == "left") { c.style.left = 40; c.style.borderLeftWidth = 5; } else { c.style.right = 40; c.style.borderRightWidth = 5; }
                 if (v == "top") { c.style.top = 40; c.style.borderTopWidth = 5; } else { c.style.bottom = 40; c.style.borderBottomWidth = 5; }
             }
+            shutterTop = Ui.El("vf__shutter", finder); shutterTop.style.top = 0;
+            shutterBottom = Ui.El("vf__shutter", finder); shutterBottom.style.bottom = 0;
             Ui.El("vf__cross", finder);
             info = Ui.Chip("photo_camera", "", "vf__info", finder);
             infoText = info.Q<Label>();
@@ -286,11 +326,12 @@ namespace Whiskers
                 Ui.Key(k, h);
                 Ui.Text(label, "", h);
             }
-            Ui.Show(finder, false);
+            finder.AddToClassList("away");
 
-            polaroid = Ui.El("polaroid", Ui.Layer("toasts"));
+            polaroid = Ui.El("polaroid", Ui.Layer("screens"));   // os avisos esperam enquanto a camera esta aberta
             polaroid.pickingMode = PickingMode.Ignore;
             polaroidImage = Ui.El("photo", polaroid);
+            unrevealed = Ui.El("photo__blank", polaroidImage);
             polaroidText = Ui.Text("", "strong", polaroid);
             Ui.Show(polaroid, false);
         }
@@ -299,7 +340,8 @@ namespace Whiskers
         {
             if (finder == null) BuildUi();
             if (!Active && hiddenBody != null && (cam == null || Vector3.Distance(cam.transform.position, transform.position + Vector3.up) > BodyClear)) ShowBody();
-            Ui.Show(finder, Active);
+            Ui.Fade(finder, Active);
+            Animate();
             if (Active)
             {
                 finder.EnableInClassList("vf--good", LiveScore >= GoodPhoto);
