@@ -115,6 +115,7 @@ namespace Whiskers
                 if (b.size.y < 1.6f || b.size.x > 25f || b.size.z > 25f) continue;
                 if (System.Array.TrueForAll(r.sharedMaterials, m => m == null || m.shader.name != "Whiskers/Toon")) continue;
                 if (r.GetComponentInParent<HouseShell>() != null || r.GetComponentInParent<Izzy>() != null) continue;
+                if (r.GetComponentInParent<Ferry>() != null) continue;   // casco translucido mostrava a agua dentro do barco
                 if (r.GetComponentInParent<HouseCat>() != null || r.GetComponentInParent<StreetCat>() != null) continue;
                 occluders.Add(new Occluder { r = r, group = new SeeThrough(new Renderer[] { r }) });
             }

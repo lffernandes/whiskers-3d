@@ -1,10 +1,10 @@
 # Vida do mar do Ninho do Farol: veleiro, traineira, balsa, gaivota, golfinho e a cabine do barco do pier.
-#   blender --background --factory-startup --python mar_build.py -- <pasta_fbx> <previa.png>
+#   blender --background --factory-startup --python mar_build.py -- <pasta_fbx> <previa.png> [nomes]
 # Proa/cabeca = -Y no Blender (+Z na Unity). O nome do material diz a cor: quem pinta e o GreyboxBuilder.Mar.cs.
 import bpy, bmesh, math, os, sys
 from mathutils import Vector, Matrix
 
-OUT, PREVIEW = sys.argv[sys.argv.index("--") + 1:][:2]
+OUT, PREVIEW, *SO = sys.argv[sys.argv.index("--") + 1:]   # SO: nomes, pra refazer so alguns
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 HEX = {}   # so pra previa; a cor de verdade esta na Unity
@@ -14,7 +14,7 @@ def mat(name):
         m = bpy.data.materials.new(name)
         h = COLORS[name]; m.diffuse_color = (*[(int(h[i:i + 2], 16) / 255) ** 2.2 for i in (1, 3, 5)], 1)
     return m
-COLORS = {"MarAzul": "#3F6FA3", "MarVinho": "#A8483F", "MarCreme": "#F1E8D6", "MarVerde": "#5E9C8C", "MarOcre": "#D9A441", "MarMadeira": "#A97B50",
+COLORS = {"MarAzul": "#3F6FA3", "MarVinho": "#A8483F", "MarCreme": "#F1E8D6", "MarVerde": "#5E9C8C", "MarOcre": "#D9A441", "MarMostarda": "#E3A92F", "MarMadeira": "#A97B50",
           "MarEscura": "#6E4E38", "MarVela": "#FBF6EC", "MarVidro": "#35566B", "MarRede": "#7FA08C", "MarBoia": "#E8734F", "MarFerro": "#4A4550",
           "MarGaivota": "#F7F4EC", "MarAsa": "#A9B4BE", "MarPreto": "#2E2C33", "MarBico": "#EBA33C", "MarGolfinho": "#6E8CA3", "MarBarriga": "#DCE6EA", "MarPeixe": "#8FB7C4"}
 
@@ -283,9 +283,113 @@ def pesca():
     for a, b in zip(al, al[1:]): p.cyl(a, b, 0.008, "MarFerro", n=6)
     p.done("Balde", 50, normals=False)
 
-FEITOS = {"Veleiro": veleiro, "Traineira": traineira, "Balsa": balsa, "Gaivota": gaivota, "Golfinho": golfinho, "Cabine": cabine, "Covo": covo, "Pesca": pesca}
+def barco():
+    """Barco da viagem. Medidas em (x, y, z) da Unity: +z proa, -x terra, origem na linha do Ferry; a agua fica em y = +0,05.
+    Meia boca e borda iguais as do GreyboxBuilder.Barco (HullHalfWidth, Sheer): a espuma e os testes usam as de la."""
+    p = Peca(); P = lambda x, y, z: Vector((-x, -z, y)); Z0, Z1 = -2.6, 2.9; S = 26
+    zz = lambda s: Z0 + (Z1 - Z0) * s; ss = lambda z: (z - Z0) / (Z1 - Z0)
+    def half(s, y):
+        w = 0.82 + 0.18 * s / 0.45 if s < 0.45 else max(0.0, math.cos((s - 0.45) / 0.55 * math.pi / 2)) ** 0.75
+        k = min(1, max(0, (y + 0.45) / 0.6)); return w * (0.55 + 0.45 * k * k * (3 - 2 * k))
+    keel = lambda s: -0.45 + 0.40 * (max(0, s - 0.6) / 0.4) ** 1.5
+    sheer = lambda s: 0.62 + 0.38 * s ** 2.2
+    st = [i / S for i in range(S + 1)]
+    def quad(a, b, c, d, m, lado):   # lado: pra onde a face olha, em (x, y, z) da Unity
+        q = [a, b, c, d]; n = (c - a).cross(d - b)
+        p.add(q if n.dot(P(*lado)) >= 0 else q[::-1], [(0, 1, 2, 3)], m)
+    def tubo(pts, r, m, n=8):
+        ring = []
+        for i, c in enumerate(pts):
+            d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized(); u = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((1, 0, 0))).normalized(); v = d.cross(u)
+            ring.append([c + (u * math.cos(a) + v * math.sin(a)) * r for a in [k * math.tau / n for k in range(n)]])
+        p.loft(ring, m)
+    # costado em tabuas sobrepostas: cada fiada nasce 2 cm pra fora da de cima
+    hs = [0, 0.26, 0.5, 0.66, 0.82, 1.0]; cor = ["MarAzul", "MarAzul", "MarCreme", "MarCreme", "MarVinho"]
+    H = lambda s, h: keel(s) + (sheer(s) - keel(s)) * h
+    for sg in (-1, 1):
+        for k in range(5):
+            a = []
+            for s in st:
+                y0, y1 = H(s, hs[k]), H(s, hs[k + 1]); lap = 0.02 if k else 0.0
+                x0 = 0.0 if k == 0 else half(s, y0) + lap
+                a.append([P(sg * x0, y0, zz(s)), P(sg * (x0 + half(s, (y0 + y1) / 2) + 0.012) / 2 if k == 0 else sg * (half(s, (y0 + y1) / 2) + lap * 0.6), (y0 + y1) / 2 - (0.05 if k == 0 else 0), zz(s)), P(sg * half(s, y1), y1, zz(s))])
+                if k: a[-1].insert(0, P(sg * half(s, y0), y0 + 0.002, zz(s)))
+            vs = [v for r in a for v in r]; n = len(a[0]); fs = []
+            for i in range(S):
+                for j in range(n - 1):
+                    q = (i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j); fs.append(q if sg < 0 else q[::-1])
+            p.add(vs, fs, cor[k])
+            # espelho de popa, na mesma cor das fiadas
+            r = a[0]
+            for j in range(n - 1): quad(r[j], P(0, r[j].z, Z0), P(0, r[j + 1].z, Z0), r[j + 1], cor[k], (0, 0, -1))
+        # parede de dentro (o costado tem 5,5 cm) e cavernas
+        inn = [(max(half(s, 0.31) - 0.055, 0), max(half(s, sheer(s)) - 0.055, 0), s) for s in st if half(s, 0.31) > 0.07]
+        for (a0, a1, s0), (b0, b1, s1) in zip(inn, inn[1:]):
+            quad(P(sg * a0, 0.31, zz(s0)), P(sg * b0, 0.31, zz(s1)), P(sg * b1, sheer(s1), zz(s1)), P(sg * a1, sheer(s0), zz(s0)), "MarCreme", (-sg, 0, 0))
+        for z in (-2.25, -0.05, 0.3, 1.28):
+            s = ss(z); p.cyl(P(sg * (half(s, 0.34) - 0.06), 0.33, z), P(sg * (half(s, sheer(s)) - 0.06), sheer(s) - 0.02, z), 0.03, "MarMadeira", n=8)
+        # borda grossa por cima e friso de encosto por fora
+        ring = [[P(sg * (half(s, sheer(s)) + 0.05), sheer(s) - 0.012, zz(s)), P(sg * (half(s, sheer(s)) + 0.05), sheer(s) + 0.022, zz(s)), P(sg * (half(s, sheer(s)) + 0.03), sheer(s) + 0.034, zz(s)),
+                 P(sg * max(half(s, sheer(s)) - 0.07, 0), sheer(s) + 0.034, zz(s)), P(sg * max(half(s, sheer(s)) - 0.09, 0), sheer(s) + 0.02, zz(s)), P(sg * max(half(s, sheer(s)) - 0.09, 0), sheer(s) - 0.012, zz(s))] for s in st]
+        p.loft(ring if sg < 0 else [r[::-1] for r in ring], "MarMadeira")
+        tubo([P(sg * (half(s, H(s, 0.82)) + 0.018), H(s, 0.82), zz(s)) for s in st], 0.03, "MarEscura")
+    # popa: parede de dentro, borda e fundo da passagem
+    w = half(0, 0.6); p.box(P(0, 0.47, Z0 + 0.045), (2 * w - 0.04, 0.06, 0.32), "MarCreme", bevel=0); p.box(P(0, sheer(0) + 0.011, Z0 + 0.02), (2 * w + 0.1, 0.13, 0.046), "MarMadeira", bevel=0.012)
+    # quilha, roda de proa e leme
+    tubo([P(0, keel(s) - 0.03, zz(s)) for s in st] + [P(0, 0.15, Z1 + 0.01), P(0, 0.55, Z1 + 0.015), P(0, sheer(1) + 0.09, Z1 + 0.03)], 0.05, "MarEscura")
+    p.ball(P(0, sheer(1) + 0.1, Z1 + 0.03), 0.06, "MarEscura", 12, 8)
+    p.box(P(0, -0.02, Z0 - 0.17), (0.05, 0.3, 0.72), "MarEscura", bevel=0.015); p.box(P(0, 0.42, Z0 - 0.09), (0.07, 0.1, 0.34), "MarEscura", bevel=0.015)
+    for y in (0.12, 0.42): p.box(P(0, y, Z0 - 0.06), (0.1, 0.14, 0.035), "MarFerro", bevel=0.008)
+    # assoalho estanque: fecha o casco inteiro, de costado a costado e da popa a proa; as reguas vao por cima da calafetagem escura
+    def piso(s0, s1, y, folga, m, passo, n=20):
+        us = [s0 + (s1 - s0) * i / n for i in range(n + 1)]
+        base = [(half(u, y(u)) - 0.005) for u in us]
+        for i in range(n): quad(P(-base[i], y(us[i]) - 0.02, zz(us[i])), P(-base[i + 1], y(us[i + 1]) - 0.02, zz(us[i + 1])), P(base[i + 1], y(us[i + 1]) - 0.02, zz(us[i + 1])), P(base[i], y(us[i]) - 0.02, zz(us[i])), "MarEscura", (0, 1, 0))
+        k = 0
+        for k in range(-6, 7):
+            x0, x1 = k * passo - passo / 2 + 0.006, k * passo + passo / 2 - 0.006; lim = [max(b - folga, 0) for b in base]
+            for i in range(n):
+                q = [max(-l, min(l, x)) for l, x in ((lim[i], x0), (lim[i + 1], x0), (lim[i + 1], x1), (lim[i], x1))]
+                if q[3] - q[0] < 0.004 and q[2] - q[1] < 0.004: continue
+                quad(P(q[0], y(us[i]), zz(us[i])), P(q[1], y(us[i + 1]), zz(us[i + 1])), P(q[2], y(us[i + 1]), zz(us[i + 1])), P(q[3], y(us[i]), zz(us[i])), m, (0, 1, 0))
+    piso(0.0, 1.0, lambda s: 0.345, 0.05, "MarMadeira", 0.2)
+    f0 = ss(1.55); topo = lambda s: sheer(s) - 0.03
+    piso(f0, 0.995, topo, 0.07, "MarMadeira", 0.16, 12)
+    a, b = half(f0, 0.34) - 0.05, half(f0, topo(f0)) - 0.05   # antepara: fecha o porao da proa
+    quad(P(-a, 0.33, 1.55), P(-b, topo(f0), 1.55), P(b, topo(f0), 1.55), P(a, 0.33, 1.55), "MarCreme", (0, 0, -1)); p.box(P(0, topo(f0) + 0.01, 1.55), (2 * b + 0.04, 0.07, 0.05), "MarMadeira", bevel=0.012)
+    p.box(P(0, 0.52, 1.535), (0.42, 0.03, 0.26), "MarMadeira", bevel=0.01); p.ball(P(0.15, 0.52, 1.505), 0.02, "MarOcre", 8, 6)
+    p.box(P(0, topo(ss(1.95)) + 0.03, 1.95), (0.5, 0.42, 0.06), "MarCreme", bevel=0.02); p.box(P(0, topo(ss(1.95)) + 0.065, 1.95), (0.3, 0.05, 0.025), "MarMadeira", bevel=0.008)   # escotilha
+    # cunhos de amarrar: proa e popa dos dois lados
+    def cunho(x, y, z, ao_longo=True):
+        for d in (-0.05, 0.05): p.cyl(P(x, y, z + d) if ao_longo else P(x + d, y, z), P(x, y + 0.06, z + d) if ao_longo else P(x + d, y + 0.06, z), 0.018, "MarFerro", n=8)
+        tubo([P(x, y + 0.075, z - 0.14), P(x, y + 0.065, z - 0.06), P(x, y + 0.065, z + 0.06), P(x, y + 0.075, z + 0.14)] if ao_longo else [P(x - 0.14, y + 0.075, z), P(x, y + 0.065, z), P(x + 0.14, y + 0.075, z)], 0.02, "MarFerro")
+    for z in (-2.3, 2.2):
+        for sg in (-1, 1): cunho(sg * (half(ss(z), sheer(ss(z))) - 0.02), sheer(ss(z)) + 0.03, z)
+    # entrada: degrau dos dois lados e o balaustre em que ela se segura
+    for sg in (-1, 1):
+        p.box(P(sg * 0.66, 0.45, 0.78), (0.36, 0.44, 0.22), "MarCreme", bevel=0.015); p.box(P(sg * 0.65, 0.555, 0.78), (0.4, 0.48, 0.03), "MarMadeira", bevel=0.01)
+        s = ss(1.16); x = sg * (half(s, sheer(s)) - 0.02); y = sheer(s) + 0.03
+        p.cyl(P(x, y - 0.02, 1.16), P(x, y + 0.03, 1.16), 0.045, "MarFerro", n=12); p.cyl(P(x, y, 1.16), P(x, 1.52, 1.16), 0.019, "MarFerro", n=10); p.ball(P(x, 1.54, 1.16), 0.034, "MarOcre", 12, 8)
+    # posto de quem conduz: banco com almofada, painel, timao, manete e bussola
+    for x in (-0.48, 0.48): p.box(P(x, 0.465, 0.5), (0.06, 0.3, 0.24), "MarEscura", bevel=0.012)
+    p.box(P(0, 0.47, 0.5), (0.96, 0.05, 0.08), "MarEscura", bevel=0.01); p.box(P(0, 0.6, 0.5), (1.2, 0.36, 0.045), "MarMadeira", bevel=0.014); p.box(P(0, 0.63, 0.5), (0.98, 0.31, 0.03), "MarMostarda", bevel=0.013)
+    p.box(P(0, 0.62, 1.29), (0.3, 0.2, 0.56), "MarCreme", bevel=0.03); p.box(P(0, 0.93, 1.27), (0.5, 0.26, 0.07), "MarMadeira", (0.35, 0, 0), 0.02)
+    hx, hy, hz = 0, 1.0, 1.12; R = 28
+    p.loft([[P(hx + math.cos(u) * (0.15 + 0.017 * math.cos(v)), hy + math.sin(u) * (0.15 + 0.017 * math.cos(v)), hz + 0.017 * math.sin(v)) for v in [k * math.tau / 8 for k in range(8)]] for u in [k * math.tau / R for k in range(R + 1)]], "MarMadeira", caps=False)
+    for a in (0, 60, 120):
+        d = Vector((math.cos(math.radians(a)), math.sin(math.radians(a)))); p.cyl(P(-d.x * 0.19, hy - d.y * 0.19, hz), P(d.x * 0.19, hy + d.y * 0.19, hz), 0.011, "MarMadeira", n=8)
+        for q in (-1, 1): p.ball(P(q * d.x * 0.19, hy + q * d.y * 0.19, hz), 0.017, "MarMadeira", 8, 6)
+    p.cyl(P(0, hy, hz - 0.03), P(0, hy, hz + 0.02), 0.04, "MarOcre", n=14); p.cyl(P(0, hy, hz), P(0, 0.94, 1.26), 0.022, "MarFerro", n=10)
+    p.cyl(P(0.17, 0.94, 1.24), P(0.17, 1.07, 1.19), 0.011, "MarFerro", n=8); p.ball(P(0.17, 1.08, 1.185), 0.026, "MarVinho", 10, 8); p.ball(P(-0.17, 0.975, 1.26), 0.045, "MarVidro", 12, 8); p.cyl(P(-0.17, 0.95, 1.26), P(-0.17, 0.975, 1.26), 0.055, "MarOcre", n=14)
+    # mastro na popa, com pe reforcado, e a descarga do motor
+    p.box(P(0, 0.4, -2.2), (0.24, 0.24, 0.1), "MarEscura", bevel=0.02); p.cyl(P(0, 0.35, -2.2), P(0, 3.2, -2.2), 0.045, "MarMadeira", 0.03, 12); p.ball(P(0, 3.22, -2.2), 0.05, "MarOcre", 10, 8)
+    p.cyl(P(0.42, 0.24, Z0 + 0.02), P(0.42, 0.24, Z0 - 0.07), 0.045, "MarFerro", n=14)
+    p.done("Casco", 34, normals=False)
+
+FEITOS = {"Veleiro": veleiro, "Traineira": traineira, "Balsa": balsa, "Gaivota": gaivota, "Golfinho": golfinho, "Cabine": cabine, "Covo": covo, "Pesca": pesca, "Barco": barco}
 show = []
 for nome, f in FEITOS.items():
+    if SO and nome not in SO: continue
     before = set(bpy.data.objects); f(); obs = [o for o in bpy.data.objects if o not in before]
     bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = obs[0]
     tris = sum(len(p.vertices) - 2 for o in obs for p in o.data.polygons); print(f"[mar] {nome}: {len(obs)} objetos, {tris} tris")

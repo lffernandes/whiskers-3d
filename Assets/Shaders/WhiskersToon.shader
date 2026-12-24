@@ -39,6 +39,7 @@ Shader "Whiskers/Toon"
         _DetailNormalScale ("Forca do relevo", Range(0, 2)) = 1
         _DetailSwap ("Girar no chao", Float) = 0
         _DetailParallax ("Profundidade no chao (m)", Range(0, 0.08)) = 0
+        [ToggleUI] _Preso ("Pintura presa a peca (o que se move)", Float) = 0
         [Header(Cabelo (mascara na cor por vertice R))]
         [Toggle(_HAIR)] _Hair ("Brilho de cabelo", Float) = 0
         _HairSpecColor ("Cor do brilho", Color) = (1, 0.86, 0.72, 1)
@@ -175,6 +176,7 @@ Shader "Whiskers/Toon"
                 half3 color : TEXCOORD5;   // copa: sombra interna e luz no topo, assadas no Blender
                 #endif
                 float3 duv : TEXCOORD6;
+                float3 paintPos : TEXCOORD7;   // onde a pintura e lida: no mundo, ou na peca (_Preso)
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -226,6 +228,8 @@ Shader "Whiskers/Toon"
                 o.tangentWS = half4(n.tangentWS, v.tangentOS.w * GetOddNegativeScale());
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
                 o.duv = v.duv;
+                float4x4 m = GetObjectToWorldMatrix();
+                o.paintPos = _Preso > 0.5h ? v.positionOS.xyz * float3(length(m._m00_m10_m20), length(m._m01_m11_m21), length(m._m02_m12_m22)) : p.positionWS;
                 o.fog = ComputeFogFactor(p.positionCS.z);
                 return o;
             }
@@ -282,7 +286,7 @@ Shader "Whiskers/Toon"
                 // mantendo a cor base (paleta nao muda). Forca 0 = desligado.
                 if (_PaintStrength > 0.001h)
                 {
-                    half paint = PaintedVariation(i.positionWS);
+                    half paint = PaintedVariation(i.paintPos);
                     half3 painted = albedo * _PaintTint.rgb * (0.82h + 0.36h * paint);
                     albedo = lerp(albedo, painted, _PaintStrength);
                 }
@@ -294,14 +298,21 @@ Shader "Whiskers/Toon"
                 half3 sandAlb = _SandColor.rgb * SAMPLE_TEXTURE2D(_SandMap, sampler_SandMap, i.positionWS.xz * _SandScale).rgb * 2.0h;
                 #endif
                 #if defined(_WORLD_DETAIL)
-                WorldDetail(i.positionWS, i.duv, i.tangentWS.xyz, bit, albedo, N);
+                if (_Preso > 0.5h)
+                {
+                    float3x3 m = (float3x3)GetObjectToWorldMatrix();
+                    half3 n = normalize(mul(N, m)), nt = normalize(mul(i.tangentWS.xyz, m)), nb = normalize(mul(bit, m));
+                    WorldDetail(i.paintPos, i.duv, nt, nb, albedo, n);
+                    N = normalize(mul(m, n));
+                }
+                else WorldDetail(i.positionWS, i.duv, i.tangentWS.xyz, bit, albedo, N);
                 #endif
                 half wc = (half)_Watercolor * _WcAmount;
                 half wash = 0.5h;
                 if (wc > 0.001h)
                 {
-                    wash = WcWash(i.positionWS);
-                    albedo = WcAlbedo(albedo, i.positionWS, wash, wc);
+                    wash = WcWash(i.paintPos);
+                    albedo = WcAlbedo(albedo, i.paintPos, wash, wc);
                 }
                 half ambient = _AmbientStrength;
                 #if defined(_SAND_BLEND)
@@ -363,7 +374,7 @@ Shader "Whiskers/Toon"
                 LIGHT_LOOP_END
                 #endif
 
-                if (wc > 0.001h) color = WcFinish(color, i.positionWS, lit, wc);
+                if (wc > 0.001h) color = WcFinish(color, i.paintPos, lit, wc);
                 color = MixFog(color, i.fog);
                 return half4(color, 1.0h - _See);
             }

@@ -65,6 +65,7 @@ Material:
     - _OutlineWidth: 0
     - _PaintScale: 0.8
     - _PaintStrength: 0.1
+    - _Preso: 1
     - _RampSmooth: 0.06
     - _RampThreshold: 0.5
     - _RimStrength: 0.25

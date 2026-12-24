@@ -139,6 +139,14 @@ namespace Whiskers.Tests
                             Assert.Less(Quaternion.Angle(t.Turn(s - 0.25f), t.Turn(s)), 7f, $"{scene}: a proa nao da tranco em {s} m");
                         }
                         Assert.Less(Quaternion.Angle(Quaternion.identity, t.Turn(moored * t.Length)), 0.1f, $"{scene}: alinhado com o cais");
+                        // o contorno do casco (popa, meio e proa) nunca passa da face das defensas, em x = -1,1
+                        for (float s = 0f; s <= t.Length; s += 0.1f)
+                            foreach (var (z, x) in new[] { (-2.65f, 0.87f), (-1.3f, 0.98f), (-0.1f, 1.05f), (1f, 0.93f), (2f, 0.6f), (2.95f, 0.05f) })
+                                foreach (float side in new[] { -1f, 1f })
+                                {
+                                    var p = t.At(s) + t.Turn(s) * new Vector3(side * x, 0f, z);
+                                    if (Mathf.Abs(p.z) < 3.2f) Assert.Greater(p.x, -1.11f, $"{scene}: casco entra no pier em {s} m");
+                                }
                     }
                 }
                 finally { UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(open); }

@@ -12,7 +12,7 @@ namespace Whiskers.EditorTools
     {
         static readonly Dictionary<string, string> SeaColors = new()
         {
-            ["MarAzul"] = "#3F6FA3", ["MarVinho"] = "#A8483F", ["MarCreme"] = "#F1E8D6", ["MarVerde"] = "#5E9C8C", ["MarOcre"] = "#C98F4A", ["MarMadeira"] = "#A97B50",
+            ["MarAzul"] = "#3F6FA3", ["MarVinho"] = "#A8483F", ["MarCreme"] = "#F1E8D6", ["MarVerde"] = "#5E9C8C", ["MarOcre"] = "#C98F4A", ["MarMostarda"] = "#E3A92F", ["MarMadeira"] = "#A97B50",
             ["MarEscura"] = "#6E4E38", ["MarVela"] = "#FBF6EC", ["MarVidro"] = "#35566B", ["MarRede"] = "#7FA08C", ["MarBoia"] = "#E8734F", ["MarFerro"] = "#4A4550",
             ["MarGaivota"] = "#F7F4EC", ["MarAsa"] = "#A9B4BE", ["MarPreto"] = "#2E2C33", ["MarBico"] = "#EBA33C", ["MarGolfinho"] = "#6E8CA3", ["MarBarriga"] = "#DCE6EA", ["MarPeixe"] = "#8FB7C4",
         };
@@ -28,6 +28,7 @@ namespace Whiskers.EditorTools
                 {
                     var t = Mat(m.name, colors[m.name]);
                     t.SetColor("_ShadowColor", HexColor(m.name == "MarVela" ? "#EFE3D8" : "#CDBFC6"));   // pano deixa passar luz; pintura clara nao vira rosa na sombra
+                    t.SetFloat("_Preso", 1f);   // a pintura anda com a peca
                     t.SetFloat("_Cull", 0f);   // borda do casco, pano e nadadeira aparecem dos dois lados
                     return t;
                 }).ToArray();
@@ -97,6 +98,20 @@ namespace Whiskers.EditorTools
             foreach (var (at, size) in lamps) Part(n, "Brilho", MatUnlit("Glow", "#FFD58A"), at, size, false).GetComponent<Renderer>().enabled = false;
         }
 
+        // Gotas de agua (salto do golfinho, proa do barco). Quem usa solta as gotas: nada sai sozinho.
+        static ParticleSystem Spray(Transform root, string name, int max)
+        {
+            var sp = new GameObject(name); sp.transform.SetParent(root, false);
+            var ps = sp.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main; main.playOnAwake = false; main.loop = false; main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.8f); main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 3.2f);
+            main.gravityModifier = 0.9f; main.simulationSpace = ParticleSystemSimulationSpace.World; main.maxParticles = max;
+            var em = ps.emission; em.enabled = false;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 34f; sh.radius = 0.15f; sh.rotation = new Vector3(-90f, 0f, 0f);
+            var so = ps.sizeOverLifetime; so.enabled = true; so.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
+            var pr = sp.GetComponent<ParticleSystemRenderer>(); pr.renderMode = ParticleSystemRenderMode.Mesh; pr.mesh = Resources.GetBuiltinResource<Mesh>("Sphere.fbx"); pr.sharedMaterial = MatUnlit("GotaMar", "#F3FAF7");
+            return ps;
+        }
+
         // Quem navega e quem vive na agua. f = metros pra frente do pier, s = pro lado.
         static void SeaLife(Transform root)
         {
@@ -109,15 +124,7 @@ namespace Whiskers.EditorTools
             NightGlow(v.transform, (new Vector3(0f, 5.0f, 0.75f), Vector3.one * 0.22f), (new Vector3(0f, 1.95f, 0.2f), new Vector3(1.4f, 0.5f, 0.03f)), (new Vector3(0f, 1.95f, -1f), new Vector3(1.8f, 0.45f, 1.5f)));
             v = Ship(root, "Balsa", 24f, 6.2f, 4.2f, 0.12f, 0.3f, R((225, -180), (222, 0), (228, 180), (250, 195), (258, 0), (250, -195))); v.roll = 0.6f;
             NightGlow(v.transform, (new Vector3(0f, 2.45f, -1.6f), new Vector3(4.78f, 0.6f, 12.6f)), (new Vector3(0f, 4.4f, -0.4f), new Vector3(3.98f, 0.5f, 8.2f)), (new Vector3(0f, 8.7f, 3f), Vector3.one * 0.3f));
-            // espirro de agua, um so pra todos os saltos
-            var sp = new GameObject("Espirro"); sp.transform.SetParent(root, false);
-            var ps = sp.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = ps.main; main.playOnAwake = false; main.loop = false; main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.8f); main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 3.2f);
-            main.gravityModifier = 0.9f; main.simulationSpace = ParticleSystemSimulationSpace.World; main.maxParticles = 80;
-            var em = ps.emission; em.enabled = false;
-            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 34f; sh.radius = 0.15f; sh.rotation = new Vector3(-90f, 0f, 0f);
-            var so = ps.sizeOverLifetime; so.enabled = true; so.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
-            var pr = sp.GetComponent<ParticleSystemRenderer>(); pr.renderMode = ParticleSystemRenderMode.Mesh; pr.mesh = Resources.GetBuiltinResource<Mesh>("Sphere.fbx"); pr.sharedMaterial = MatUnlit("GotaMar", "#F3FAF7");
+            var ps = Spray(root, "Espirro", 80);   // um so pra todos os saltos
 
             void Leap(string model, Vector3 c, Vector2 area, float h, float reach, float sec, Vector2 every, int jumps, float follow, float size)
             {
@@ -198,6 +205,16 @@ namespace Whiskers.EditorTools
             Tube(root, "Mourao", m, p, u => rs[Mathf.RoundToInt(u * (rs.Count - 1))], 18);
         }
 
+        // Espuma da agua batendo numa estaca (a altura vem da agua, no shader).
+        static void StakeFoam(Transform root, float x, float z)
+        {
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+            for (int i = 0; i <= 12; i++) { float a = i / 12f * Mathf.PI * 2f; var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); v.Add(d * 0.09f); v.Add(d * 0.4f); uv.Add(new Vector2(i / 12f, 0f)); uv.Add(new Vector2(i / 12f, 1f)); }
+            for (int i = 0; i < 12; i++) { int a = i * 2; t.AddRange(new[] { a, a + 2, a + 1, a + 1, a + 2, a + 3 }); }
+            var f = MeshObject("Espuma estaca", FoamMat(), v, t, uv); f.transform.SetParent(root, false); f.transform.localPosition = new Vector3(x, -0.165f, z);
+            f.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+        }
+
         // Em cima do pier, so o que conta historia: guarda-corpo de corda, luzinhas ate o poste, pescaria e um covo. O resto fica livre pro mar.
         static void PierLife(Transform root, float len, float half, float top, System.Func<float, float> Y)
         {
@@ -214,27 +231,19 @@ namespace Whiskers.EditorTools
                 Post(root, post, -X, z, mast ? top + 2.42f : Y(z) + 1f, PostR, mast ? 0.065f : PostR);
                 Post(root, post, X, z, Y(z) + 0.12f, PostR, PostR);
                 Part(root, "Travessa", post, new Vector3(0f, Y(z) - 0.29f, z), new Vector3(2f * (X - PostR), 0.14f, 0.14f), false);
+                if (z > 6f)   // maos francesas: do mourao pra travessa, onde a estrutura aparece por cima da agua
+                    foreach (float s in new[] { -1f, 1f }) Part(root, "Mao francesa", post, new Vector3(s * (X - 0.36f), Y(z) - 0.52f, z), new Vector3(0.08f, 0.62f, 0.09f), false).transform.localRotation = Quaternion.Euler(0f, 0f, s * 45f);
                 float rm = mast ? 0.092f : PostR;
                 foreach (float h in new[] { rail, low }) Coil(root, corda, new Vector3(-X, Y(z) + h, z), rm + 0.018f);
                 zs.Add(z);
             }
-            foreach (float z in new[] { 8f, 14f }) Coil(root, corda, new Vector3(X, 0.42f, z), PostR + 0.018f);   // onde o barco amarra
+            foreach (float z in new[] { 8f, 14f }) Coil(root, corda, new Vector3(X, top - 0.05f, z), PostR + 0.018f);   // onde o barco amarra
             for (int i = 1; i < zs.Count; i++)
                 foreach (var (h, s) in new[] { (rail, 0.12f), (low, 0.1f) })
                     Cord(root, corda, new Vector3(-X, Y(zs[i - 1]) + h, zs[i - 1] + 0.1f), new Vector3(-X, Y(zs[i]) + h, zs[i] - 0.1f), s, 0.022f);
             // pousos com caminho livre pro mar: longe do mastro, do poste e da vara (a seta azul e por onde ela chega)
             Perch(-X, Y(5f) + 1f, 5f, Vector3.left); Perch(-X, Y(2f) + 1f, 2f, Vector3.left); Perch(X, top + 0.12f, len, Vector3.forward);
-            // espuma batendo nas estacas
-            var foam = AssetDatabase.LoadAssetAtPath<Material>($"{MatDir}/Espuma do barco.mat");
-            for (float z = 2f; z <= len; z += 3f)
-                foreach (float x in new[] { -half - PostOut, half + PostOut })
-                {
-                    var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
-                    for (int i = 0; i <= 12; i++) { float a = i / 12f * Mathf.PI * 2f; var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); v.Add(d * 0.09f); v.Add(d * 0.4f); uv.Add(new Vector2(i / 12f, 0f)); uv.Add(new Vector2(i / 12f, 1f)); }
-                    for (int i = 0; i < 12; i++) { int a = i * 2; t.AddRange(new[] { a, a + 2, a + 1, a + 1, a + 2, a + 3 }); }
-                    var f = MeshObject("Espuma estaca", foam, v, t, uv); f.transform.SetParent(root, false); f.transform.localPosition = new Vector3(x, -0.165f, z);
-                    f.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-                }
+            for (float z = 2f; z <= len; z += 3f) foreach (float x in new[] { -X, X }) StakeFoam(root, x, z);
             // luzinhas do mastro ate o poste do fim: acendem com as da rua
             var varal = Child(root, "Varal do pier"); varal.gameObject.AddComponent<NightLight>();
             Vector3 v1 = new(-half + 0.27f, top + 2.5f, len - 0.46f);

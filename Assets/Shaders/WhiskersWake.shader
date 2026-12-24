@@ -6,7 +6,7 @@ Shader "Whiskers/Wake"
     {
         _Foam ("Espuma", Color) = (0.97, 0.97, 0.93, 1)
         _Speed ("Velocidade", Float) = 1
-        _Praia ("Metros ate a praia", Float) = 60
+        _Forca ("Velocidade do barco (0 a 1)", Range(0, 1)) = 1
     }
     SubShader
     {
@@ -22,7 +22,7 @@ Shader "Whiskers/Wake"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Mar.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                half4 _Foam; half _Speed; float _Praia;
+                half4 _Foam; half _Speed; half _Forca;
             CBUFFER_END
             struct A { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
             struct V { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float2 os : TEXCOORD3; float3 ws : TEXCOORD1; float fog : TEXCOORD2; };
@@ -31,7 +31,7 @@ Shader "Whiskers/Wake"
             V vert(A v)
             {
                 V o; o.ws = TransformObjectToWorld(v.positionOS.xyz);
-                o.ws.y = -0.2 + MarOnda(o.ws.xz, _Praia).z + 0.05;   // -0.2 = Sea.Level
+                o.ws.y = -0.2 + MarOnda(o.ws.xz, MarPraia(o.ws.xz)).z + MarMarola(o.ws.xz, MarPraia(o.ws.xz), _Time.y) + 0.035;   // -0.2 = Sea.Level
                 o.positionCS = TransformWorldToHClip(o.ws); o.uv = v.uv; o.os = v.positionOS.xz; o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
@@ -43,13 +43,15 @@ Shader "Whiskers/Wake"
                 float2 q = float2(i.os.x * 2.2, i.os.y * 0.75 + t * 1.3);
                 float n = Noise(q) * 0.6 + Noise(q * 2.3 + 5.1) * 0.4;
                 float hull = 0.27 * smoothstep(0.0, 0.13, y);                                   // cola no casco da proa ate a popa
-                float mid = hull + 0.62 * smoothstep(0.1, 1.0, y) + (Noise(float2(y * 9.0 - t * 0.6, 1.0)) - 0.5) * 0.07;
+                float mid = hull + 0.62 * lerp(0.55, 1.0, _Forca) * smoothstep(0.1, 1.0, y) + (Noise(float2(y * 9.0 - t * 0.6, 1.0)) - 0.5) * 0.03;
                 float w = lerp(0.035, 0.12, y) * smoothstep(0.0, 0.05, y);
                 float arm = 1.0 - abs(x - mid) / w;                                              // 1 no miolo, 0 na borda
                 float wash = (1.0 - x / lerp(0.24, 0.34, y)) * smoothstep(0.33, 0.42, y);         // agua batida atras da popa
                 float cut = lerp(0.12, 0.8, y);
-                float a = max(smoothstep(cut, cut + 0.10, arm * 0.75 + n * 0.45), smoothstep(cut, cut + 0.12, wash * 0.45 + n * 0.62) * 0.8);
-                a *= step(0.0, arm + wash) * (1.0 - smoothstep(0.75, 1.0, y)) * 0.9;
+                // cada um com o seu limite: somados, o braco (negativo no meio) apagava a agua batida
+                float a = max(smoothstep(cut + 0.12, cut + 0.26, arm * 0.62 + n * 0.62) * step(0.0, arm), smoothstep(cut + 0.08, cut + 0.24, wash * 0.32 + (n * 0.5 + Noise(q * 4.1) * 0.5) * 0.85) * 0.75 * step(0.001, wash));
+                a *= (1.0 - smoothstep(0.45, 1.0, y / max(_Forca * 0.7 + 0.3, 0.01))) * 0.9 * smoothstep(0.0, 0.35, _Forca);   // devagar: curta, rala, e some
+                a *= smoothstep(0.8, 3.5, MarPraia(i.ws.xz));   // nao sobe na areia
                 Light L = GetMainLight();
                 half3 col = _Foam.rgb * (L.color * 0.75 + SampleSH(half3(0, 1, 0)) * 0.45);
                 col = MixFog(col, i.fog);

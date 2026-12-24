@@ -7,20 +7,21 @@ using UnityEngine.UIElements;
 
 namespace Whiskers
 {
-    // Atracadouro de cada lugar: escolher o destino, embarcar pela prancha, navegar, chegar e desembarcar.
+    // Atracadouro de cada lugar: escolher o destino, embarcar pelo patamar fixo do pier, navegar, chegar e desembarcar.
     // Tudo no referencial do barco atracado: +z = proa, -x = terra. As regras de quem pode viajar sao do Worlds.
+    // So o barco, as cordas e a agua se mexem: o pier e parado.
     // Daqui sai a unica viagem do jogo; quem chega de barco aparece sentado nele, nunca solto na cena.
     public class Ferry : Spot
     {
         public Transform boat, hull;         // boat anda no plano; hull (filho) sobe, desce e joga com a agua
-        public GameObject ropes;
-        public Renderer wake;
-        public Transform plank;
+        public Transform[] lines;            // cordas: a raiz fica amarrada no poste, a malha vai ate z = 1
+        public Vector3[] cleats;             // cunhos do barco (referencial do hull), um por corda
+        public Renderer wake, ring;          // rastro e espuma em volta do casco
+        public ParticleSystem spray;
         /// <summary>O que muda de um lugar pro outro.</summary>
         [Serializable] public struct Dock
         {
-            public Vector3 plankEnd;             // ponta da prancha em terra
-            public Vector3 ground;               // onde ela pisa antes da prancha
+            public Vector3 ground;               // onde ela pisa antes do patamar
             public Vector3 ashore;               // onde ela para ao desembarcar, virada pro caminho
             public Vector3[] depart, arrive;     // rota de saida e de chegada
             public Vector3 shotOut, shotIn;      // onde a camera fica na partida e na chegada
@@ -28,8 +29,10 @@ namespace Whiskers
         public Dock dock;
 
         // no barco (referencial do hull); o GreyboxBuilder.Barco monta as pecas nestes pontos
-        public static readonly Vector3 Gunwale = new(-0.85f, 0.76f, 0.78f), Step = new(-0.60f, 0.56f, 0.78f), Deck = new(-0.30f, 0.345f, 0.78f), Stand = new(0f, 0.345f, 0.74f), Helm = new(0f, 1.0f, 1.12f);
-        const float Walk = 1.3f, Cruise = 4.2f, FadeAt = 24f;
+        public static readonly Vector3 Gunwale = new(-0.89f, 0.775f, 0.78f), Step = new(-0.64f, 0.57f, 0.78f), Deck = new(-0.32f, 0.345f, 0.78f), Stand = new(0f, 0.345f, 0.74f), Helm = new(0f, 1.0f, 1.12f);
+        static readonly Vector3 Rail = new(-0.81f, 1.42f, 1.16f);    // balaustre em que ela se segura pra passar
+        static readonly Vector3 Edge = new(-1.27f, 0.85f, 0.78f);    // beira do patamar fixo (referencial do cais)
+        const float Walk = 1.35f, Out = 6f, In = 4.8f, FadeAt = 19f;
 
         /// <summary>Viagem em cena: a Izzy e a camera sao do barco.</summary>
         public static bool Sailing { get; private set; }
@@ -38,8 +41,9 @@ namespace Whiskers
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { Sailing = Coming = false; }
 
-        Vector3 berth; Quaternion dockTurn; float phase, plankOut = 1f;
-        Animator anim; TopDownCamera view; Material foam;
+        Vector3 berth; Quaternion dockTurn; float phase, tied = 1f;
+        Animator anim; TopDownCamera view; Material trail, foam;
+        Vector3 was; float speed, force, yaw, nose, lean, drops;
 
         // ---------- escolher o destino ----------
         Ui.Screen screen;
@@ -145,14 +149,58 @@ namespace Whiskers
 
         void Put(Track t, float s) => boat.SetPositionAndRotation(AtDock(t.At(s)), dockTurn * t.Turn(s));
 
-        void Moor(bool on)
+        void Moor() { boat.SetPositionAndRotation(berth, dockTurn); tied = 1f; }
+
+        void Awake()
         {
-            ropes.SetActive(on); wake.enabled = !on;
-            if (on) boat.SetPositionAndRotation(berth, dockTurn);
+            berth = was = boat.position; dockTurn = boat.rotation; yaw = boat.eulerAngles.y; phase = berth.x * 0.37f + berth.z * 0.11f;
+            trail = wake.material; foam = ring.material; Splash();
+        }
+        void OnDestroy() { Destroy(trail); Destroy(foam); }
+
+        // Esteira, onda da proa e respingo seguem a velocidade: parado nao tem nada disso.
+        void Splash()
+        {
+            wake.enabled = force > 0.02f;
+            trail.SetFloat("_Forca", force); foam.SetFloat("_Forca", force);
+            drops += Mathf.Max(0f, force - 0.35f) * 34f * Time.deltaTime;
+            if (drops < 1f) return;
+            var at = spray.transform.position; at.y = Sea.Height(at); spray.transform.position = at;
+            spray.Emit(new ParticleSystem.EmitParams { startSize = UnityEngine.Random.Range(0.03f, 0.075f), applyShapeToPosition = true }, (int)drops);
+            drops %= 1f;
         }
 
-        void Awake() { berth = boat.position; dockTurn = boat.rotation; phase = berth.x * 0.37f + berth.z * 0.11f; foam = wake.material; wake.enabled = false; }
-        void OnDestroy() => Destroy(foam);
+        // O casco assenta na agua de verdade (popa, proa e os dois bordos medem a onda), levanta a proa quando acelera e deita na curva.
+        // Perto do cais o jogo diminui, pra ela entrar e sair com o barco firme.
+        void Float()
+        {
+            float dt = Mathf.Max(Time.deltaTime, 1e-4f), k = 1f - Mathf.Exp(-4f * dt);
+            Vector3 at = boat.position, f = boat.forward, r = boat.right;
+            float v = Vector3.Distance(at, was) / dt, turn = Mathf.DeltaAngle(yaw, boat.eulerAngles.y) / dt;
+            was = at; yaw = boat.eulerAngles.y;
+            float before = speed; speed = Mathf.Lerp(speed, v, 1f - Mathf.Exp(-10f * dt));
+            force = Mathf.MoveTowards(force, Mathf.Clamp01(speed / In), dt * 1.2f);
+            nose = Mathf.Lerp(nose, Mathf.Clamp((speed - before) / dt * 1.3f, -2.5f, 3.5f), k);
+            lean = Mathf.Lerp(lean, Mathf.Clamp(turn * 0.09f, -5f, 5f), k);
+            float bow = Sea.Height(at + f * 2.1f), stern = Sea.Height(at - f * 2f), port = Sea.Height(at - r * 0.8f), star = Sea.Height(at + r * 0.8f);
+            float calm = Mathf.Lerp(0.3f, 1f, Mathf.InverseLerp(0f, 6f, Vector3.Distance(at, berth))), t = Time.time + phase;
+            hull.localPosition = Vector3.up * ((bow + stern + port + star) / 4f - Sea.Level + Mathf.Sin(t * 1.1f) * 0.012f);
+            hull.localRotation = Quaternion.Euler(Mathf.Atan2(stern - bow, 4.1f) * Mathf.Rad2Deg * Mathf.Max(calm, 0.6f) - nose + Mathf.Sin(t * 0.77f) * 0.7f * calm, 0f,
+                Mathf.Atan2(star - port, 1.6f) * Mathf.Rad2Deg * calm - lean + Mathf.Sin(t * 1.1f) * 1.6f * calm);
+        }
+
+        // Cordas: a ponta do pier nao sai do lugar; a do barco vai junto com o cunho, ou volta pro poste quando solta.
+        void Lines()
+        {
+            for (int i = 0; i < lines.Length; i++)
+            {
+                lines[i].gameObject.SetActive(tied > 0.01f);
+                var to = Aboard(cleats[i]) - lines[i].position;
+                float u = Mathf.SmoothStep(0f, 1f, tied);
+                lines[i].rotation = Quaternion.LookRotation(to + Vector3.down * (1f - u));
+                lines[i].localScale = new Vector3(1f, Mathf.Lerp(3f, 1f, u), Mathf.Max(0.01f, to.magnitude * u));
+            }
+        }
 
         protected override void Start()
         {
@@ -167,15 +215,9 @@ namespace Whiskers
 
         protected override void Update()
         {
-            float t = Time.time + phase, water = Sea.Height(boat.position) - Sea.Level;
-            hull.localPosition = Vector3.up * (water * 0.8f + Mathf.Sin(t * 1.1f) * 0.05f);
-            hull.localRotation = Quaternion.Euler(Mathf.Sin(t * 0.77f) * 1.4f, 0f, Mathf.Sin(t * 1.1f) * 2.4f);
-            if (wake.enabled) foam.SetFloat("_Praia", Mathf.Max(0f, Sea.Shore(boat.position)));
-            // prancha: um lado em terra, o outro na borda do barco; recolhida, fica deitada em terra
-            Vector3 a = AtDock(dock.plankEnd), b = Aboard(Gunwale), back = dockTurn * Vector3.left;
-            float len = Vector3.Distance(dock.plankEnd, Gunwale), k = Mathf.SmoothStep(0f, 1f, plankOut);
-            var laid = Quaternion.LookRotation(-back);
-            plank.SetPositionAndRotation(Vector3.Lerp(a + back * (len * 0.5f), a + (b - a).normalized * (len * 0.5f), k), Quaternion.Slerp(laid, Sailing && k < 1f || boat.position != berth ? laid : Quaternion.LookRotation(b - a), k));
+            Float();
+            Splash();
+            Lines();
             base.Update();
         }
 
@@ -184,24 +226,26 @@ namespace Whiskers
         {
             Take(dock.shotOut, false);
             var from = izzy.transform.position;
-            yield return Go(() => from, () => AtDock(dock.ground));
-            yield return Go(() => AtDock(dock.ground), () => Aboard(Gunwale));
+            yield return Go(() => from, () => AtDock(dock.ground), 1.7f);
+            yield return Go(() => AtDock(dock.ground), () => AtDock(Edge));
+            Hold(true);
+            yield return Go(() => AtDock(Edge), () => Aboard(Gunwale));
             yield return Go(() => Aboard(Gunwale), () => Aboard(Step));
             yield return Go(() => Aboard(Step), () => Aboard(Deck));
+            Hold(null);
             yield return Go(() => Aboard(Deck), () => Aboard(Stand));
             yield return Face(() => Aboard(Stand), () => hull.forward);
             Body(false);
-            anim.CrossFadeInFixedTime("Sentar", 0.4f, 0, 0f);
-            yield return Until(() => anim.GetCurrentAnimatorStateInfo(0).IsName("Sentada"), 3f, Seat);
+            anim.CrossFadeInFixedTime("Sentar", 0.35f, 0, 0f);
+            yield return Until(() => anim.GetCurrentAnimatorStateInfo(0).IsName("Sentada"), 3f, () => { Seat(); tied = Mathf.MoveTowards(tied, 0f, Time.deltaTime / 0.8f); });   // as cordas voltam pros postes
             Steer(true);
-            Moor(false);
             Interactions.Sound("pano", 0.3f);
+            tied = 0f;
             var t = new Track(dock.depart);
             float s = 0f, v = 0f; bool left = false;
             while (true)
             {
-                plankOut = Mathf.MoveTowards(plankOut, 0f, Time.deltaTime / 0.7f);
-                if (plankOut < 0.35f) v = Mathf.MoveTowards(v, Cruise, Time.deltaTime * 0.95f);   // solta, e so entao anda
+                v = Mathf.MoveTowards(v, Out, Time.deltaTime * 2f);
                 s += v * Time.deltaTime;
                 Put(t, s); Seat(); Film();
                 if (!left && (s > FadeAt || skip))
@@ -216,10 +260,10 @@ namespace Whiskers
         IEnumerator Arrive()
         {
             Take(dock.shotIn, true);
-            Moor(false); plankOut = 0f;
+            tied = 0f; Lines();
             var t = new Track(dock.arrive);
             float s = 0f;
-            Put(t, 0f);
+            Put(t, 0f); was = boat.position; yaw = boat.eulerAngles.y; speed = In; force = 1f; Float(); Splash();
             Body(false);
             anim.Play("Sentada", 0, 0f);
             Seat(); Film();
@@ -229,24 +273,27 @@ namespace Whiskers
             while (t.Length - s > 0.02f)
             {
                 izzy.Frozen = true;
-                s = Mathf.Min(t.Length, s + Mathf.Min(Cruise * 0.9f, Mathf.Sqrt(1.7f * (t.Length - s)) + 0.08f) * Time.deltaTime);   // encosta devagar
+                s = Mathf.Min(t.Length, s + Mathf.Min(In, Mathf.Sqrt(2.4f * (t.Length - s)) + 0.08f) * Time.deltaTime);   // encosta devagar
                 Put(t, s); Seat(); Film();
                 if (skip) { Land(true); yield break; }
                 yield return null;
             }
-            Moor(true);
+            boat.SetPositionAndRotation(berth, dockTurn);
             Steer(false);
             Interactions.Sound("patinha", 0.35f);
             anim.CrossFadeInFixedTime("Levantar", 0.3f, 0, 0f);
-            yield return Until(() => plankOut >= 1f && !anim.IsInTransition(0) && anim.GetCurrentAnimatorStateInfo(0) is var i && (!i.IsName("Levantar") || i.normalizedTime > 0.95f), 3f,
-                () => { plankOut = Mathf.MoveTowards(plankOut, 1f, Time.deltaTime / 0.7f); Seat(); });
+            yield return Until(() => tied >= 1f && !anim.IsInTransition(0) && anim.GetCurrentAnimatorStateInfo(0) is var i && (!i.IsName("Levantar") || i.normalizedTime > 0.95f), 3f,
+                () => { tied = Mathf.MoveTowards(tied, 1f, Time.deltaTime / 0.7f); Seat(); });
             if (skip) { Land(true); yield break; }
             anim.CrossFadeInFixedTime("Parada", 0.25f, 0);
             Body(true);
             yield return Go(() => Aboard(Stand), () => Aboard(Deck));
+            Hold(false);
             yield return Go(() => Aboard(Deck), () => Aboard(Step));
             yield return Go(() => Aboard(Step), () => Aboard(Gunwale));
-            yield return Go(() => Aboard(Gunwale), () => AtDock(dock.ground));
+            yield return Go(() => Aboard(Gunwale), () => AtDock(Edge));
+            Hold(null);
+            yield return Go(() => AtDock(Edge), () => AtDock(dock.ground));
             if (skip) { Land(true); yield break; }
             view.enabled = true; view.Settle();   // a camera volta devagar enquanto ela da os ultimos passos
             filming = false;
@@ -257,7 +304,7 @@ namespace Whiskers
         // Fim sem esperar a cena (pulou, ou a viagem nao comecou): tudo no lugar certo de uma vez.
         void Land(bool toShore)
         {
-            Moor(true); plankOut = 1f;
+            Moor();
             Steer(false);
             anim.Play("Parada", 0, 0f); anim.SetFloat("Speed", 0f);
             var at = AtDock(toShore ? dock.ashore : dock.ground);
@@ -302,21 +349,30 @@ namespace Whiskers
             else { h.ReachBoth(null, null); h.Shape(Grip.Relaxada, Grip.Relaxada); }
         }
 
+        // Mao no balaustre pra passar entre o pier e o barco: entrando ele fica a esquerda dela, saindo, a direita. Nulo = solta.
+        void Hold(bool? boarding)
+        {
+            if (!anim.TryGetComponent<IzzyHands>(out var h)) return;
+            Func<Vector3> at = () => Aboard(Rail);
+            h.ReachBoth(boarding == false ? at : null, boarding == true ? at : null);
+            h.Shape(boarding == false ? Grip.Agarrar : Grip.Relaxada, boarding == true ? Grip.Agarrar : Grip.Relaxada);
+        }
+
         IEnumerator Until(Func<bool> ok, float max, Action each)
         {
             for (float t = 0f; t < max && !skip && !ok(); t += Time.deltaTime) { each(); Film(); yield return null; }
         }
 
-        IEnumerator Go(Func<Vector3> from, Func<Vector3> to)
+        IEnumerator Go(Func<Vector3> from, Func<Vector3> to, float pace = Walk)
         {
             for (float done = 0f; !skip;)
             {
                 Vector3 a = from(), b = to(), way = b - a; way.y = 0f;
                 float len = way.magnitude;
                 if (len < 0.02f) yield break;
-                done += Walk * Time.deltaTime;
+                done += pace * Time.deltaTime;
                 float u = Mathf.Clamp01(done / len);
-                izzy.Led = way / len * Walk;
+                izzy.Led = way / len * pace;
                 izzy.transform.SetPositionAndRotation(Vector3.Lerp(a, b, u), Quaternion.RotateTowards(Quaternion.Euler(0f, izzy.transform.eulerAngles.y, 0f), Quaternion.LookRotation(way), 420f * Time.deltaTime));
                 Film();
                 if (u >= 1f) break;
@@ -347,7 +403,7 @@ namespace Whiskers
         {
             if (Time.time - began > 0.6f && !Loading.Busy && (Controls.Submit.WasPressedThisFrame() || Controls.Cancel.WasPressedThisFrame() || Controls.Interact.WasPressedThisFrame())) skip = true;
             if (!filming) return;
-            blend = Mathf.MoveTowards(blend, 1f, Time.deltaTime / 3.6f);
+            blend = Mathf.MoveTowards(blend, 1f, Time.deltaTime / 2.6f);
             float e = Mathf.SmoothStep(0f, 1f, blend);
             float a0 = Mathf.Atan2(camFrom.x, camFrom.z) * Mathf.Rad2Deg, a1 = Mathf.Atan2(goal.x, goal.z) * Mathf.Rad2Deg;
             float r = Mathf.Lerp(new Vector2(camFrom.x, camFrom.z).magnitude, new Vector2(goal.x, goal.z).magnitude, e);

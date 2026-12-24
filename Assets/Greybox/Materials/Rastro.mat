@@ -25,6 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _Forca: 1
     - _Praia: 60
     - _Speed: 1
     m_Colors:

@@ -6,6 +6,7 @@ Shader "Whiskers/HullFoam"
     {
         _Foam ("Espuma", Color) = (0.97, 0.97, 0.93, 1)
         _Speed ("Velocidade", Float) = 1
+        _Forca ("Velocidade do barco (0 a 1)", Range(0, 1)) = 0
     }
     SubShader
     {
@@ -19,8 +20,9 @@ Shader "Whiskers/HullFoam"
             #pragma fragment frag
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Mar.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                half4 _Foam; half _Speed;
+                half4 _Foam; half _Speed, _Forca;
             CBUFFER_END
             struct A { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
             struct V { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 ws : TEXCOORD1; float fog : TEXCOORD2; };
@@ -34,6 +36,8 @@ Shader "Whiskers/HullFoam"
             V vert(A v)
             {
                 V o; o.ws = TransformObjectToWorld(v.positionOS.xyz);
+                float dm = MarPraia(o.ws.xz);
+                o.ws.y = -0.2 + MarOnda(o.ws.xz, dm).z + MarMarola(o.ws.xz, dm, _Time.y) + 0.03;   // deitada na agua, nao no casco. -0.2 = Sea.Level
                 o.positionCS = TransformWorldToHClip(o.ws); o.uv = v.uv; o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
@@ -43,6 +47,7 @@ Shader "Whiskers/HullFoam"
                 float ang = i.uv.x * 6.2831;
                 // alcance da espuma respira (onda batendo e voltando), cada trecho do casco num tempo
                 float reach = 0.55 + 0.3 * (0.5 + 0.5 * sin(t * 1.6 + ang * 2.0)) + 0.12 * sin(t * 2.7 + ang * 5.0);
+                reach = lerp(reach * 0.55, 1.15, _Forca * smoothstep(0.55, 1.0, 1.0 - abs(i.uv.x * 2.0 - 1.0)));   // onda da proa cresce com a velocidade; parado, so um fio
                 float r = i.uv.y;
                 float bub = Cells(i.ws.xz * 7.0 + float2(t * 0.25, -t * 0.2));
                 float solid = 1.0 - smoothstep(reach * 0.45, reach * 0.55, r);           // faixa cheia colada no casco

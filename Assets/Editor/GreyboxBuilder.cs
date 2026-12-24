@@ -676,7 +676,7 @@ namespace Whiskers.EditorTools
                 m.SetFloat("_DetailNormalScale", tex switch { "Tijolo" => 0.45f, "Reboco" => 0.6f, "Madeira" => 0.7f, _ => 1f });   // parede pintada, nao rocha: relevo so sugerido
                 m.SetFloat("_DetailSwap", name == "RoadAv" ? 1f : 0f);
                 // nivel aparente no chao (parallax): pedra e tabua "saltam", junta afunda
-                m.SetFloat("_DetailParallax", name switch { "Caminho" => 0.035f, "PisoPier" => 0.02f, "Estacionamento" => 0.01f, "Calcada" => 0.03f, "MeioFio" => 0.015f, _ => name.StartsWith("Road") ? 0.05f : 0f });
+                m.SetFloat("_DetailParallax", name switch { "Caminho" => 0.035f, "Estacionamento" => 0.01f, "Calcada" => 0.03f, "MeioFio" => 0.015f, _ => name.StartsWith("Road") ? 0.05f : 0f });
                 m.SetFloat("_WorldDetail", 1f);
                 m.EnableKeyword("_WORLD_DETAIL");
             }

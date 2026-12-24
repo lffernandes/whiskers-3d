@@ -72,7 +72,8 @@ Shader "Whiskers/Water"
                 Varyings o;
                 float3 ws = TransformObjectToWorld(v.positionOS.xyz);
                 float t = _Time.y * _Speed;
-                ws.y += sin(ws.x * 0.4 + t) * cos(ws.z * 0.35 + t * 0.8) * 0.03 * saturate(v.uv.y * 4) + MarOnda(ws.xz, v.uv.y * _Width).z;   // marola parada na beira, onda longa em mar aberto
+                float dm = MarPraia(ws.xz);
+                ws.y += MarMarola(ws.xz, dm, t) + MarOnda(ws.xz, dm).z;   // marola parada na beira, onda longa em mar aberto
                 o.positionWS = ws;
                 o.positionCS = TransformWorldToHClip(ws);
                 o.uv = v.uv;
@@ -100,7 +101,7 @@ Shader "Whiskers/Water"
                 float3 p = i.positionWS;
                 float dm = i.uv.y * _Width;                  // metros ate a praia
                 float far = distance(p.xz, _WorldSpaceCameraPos.xz);
-                float3 swell = MarOnda(p.xz, dm);
+                float3 swell = MarOnda(p.xz, MarPraia(p.xz));
                 float along = sin(p.x * 0.11 + p.z * 0.07) + sin(p.x * 0.05 - p.z * 0.13) * 0.7;
 
                 // cor por fundura, com manchas largas de fundo (pedra/alga) pra o mar nao ser um bloco so
@@ -110,7 +111,8 @@ Shader "Whiskers/Water"
                 // rajada: manchas de agua arrepiada, mais escura, correndo com o vento; crista mais clara e vale mais fundo
                 float gust = smoothstep(0.35, 0.9, sin(p.x * 0.031 - t * 0.21 + sin(p.z * 0.043) * 1.6) * sin(p.z * 0.037 - t * 0.33 + sin(p.x * 0.027) * 1.9)) * smoothstep(12.0, 40.0, dm);
                 col *= 1.0 - gust * 0.14;
-                col = lerp(col, _Shallow.rgb, saturate(swell.z * 1.6) * 0.35);
+                col = lerp(col, _Shallow.rgb, saturate(swell.z * 1.3) * 0.5);
+                col *= 1.0 + min(swell.z, 0.0) * 0.45;
                 // bem na beira da pra ver a areia por baixo
                 col = lerp(half3(0.93, 0.86, 0.66), col, smoothstep(0.0, 2.2, dm) * 0.55 + 0.45);
 
@@ -127,7 +129,7 @@ Shader "Whiskers/Water"
                 slope *= 1.0 - near * 0.5;
                 slope *= 1.0 + gust * 0.7;
                 slope *= lerp(1.0, 0.45, smoothstep(60.0, 260.0, far));   // de longe as ondas curtas somem na media
-                slope += swell.xy * 1.6;
+                slope += swell.xy * 1.5;
                 half3 N = normalize(half3(-slope.x, 1.0, -slope.y));
 
                 Light L = GetMainLight();
@@ -157,9 +159,11 @@ Shader "Whiskers/Water"
                 half chop = smoothstep(0.1, 0.5, sin(dot(p.xz, float2(1.9, 2.7)) + t * 2.1) * sin(dot(p.xz, float2(-2.3, 1.6)) - t * 1.7) + slope.x * 1.5);
                 lit += L.color * road * low * lerp(1.0, chop, 0.75) * smoothstep(8.0, 30.0, dm) * lerp(0.55, 1.1, _SkySunDir.w);
                 half3 H = normalize(L.direction + V);
-                half spec = step(0.992, dot(N, H));
+                
+                half spec = step(0.965, dot(N, H)) * step(Cells(p.xz * 3.2 + float2(t * 0.2, -t * 0.15)), 0.085) * step(0.35, sin(p.x * 2.1 + t * 2.6) * sin(p.z * 1.7 - t * 2.1)) * step(3.0, dm);   // faiscas soltas que piscam: cheio virava mancha de tinta branca
                 lit += spec * L.color * (0.35 + _Sparkle * 3.0);
 
+                half renda = 0;
                 // linhas toon da superficie: rede que se deforma e anda (estilo mar desenhado)
                 {
                     float2 q = p.xz * 0.6;
@@ -170,6 +174,9 @@ Shader "Whiskers/Water"
                     lineK *= 0.5 + 0.5 * sin(q.x * 2.3 + q.y * 1.7 + t * 1.3);           // linhas aparecem e somem aos pedacos
                     lineK *= smoothstep(0.6, 2.0, dm) * (1.0 - smoothstep(6.0, 14.0, dm)) * fine;                            // nao em cima da espuma nem no horizonte
                     lit = lerp(lit, lit * 1.12 + 0.07 * L.color, lineK * 0.6);
+                    // renda de espuma que se abre no alto da onda e se desfaz descendo
+                    float alta = smoothstep(0.17, 0.36, swell.z + (sin(q.x * 1.9 + t * 0.5) + sin(q.y * 2.7 - t * 0.4)) * 0.035);
+                    renda = (1.0 - smoothstep(0.02 + 0.07 * alta, 0.05 + 0.13 * alta, e)) * alta * (1.0 - smoothstep(45.0, 80.0, far)) * 0.75;
                 }
 
                 // causticas no raso: rede de luz que dança no fundo
@@ -199,7 +206,7 @@ Shader "Whiskers/Water"
                 float breathe = 0.35 + 0.25 * sin(t * 0.9 + along * 1.7);
                 float bub = Cells(p.xz * 4.5 - float2(0, t * 0.2));
                 half edge = step(dm, breathe) * step(0.18 + dm * 0.9, bub);
-                half foam = max(max(crest, edge), cap * 0.8);
+                half foam = max(max(max(crest, edge), cap * 0.8), renda);
                 lit = lerp(lit, _Foam.rgb * (L.color * 0.8 + SampleSH(half3(0, 1, 0)) * 0.4), foam);
                 lit = MixFog(lit, ComputeFogFactor(TransformWorldToHClip(p).z));
 
