@@ -35,6 +35,8 @@ namespace Whiskers
         bool acting;
         [System.NonSerialized] public Vector3? ActGoal;      // anda ate aqui
         [System.NonSerialized] public Vector3 ActFace;       // e olha pra ca (direcao)
+        /// <summary>Levada pelo barco (Ferry): a posicao vem de fora, daqui sai so o passo. Nulo = anda sozinha.</summary>
+        [System.NonSerialized] public Vector3? Led;
         /// <summary>Quanto o jogador empurra o direcional, mesmo congelada (sair andando cancela a acao).</summary>
         public float RawMove { get; private set; }
         int unfrozeFrame = -1;
@@ -61,6 +63,13 @@ namespace Whiskers
         {
             var move = Controls.Move.ReadValue<Vector2>();
             RawMove = Mathf.Clamp01(move.magnitude);
+            if (Led is { } led)
+            {
+                Velocity = led; Heading = led.sqrMagnitude > 0.04f ? led.normalized : null;
+                IsRunning = IsCrouching = InteractPressed = false;
+                if (anim != null) { anim.SetFloat("Speed", led.magnitude, 0.12f, Time.deltaTime); anim.SetFloat("Passo", Mathf.Clamp(led.magnitude / 1.4f, 0.3f, 1f)); anim.SetBool("Crouch", false); }
+                return;
+            }
             move = Frozen ? Vector2.zero : Vector2.ClampMagnitude(move, 1f);
 
             IsCrouching = Held(Controls.Crouch, Prefs.Now.crouchToggle, ref crouchOn);

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Whiskers
 {
-    // Ponto de uso da casa e da praca (cama, notebook, bau, canto dos gatos, tintas): chega perto, aparece a dica, E usa.
+    // Ponto de uso da casa e da praca (cama, notebook, bau, canto dos gatos, barco): chega perto, aparece a dica, E usa.
     // So um por vez: o mais perto, no mesmo andar. Gato solto ao lado ganha do movel (a roda dele usa o mesmo E).
     [DefaultExecutionOrder(-5)]
     public abstract class Spot : MonoBehaviour

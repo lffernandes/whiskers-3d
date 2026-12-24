@@ -24,7 +24,7 @@ namespace Whiskers.EditorTools
 
         // Pontos que o resto do builder usa (spawn, cama, gatos), calculados a partir do traçado.
         static Transform izzyHouse;
-        static Vector3 izzySpawn, melSpawn, fumacaSpawn;
+        static Vector3 melSpawn, fumacaSpawn;
         static Bounds izzyYard, horizonZone;
         static Vector3[] sandLines = new Vector3[0];
 
@@ -206,7 +206,6 @@ namespace Whiskers.EditorTools
             if (next < lugares.Count) Debug.LogWarning($"[Greybox] {lugares.Count - next} lugares sem vaga na rua");
 
             // Pontos de jogo derivados do traçado
-            izzySpawn = rua.At(best) + Vector3.up * 0.05f;
             melSpawn = Beside(rua, best + 16f, -1, 3.2f).pos;
             fumacaSpawn = Beside(rua, best + 30f, 1, 3.2f).pos;
 
@@ -662,7 +661,7 @@ namespace Whiskers.EditorTools
             {
                 var mf = r.GetComponent<MeshFilter>();
                 bool meshLod = mf != null && mf.sharedMesh != null && mf.sharedMesh.lodCount > 1;   // lote estatico prenderia no LOD 0
-                bool moves = r.GetComponentInParent<Drift>() != null || r.GetComponentInParent<Vessel>() != null || r.GetComponentInParent<FishingRod>() != null || r.GetComponentInParent<Gull>() != null || r.GetComponentInParent<Leaper>() != null || r.name == "Mar" || r.name is "Mouse" or "Tampa" || r.transform.parent != null && r.transform.parent.name == "Tampa" || r.name.StartsWith("Espuma");   // barco, boia, feixe do farol; em casa, o que mexe com o uso
+                bool moves = r.GetComponentInParent<Drift>() != null || r.GetComponentInParent<Ferry>() != null || r.GetComponentInParent<Vessel>() != null || r.GetComponentInParent<FishingRod>() != null || r.GetComponentInParent<Gull>() != null || r.GetComponentInParent<Leaper>() != null || r.name == "Mar" || r.name is "Mouse" or "Tampa" || r.transform.parent != null && r.transform.parent.name == "Tampa" || r.name.StartsWith("Espuma");   // barco, boia, feixe do farol; em casa, o que mexe com o uso
                 if (!swaps.Contains(r) && r.GetComponent<TextMesh>() == null && !meshLod && !moves)
                     GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
                 // miudeza (flor, pedrinha, prego, placa pequena) nao lanca sombra: some da passada de sombra, ninguem nota

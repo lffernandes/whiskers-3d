@@ -6,6 +6,7 @@ Shader "Whiskers/Wake"
     {
         _Foam ("Espuma", Color) = (0.97, 0.97, 0.93, 1)
         _Speed ("Velocidade", Float) = 1
+        _Praia ("Metros ate a praia", Float) = 60
     }
     SubShader
     {
@@ -21,7 +22,7 @@ Shader "Whiskers/Wake"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Mar.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                half4 _Foam; half _Speed;
+                half4 _Foam; half _Speed; float _Praia;
             CBUFFER_END
             struct A { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
             struct V { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float2 os : TEXCOORD3; float3 ws : TEXCOORD1; float fog : TEXCOORD2; };
@@ -30,7 +31,7 @@ Shader "Whiskers/Wake"
             V vert(A v)
             {
                 V o; o.ws = TransformObjectToWorld(v.positionOS.xyz);
-                o.ws.y = -0.2 + MarOnda(o.ws.xz, 60.0).z + 0.05;   // -0.2 = Sea.Level
+                o.ws.y = -0.2 + MarOnda(o.ws.xz, _Praia).z + 0.05;   // -0.2 = Sea.Level
                 o.positionCS = TransformWorldToHClip(o.ws); o.uv = v.uv; o.os = v.positionOS.xz; o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;
             }

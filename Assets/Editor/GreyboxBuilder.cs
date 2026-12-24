@@ -19,6 +19,7 @@ namespace Whiskers.EditorTools
             Floresta(); Cidade();   // antes: a ilha e a cena que fica aberta no fim
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             treeShade.Clear(); LoadBoxes();
+            Shape(new Vector3(0f, 0f, 1f), 28f, 46f, PierHalf + 0.1f);
 
             // Paleta warm cozy do GDD §14.3 (sombra nunca preto puro).
             var ground = Mat("Ground", "#94C47A");
@@ -35,7 +36,8 @@ namespace Whiskers.EditorTools
             var sun = Sun();
             Town(ground, road, wall, roof, leaf, trunk);
 
-            var izzy = Player(izzySpawn, izzyMat, hair);
+            // o jogo sempre comeca dentro de casa: logo depois da porta, virada pra sala
+            var izzy = Player(izzyHouse.TransformPoint(new Vector3(-0.1f, Ground2 + 0.02f, -1.2f)), izzyMat, hair, izzyHouse.eulerAngles.y);
             Grass(izzy.transform);
 
             // Mel tem tutora procurando no Whiskbook; Fumaca nao (testa foto do gato errado).
@@ -120,9 +122,10 @@ namespace Whiskers.EditorTools
         }
 
         /// <summary>A Izzy com tudo o que ela leva pra qualquer cena, a lanterna e a interface.</summary>
-        static GameObject Player(Vector3 spawn, Material izzyMat, Material hair)
+        static GameObject Player(Vector3 spawn, Material izzyMat, Material hair, float yaw)
         {
             var izzy = Character("Izzy", izzyMat, spawn, 0.35f, 1.7f);
+            izzy.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             // Modelo da Izzy feito no Blender (Art/izzy_v4_build.py); sem ele, fica a capsula cinza.
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(IzzyAnimSetup.ModelPath);
             var izzyBody = izzy.transform.Find("Body");

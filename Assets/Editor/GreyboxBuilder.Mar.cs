@@ -65,7 +65,7 @@ namespace Whiskers.EditorTools
         }
 
         // Faixa deitada atras da proa, com pontos bastante pra acompanhar a onda.
-        static void Wake(Transform boat, float length, float beam)
+        static Renderer Wake(Transform boat, float length, float beam)
         {
             const int along = 14, across = 6;
             float z0 = length * 0.46f, z1 = -length * 2.4f, half = beam * 1.5f + length * 0.18f;
@@ -74,7 +74,8 @@ namespace Whiskers.EditorTools
                 for (int j = 0; j <= across; j++) { float a = i / (float)along, x = j / (float)across * 2f - 1f; v.Add(new Vector3(x * half, 0f, Mathf.Lerp(z0, z1, a))); uv.Add(new Vector2(x, a)); }
             for (int i = 0; i < along; i++)
                 for (int j = 0; j < across; j++) { int a = i * (across + 1) + j, b = a + across + 1; t.AddRange(new[] { a, a + 1, b, b, a + 1, b + 1 }); }
-            MeshObject("Rastro", WakeMat(), v, t, uv).transform.SetParent(boat, false);
+            var g = MeshObject("Rastro", WakeMat(), v, t, uv); g.transform.SetParent(boat, false);
+            return g.GetComponent<Renderer>();
         }
 
         static Vessel Ship(Transform root, string model, float length, float beam, float speed, float start, float draft, IEnumerable<Vector3> route)

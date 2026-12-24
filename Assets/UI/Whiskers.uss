@@ -457,6 +457,19 @@ Label { padding: 0; margin: 0; }
 .logo { white-space: nowrap; font-size: 104px; -unity-font-style: bold; color: var(--cream); -unity-text-outline-color: var(--ink); -unity-text-outline-width: 3px; text-shadow: 0 5px 0 rgba(46, 28, 26, 0.55); }
 .thread--logo { margin: -14px 0 18px 8px; }
 
+/* viagem: a ilustracao do lugar ocupa a tela; o cartao fica na parte calma de cada uma */
+.loading--place { align-items: stretch; justify-content: flex-start; background-color: var(--ink); }
+.loading__art { position: absolute; left: 0; top: 0; right: 0; bottom: 0; -unity-background-scale-mode: scale-and-crop; }
+.loading--place > .loading__content { position: absolute; width: 640px; max-width: 46%; padding: 24px 32px 20px 32px; align-items: stretch; }
+.loading--floresta > .loading__content { right: 5%; top: 7%; }
+.loading--cidade > .loading__content { left: 5%; bottom: 8%; }
+.loading--ilha > .loading__content { left: 2.5%; bottom: 7%; width: 540px; max-width: 40%; }
+.loading__name { font-size: 40px; -unity-font-style: bold; color: var(--text); }
+.loading__tip { font-size: 27px; color: var(--text); white-space: normal; margin: 6px 0 4px 0; }
+.loading--place .loading__stage { width: 430px; max-width: 100%; align-self: center; }
+.loading--place .loading__text { font-size: 22px; margin-top: 4px; -unity-text-align: middle-center; }
+.skip { position: absolute; right: 40px; bottom: 40px; }
+
 /* ---------- conversa ---------- */
 .talk { position: absolute; left: 0; right: 0; bottom: 40px; align-items: center; }
 .talk__card { width: 1040px; max-width: 92%; padding: 16px 26px 12px 26px; }

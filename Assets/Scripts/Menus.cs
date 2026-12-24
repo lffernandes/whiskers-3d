@@ -55,6 +55,7 @@ namespace Whiskers
             view = Camera.main != null ? Camera.main.GetComponent<TopDownCamera>() : null;
             if (view != null) { pitch = view.pitch; distance = view.distance; }
             if (!Loading.Busy) { Playing = true; return; }      // Play direto na cidade
+            Ui.Fade(Ui.Layer("hud"), false); Ui.Fade(Ui.Layer("world"), false);   // antes do primeiro desenho: nasce escondida
             if (view != null && !Prefs.Now.reduceMotion && Prefs.Now.cameraSway) { view.pitch = pitch * 0.85f; view.distance = distance * 0.8f; }
             izzy.Frozen = true;
         }
@@ -89,7 +90,7 @@ namespace Whiskers
         {
             Playing = true;
             if (view != null) { view.pitch = pitch; view.distance = distance; }   // a camera volta amortecida
-            izzy.Frozen = false;
+            izzy.Frozen = Ferry.Sailing;   // chegando de barco: quem solta e o barco
         }
 
         // ---------- HUD: some inteira quando outra tela esta com a Izzy ----------
@@ -125,7 +126,7 @@ namespace Whiskers
                 var b = Ui.Btn("pets", null, () => SaveGame.Enter(false), "btn--big btn--primary", col);
                 var t = Ui.El("", b);
                 Ui.Text("Continuar", "left", t);
-                Ui.Text($"{GameTime.WeekDay(saved.day)}, dia {saved.day} · {GameTime.Name(saved.period).ToLower()}{(string.IsNullOrEmpty(saved.outing) ? "" : " · em saída")}", "caption", t);
+                Ui.Text($"{GameTime.WeekDay(saved.day)}, dia {saved.day} · {GameTime.Name(saved.period).ToLower()}", "caption", t);
             }
             else if (broken)
             {
@@ -188,7 +189,7 @@ namespace Whiskers
             var bag = Ui.Btn("backpack", "Mochila", () => Go(() => GetComponent<BagScreen>().SetOpen(true)), "btn--big", s.body);
             var book = Ui.Btn("book", "Diário", () => Go(() => GetComponent<Whiskbook>().OpenAt("diario")), "btn--big", s.body);
             Ui.Btn("settings", "Configurações", ShowSettings, "btn--big", s.body);
-            Ui.Btn("home", "Salvar e ir para o menu", () => Ui.Confirm("home", "Ir para o menu?", "O jogo é salvo antes. A Izzy recomeça na entrada do lugar onde está, no mesmo período.", "Salvar e sair", "Continuar jogando", ToTitle), "btn--big", s.body);
+            Ui.Btn("home", "Salvar e ir para o menu", () => Ui.Confirm("home", "Ir para o menu?", "O jogo é salvo antes. A Izzy recomeça em casa, no mesmo período.", "Salvar e sair", "Continuar jogando", ToTitle), "btn--big", s.body);
             s.scrim.RegisterCallback<GeometryChangedEvent>(_ => { bag.SetEnabled(!wasFrozen); book.SetEnabled(!wasFrozen); });
             return s;
         }

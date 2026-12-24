@@ -290,22 +290,12 @@ namespace Whiskers.EditorTools
             Lamp(p, new Vector3(2.5f, f + 0.55f, -1.85f), 0.3f);
             Plant(p, new Vector3(2.6f, f, -0.46f), 0.62f, true);
 
-            Place<Laptop>(p, "Viajar", new Vector3(1.75f, f, -1.25f), 0.95f);
+            Place<DecorStation>(p, "Melhorias da casa", new Vector3(1.75f, f, -1.25f), 0.95f);
 
             // estante de livros ao lado da porta
             Part(p, "Estante", pau, new Vector3(1.35f, f + 0.75f, -2.12f), new Vector3(0.5f, 1.5f, 0.32f));   // longe do pe da escada
             for (int i = 0; i < 15; i++)
                 Part(p, "Livro", Mat("LivroCasa" + i % 5, livros[i % 5]), new Vector3(1.17f + i % 5 * 0.09f, f + 0.42f + i / 5 * 0.42f, -1.95f), new Vector3(0.075f, 0.24f + i * 7 % 3 * 0.03f, 0.05f), false);
-
-            // ---------- tintas e amostras: aqui se muda a cara da casa ----------
-            Part(p, "Bancada das tintas", claro, new Vector3(-2.55f, f + 0.42f, 0.35f), new Vector3(0.45f, 0.06f, 0.85f));
-            foreach (float z in new[] { 0f, 0.7f }) Part(p, "Perna", pau, new Vector3(-2.55f, f + 0.2f, z), new Vector3(0.4f, 0.4f, 0.06f), false);
-            string[] tintas = { "#EEA324", "#C9463D", "#8DBF7A", "#7FA6C9" };
-            for (int i = 0; i < 4; i++)
-            {
-                Cyl(p, "Lata", branco, new Vector3(-2.6f + i % 2 * 0.16f, f + 0.52f, 0.06f + i * 0.19f), new Vector3(0.15f, 0.075f, 0.15f));
-                Cyl(p, "Tinta", Mat("Tinta" + i, tintas[i]), new Vector3(-2.6f + i % 2 * 0.16f, f + 0.6f, 0.06f + i * 0.19f), new Vector3(0.125f, 0.008f, 0.125f));
-            }
 
             // ---------- canto dos gatos: bacia de banho, prateleira de curativos, caminha, potes ----------
             Cyl(p, "Tapete dos gatos", Mat("TapeteGatos", "#A8D1C8"), new Vector3(-2.0f, f + 0.01f, 1.95f), new Vector3(1.5f, 0.01f, 1.9f));
@@ -469,8 +459,6 @@ namespace Whiskers.EditorTools
             Cyl(p, "Caminha miolo", branco, new Vector3(0.75f, f + 0.1f, -1.75f), new Vector3(0.5f, 0.03f, 0.5f));
             Plant(p, new Vector3(-0.95f, f, -1.95f), 0.9f, true);
             Plant(p, new Vector3(2.5f, f, 4.85f), 0.7f, true);
-            var tintas = Child(p, "Mesinha das tintas"); tintas.localPosition = new Vector3(-2.5f, f, 1.35f); tintas.localRotation = Quaternion.Euler(0f, 90f, 0f);
-            Paints(tintas, 0.42f);
             // cantinho de leitura na janela da frente
             var polt = Mat("PoltronaCasa", "#EEC27A");
             Part(p, "Poltrona", polt, new Vector3(-0.15f, f + 0.2f, -1.75f), new Vector3(0.75f, 0.32f, 0.7f));

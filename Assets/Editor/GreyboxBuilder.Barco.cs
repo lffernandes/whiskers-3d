@@ -4,29 +4,32 @@ using UnityEngine;
 
 namespace Whiskers.EditorTools
 {
-    // Barco da viagem (floresta e outras cidades): lancha de madeira com cabine, amarrada no fim do pier.
-    // Coordenadas locais do pier: o barco fica a direita (x+), proa pro mar (z+).
+    // Barco da viagem: lancha de madeira com cabine, a mesma nos tres lugares. O casco segue o Ferry (pontos Gunwale, Step, Deck, Helm).
+    // Referencial do barco atracado: +z = proa, -x = terra. Cada lugar da o ponto, o giro e a rota.
     public static partial class GreyboxBuilder
     {
-        static void Boat(Transform pier, Vector3 local, float pierTop)
+        static Ferry Harbor(Transform parent, Vector3 at, Quaternion turn, Ferry.Dock place, Vector3 moorStern, Vector3 moorBow)
         {
-            var boat = new GameObject("Barco").transform;
-            boat.SetParent(pier, false);
             const float sink = 0.25f;   // agua (y -0.2) passa acima da pintura azul do fundo
-            boat.localPosition = local + Vector3.down * sink;
-            boat.localRotation = Quaternion.Euler(0f, 4f, 0f);
-            var d = boat.gameObject.AddComponent<Drift>();
-            d.bob = 0.07f; d.bobSpeed = 1.1f; d.roll = 3.5f;   // sobe, desce, joga de lado e de proa
-            // espuma da agua batendo no casco: fica no nivel do mar (filha do pier, nao do barco)
+            at.y -= sink;
+            Vector3 W(Vector3 local) => at + turn * local;
+            var spot = new GameObject("Embarque").AddComponent<Ferry>();
+            spot.transform.SetParent(parent, true);
+            spot.transform.position = W(place.ground);
+            spot.radius = 1.7f; spot.promptHeight = 1.7f;
+            var ship = Child(spot.transform, "Barco"); ship.SetPositionAndRotation(at, turn);
+            var boat = Child(ship, "Casco e carga");   // so este joga com a agua
+            spot.boat = ship; spot.hull = boat; spot.dock = place;
+            // espuma da agua batendo no casco: fica no nivel do mar
             var foam = new GameObject("Espuma do barco");
             foam.AddComponent<MeshFilter>().sharedMesh = HullFoamMesh(-0.2f + sink);
             var fm = AssetDatabase.LoadAssetAtPath<Material>($"{MatDir}/Espuma do barco.mat");
             if (fm == null) { fm = new Material(Shader.Find("Whiskers/HullFoam")); AssetDatabase.CreateAsset(fm, $"{MatDir}/Espuma do barco.mat"); }
             var fr = foam.AddComponent<MeshRenderer>(); fr.sharedMaterial = fm;
             fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; fr.receiveShadows = false;
-            foam.transform.SetParent(pier, false);
-            foam.transform.localPosition = new Vector3(local.x, -0.185f, local.z);
-            foam.transform.localRotation = boat.localRotation;
+            foam.transform.SetParent(ship, false);
+            foam.transform.localPosition = Vector3.up * (sink - 0.185f);
+            spot.wake = Wake(ship, 5.5f, 2f);
 
             var hullGo = new GameObject("Casco");
             hullGo.AddComponent<MeshFilter>().sharedMesh = HullMesh();
@@ -69,24 +72,43 @@ namespace Whiskers.EditorTools
             bulbo.name = "Brilho"; Object.DestroyImmediate(bulbo.GetComponent<Collider>());
             bulbo.GetComponent<Renderer>().sharedMaterial = glow;
             bulbo.transform.SetParent(lamp, false); bulbo.transform.localPosition = Vector3.up * 0.2f; bulbo.transform.localScale = Vector3.one * 0.2f;
+            Cyl(lamp, "Vidro", Mat("LampadaFria", "#F3E6C4"), new Vector3(0f, 0.2f, 0f), new Vector3(0.13f, 0.11f, 0.13f));   // apagado, a tampa parecia solta no ar
             Cyl(lamp, "Tampa", Mat("Pole", "#4A4550"), new Vector3(0f, 0.33f, 0f), new Vector3(0.18f, 0.03f, 0.18f));
             PointLight(lamp, "Luz", "#FFC978", new Vector3(0f, 0.2f, 0f), 2.5f, 6f).enabled = false;
-            // mastro com bandeirinha
-            Cyl(boat, "Mastro", trim, new Vector3(0f, deckY + 1.7f, 0.15f), new Vector3(0.09f, 1.7f, 0.09f));
-            var flag = Part(boat, "Bandeira", Mat("FarolVermelho", "#D9534A"), new Vector3(0f, deckY + 3.15f, -0.15f), new Vector3(0.03f, 0.3f, 0.5f), false);
-
-            Part(boat, "Faixa da bandeira", Mat("Amarelo", "#F2C14E"), new Vector3(0f, deckY + 3.15f, -0.2f), new Vector3(0.035f, 0.1f, 0.4f), false).transform.SetParent(flag.transform, true);
-            // carga na proa: caixotes e rolo de corda
-            Part(boat, "Caixote", Mat("Caixote", "#B88A5C"), new Vector3(0.2f, deckY + 0.22f, 1.0f), new Vector3(0.42f, 0.42f, 0.42f), false).transform.localRotation = Quaternion.Euler(0f, 12f, 0f);
-            Part(boat, "Caixote", Mat("Caixote", "#B88A5C"), new Vector3(-0.25f, deckY + 0.17f, 1.3f), new Vector3(0.32f, 0.32f, 0.32f), false);
+            // mastro com bandeirinha, na popa: a frente e da Izzy
+            Cyl(boat, "Mastro", trim, new Vector3(0f, deckY + 1.45f, -2.15f), new Vector3(0.08f, 1.45f, 0.08f));
+            var flag = Part(boat, "Bandeira", Mat("FarolVermelho", "#D9534A"), new Vector3(0f, deckY + 2.65f, -2.44f), new Vector3(0.03f, 0.3f, 0.5f), false);
+            Part(boat, "Faixa da bandeira", Mat("Amarelo", "#F2C14E"), new Vector3(0f, deckY + 2.65f, -2.49f), new Vector3(0.035f, 0.1f, 0.4f), false).transform.SetParent(flag.transform, true);
+            // posto de quem conduz: degrau de embarque, banco atravessado, coluna e timao
+            float top = Ferry.Deck.y;
+            Part(boat, "Degrau", wood, new Vector3(-0.62f, (top + Ferry.Step.y) / 2f, Ferry.Step.z), new Vector3(0.28f, Ferry.Step.y - top, 0.42f), false);
+            Part(boat, "Banco", wood, new Vector3(0f, top + 0.285f, 0.5f), new Vector3(1.3f, 0.05f, 0.34f), false);
+            foreach (float x in new[] { -0.52f, 0.52f }) Part(boat, "Pe do banco", trim, new Vector3(x, top + 0.13f, 0.5f), new Vector3(0.07f, 0.26f, 0.28f), false);
+            Part(boat, "Coluna do timao", cream, new Vector3(0f, (top + Ferry.Helm.y - 0.08f) / 2f, Ferry.Helm.z + 0.12f), new Vector3(0.2f, Ferry.Helm.y - top - 0.08f, 0.14f), false);
+            var ring = new List<Vector3>();
+            for (int i = 0; i <= 28; i++) { float a = i / 28f * Mathf.PI * 2f; ring.Add(Ferry.Helm + new Vector3(Mathf.Cos(a) * 0.15f, Mathf.Sin(a) * 0.15f, 0f)); }
+            Tube(boat, "Timao", trim, ring, _ => 0.016f, 8);
+            foreach (float a in new[] { 0f, 60f, 120f }) Part(boat, "Raio do timao", trim, Ferry.Helm, new Vector3(0.36f, 0.02f, 0.02f), false).transform.localRotation = Quaternion.Euler(0f, 0f, a);
+            Tilt(Cyl(boat, "Cubo do timao", Mat("Amarelo", "#F2C14E"), Ferry.Helm + Vector3.forward * 0.02f, new Vector3(0.07f, 0.03f, 0.07f)), 90f, 0f, 0f);
             var corda = Mat("Corda", "#D8C39A");
-            Cyl(boat, "Rolo de corda", corda, new Vector3(0.15f, deckY + 0.06f, 1.75f), new Vector3(0.34f, 0.05f, 0.34f));
             // defensas brancas penduradas no lado do pier
             foreach (float z in new[] { -1.5f, 0f, 1.3f })
                 Cyl(boat, "Defensa", cream, new Vector3(-HullHalfWidth(Mathf.InverseLerp(-2.6f, 2.9f, z), 0.2f) - 0.08f, 0.15f, z), new Vector3(0.18f, 0.22f, 0.18f));
-            // cordas de amarrar: da popa e da proa ate o pier
-            Rope(boat, corda, new Vector3(-0.85f, 0.55f, -2.2f), boat.InverseTransformPoint(pier.TransformPoint(new Vector3(PierHalf + PostOut + PostR, 0.42f, 8f))));
-            Rope(boat, corda, new Vector3(-0.4f, 0.75f, 2.4f), boat.InverseTransformPoint(pier.TransformPoint(new Vector3(PierHalf + PostOut + PostR, 0.42f, 14f))));
+            // cordas de amarrar: soltas na hora de partir
+            var ropes = Child(boat, "Amarras");
+            Rope(ropes, corda, new Vector3(-0.85f, 0.55f, -2.2f), moorStern);
+            Rope(ropes, corda, new Vector3(-0.4f, 0.75f, 2.4f), moorBow);
+            spot.ropes = ropes.gameObject;
+
+            // prancha de embarque: o Ferry apoia um lado em terra e o outro na borda
+            var plank = Child(spot.transform, "Prancha");
+            float len = Vector3.Distance(place.plankEnd, Ferry.Gunwale) + 0.16f;
+            Part(plank, "Prancha", wood, Vector3.down * 0.03f, new Vector3(0.52f, 0.05f, len), false);
+            for (float z = -len / 2f + 0.2f; z < len / 2f - 0.1f; z += 0.32f) Part(plank, "Travessa", trim, new Vector3(0f, 0.004f, z), new Vector3(0.46f, 0.022f, 0.04f), false);
+            Vector3 p0 = W(place.plankEnd), p1 = W(Ferry.Gunwale);
+            plank.SetPositionAndRotation((p0 + p1) / 2f, Quaternion.LookRotation(p1 - p0));
+            spot.plank = plank;
+            return spot;
         }
 
         // Anel em volta do casco na linha d'agua: de colado no casco (uv.y 0) ate 0.8 m pra fora (uv.y 1).

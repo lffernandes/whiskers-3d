@@ -44,6 +44,13 @@ namespace Whiskers
             CollectOccluders();
         }
 
+        float calm; bool jump;
+        /// <summary>Volta devagar de onde estiver (fim da viagem de barco).</summary>
+        public void Settle() => calm = 1f;
+        /// <summary>Ja aparece no lugar certo.</summary>
+        public void Jump() { jump = true; lead = talk = Vector3.zero; k = -1f; }
+        void OnEnable() { if (target != null) lastTarget = target.position; }
+
         // Desligada (Ver, modo foto): volta tudo ao normal na hora, senao fica congelado assim.
         void OnDisable()
         {
@@ -60,7 +67,7 @@ namespace Whiskers
             float dt = Mathf.Max(Time.deltaTime, 1e-5f);
             var at = target.position;
             at.y = horizonZone.center.y;
-            k = Mathf.MoveTowards(k, horizonZone.Contains(at) ? 1f : 0f, dt * 0.8f);
+            k = jump ? (horizonZone.Contains(at) ? 1f : 0f) : Mathf.MoveTowards(k, horizonZone.Contains(at) ? 1f : 0f, dt * 0.8f);
             float e = Mathf.SmoothStep(0f, 1f, k);
 
             // antecipacao: velocidade da Izzy vira um deslocamento suave pra frente dela (some no pier)
@@ -78,7 +85,9 @@ namespace Whiskers
             var pair = talkingTo != null ? (talkingTo.position - target.position) * 0.5f - rot * Vector3.up * 1.7f : rot * Vector3.left * aside;
             talk = Vector3.Lerp(talk, pair, 1f - Mathf.Exp(-3f * dt));
             var goal = target.position + talk + lead + Vector3.up * lookHeight - rot * Vector3.forward * Mathf.Lerp(distance, horizonDistance, e) + rot * sway;
-            float a = 1f - Mathf.Exp(-smooth * dt);   // amortecimento igual em 30 ou 144 fps
+            calm = Mathf.MoveTowards(calm, 0f, dt / 2.5f);
+            float a = jump ? 1f : 1f - Mathf.Exp(-Mathf.Lerp(smooth, 0.9f, calm) * dt);
+            jump = false;   // amortecimento igual em 30 ou 144 fps
             transform.SetPositionAndRotation(Vector3.Lerp(transform.position, goal, a), Quaternion.Slerp(transform.rotation, rot, a));
             // FOV volta pro da camera com ease (ex.: saindo do modo foto)
             if (cam != null) cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, baseFov, a);

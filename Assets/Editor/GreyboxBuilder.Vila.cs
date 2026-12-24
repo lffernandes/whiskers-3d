@@ -374,8 +374,10 @@ namespace Whiskers.EditorTools
         }
 
         // ---------- ilha ----------
-        static readonly Vector3 IslandCenter = new(0f, 0f, 1f);
-        const float RX = 28f, RZ = 46f;   // ilha comprida de norte a sul, estreita de leste a oeste; pier no lado leste
+        // cada cena tem a sua costa (Shape); a do Ninho do Farol e comprida de norte a sul, estreita de leste a oeste, pier no lado leste
+        static Vector3 IslandCenter;
+        static float RX, RZ, pierGap;   // pierGap: meia largura da passagem na parede da praia
+        static void Shape(Vector3 center, float rx, float rz, float gap) { IslandCenter = center; RX = rx; RZ = rz; pierGap = gap; }
         static Vector3 pierStart, pierDir;    // definidos antes da ilha: a parede invisivel abre ali
         static Vector3[] islandRim;           // contorno da ilha (beira da areia), no sentido anti-horario
         static Vector2[] islandGrass;          // contorno onde a grama pode nascer (antes da areia)
@@ -434,7 +436,7 @@ namespace Whiskers.EditorTools
 
         // Ilha (grama com colisao), areia por cima da beira, talude de areia descendo pra agua, mar raso com espuma,
         // mar aberto ate o horizonte e uma parede invisivel na linha d'agua (aberta so no pier).
-        static void Island(Material grass)
+        static void Island(Material grass, Material shore = null)   // shore: cais de pedra no lugar da areia (cidade)
         {
             const int N = 220;
             islandRim = new Vector3[N];
@@ -447,7 +449,7 @@ namespace Whiskers.EditorTools
             var tris = new List<int>();
             var rings = SandRings;
             foreach (var (inset, sand) in rings)
-                for (int i = 0; i < N; i++) { verts.Add(Toward(islandRim[i], -inset)); uvs.Add(new Vector2(sand, 0f)); }
+                for (int i = 0; i < N; i++) { verts.Add(Toward(islandRim[i], -inset)); uvs.Add(new Vector2(shore == null ? sand : 0f, 0f)); }
             for (int i = 0; i < N; i++) { tris.Add(0); tris.Add(1 + (i + 1) % N); tris.Add(1 + i); }
             for (int r = 0; r < rings.Length - 1; r++)
                 for (int i = 0; i < N; i++)
@@ -458,7 +460,7 @@ namespace Whiskers.EditorTools
             var top = MeshObject("Ground", grass, verts, tris, uvs);
             top.AddComponent<MeshCollider>().sharedMesh = top.GetComponent<MeshFilter>().sharedMesh;
 
-            var areia = Mat("Areia", SandHex);
+            var areia = shore ?? Mat("Areia", SandHex);
             RimRing("Areia", areia, 0f, 3f, 0f, -0.8f, false);   // so o declive ate a agua; a faixa plana e o proprio chao
             SeaMesh();
             // vai e vem da onda: faixa de 1 m colada no declive (uv.y = metros), 8 mm acima da areia
@@ -477,7 +479,7 @@ namespace Whiskers.EditorTools
             }
             // passagem do pier: corta so a largura do pier (as bordas dele comecam exatamente onde a parede para)
             var across = Vector3.Cross(Vector3.up, pierDir).normalized;
-            const float gap = PierHalf + 0.1f;
+            float gap = pierGap;
             pierWallZ = new[] { float.MaxValue, float.MaxValue };
             for (int i = 0; i < N; i++)
             {
@@ -571,7 +573,7 @@ namespace Whiskers.EditorTools
             return m;
         }
 
-        // Pier de tabuas saindo da praia norte pro mar: mirante do horizonte e, no futuro, o barco pra floresta e outras cidades.
+        // Pier de tabuas saindo da praia pro mar: mirante do horizonte e o embarque pras viagens.
         static void Pier(Vector3 start, Vector3 dir)
         {
             var root = new GameObject("Pier").transform;
@@ -634,8 +636,14 @@ namespace Whiskers.EditorTools
                 Part(root, "Pier borda", deck, new Vector3(x + folga / 2f, 0.9f, (z0 + len) / 2f), new Vector3(0.2f + folga, 1.8f, len - z0)).GetComponent<Renderer>().enabled = false;
             }
             Part(root, "Pier fim", deck, new Vector3(0f, 0.9f, len + 0.1f), new Vector3(2 * half + 0.4f, 1.8f, 0.2f)).GetComponent<Renderer>().enabled = false;
-            // barquinho amarrado no fim: a viagem pra floresta e outras cidades sai daqui (ainda nao navega)
-            Boat(root, new Vector3(half + 1.7f, 0f, len - 3f), top);
+            // o barco fica do lado direito, proa pro mar; ela embarca da ponta do pier
+            Harbor(root, root.TransformPoint(new Vector3(half + 1.7f, 0f, len - 3f)), root.rotation, new Ferry.Dock
+            {
+                plankEnd = new(-2.05f, 0.90f, 0.78f), ground = new(-2.35f, 0.85f, 0.78f), ashore = new(-2.9f, 0.85f, -2.4f),
+                depart = new Vector3[] { new(0f, 0f, 0f), new(0.3f, 0f, 3f), new(2f, 0f, 9f), new(6f, 0f, 18f), new(11f, 0f, 30f), new(16f, 0f, 48f) },
+                arrive = new Vector3[] { new(8f, 0f, 16f), new(8f, 0f, 3f), new(8f, 0f, -1.3f), new(6.83f, 0f, -4.13f), new(4f, 0f, -5.3f), new(1.17f, 0f, -4.13f), new(0f, 0f, -1.3f), Vector3.zero },
+                shotOut = new(-3.4f, 4.3f, -2.4f), shotIn = new(-5.5f, 3.4f, -5.5f),
+            }, new(-1.4f, 0.67f, -3f), new(-1.4f, 0.67f, 3f));
             PierLife(root, len, half, top, Y);
             StreetLight(root.TransformPoint(new Vector3(-half + 0.28f, top, len - 0.4f)), 2000);
             foreach (var g in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())

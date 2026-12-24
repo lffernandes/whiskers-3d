@@ -25,6 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _Praia: 60
     - _Speed: 1
     m_Colors:
     - _Foam: {r: 0.96999997, g: 0.96999997, b: 0.93, a: 1}

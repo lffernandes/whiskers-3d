@@ -59,24 +59,15 @@ namespace Whiskers.EditorTools
             var decor = new GameObject("Decoracao").AddComponent<Decor>();
             decor.surfaces = list.ToArray();
 
-            // bancadas: uma em cada lugar, e cada uma so muda o lugar dela
-            Station(house, new Vector3(-2.15f, Ground2, 0.35f), "terreo", "Decorar o térreo");
-            Station(house, new Vector3(-1.95f, Floor2, 1.35f), "quarto", "Decorar o quarto");
+            // a casa se muda pelo notebook da sala (Downstairs); a praca tem bancada propria
             var at = plaza + Quaternion.Euler(0f, 88f, 0f) * Vector3.forward * 6.6f * s;
             var banca = Child(praca, "Bancada da praca"); banca.SetPositionAndRotation(at, Quaternion.Euler(0f, 90f, 0f));
             Paints(banca, 0.55f);
-            var st = Station(banca, new Vector3(0f, 0.06f, -0.45f), "praca", "Decorar a praça");
-            st.radius = 1.3f;
+            var st = Place<DecorStation>(banca, "Decorar praca", new Vector3(0f, 0.06f, -0.45f), 1.3f);
+            st.area = "praca"; st.title = "Decorar a praça"; st.verb = "Decorar";
         }
 
-        static DecorStation Station(Transform p, Vector3 at, string area, string title)
-        {
-            var d = Place<DecorStation>(p, "Decorar " + area, at, 1.1f);
-            d.area = area; d.title = title;
-            return d;
-        }
-
-        // Mesinha com latas de tinta (praca e quarto). O z dela e o comprido.
+        // Mesinha com latas de tinta. O z dela e o comprido.
         static void Paints(Transform t, float h)
         {
             Part(t, "Mesinha", Mat("CasaMadeiraClara", "#C99B6D"), new Vector3(0f, h, 0f), new Vector3(0.9f, 0.05f, 0.4f));

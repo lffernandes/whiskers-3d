@@ -8,22 +8,26 @@ namespace Whiskers
 {
     // Abertura do jogo e unica troca de cena. Um papel claro cobre a tela, tudo carrega por baixo e so entao aparece.
     // O gatinho brinca sozinho; o fio desenrolado e o progresso informado pela Unity, nunca um tempo inventado.
+    // Lugar do jogo (Worlds) abre com a ilustracao dele e uma dica, e some assim que a cena esta pronta; a tela inicial, so com o gatinho.
     public class Loading : MonoBehaviour
     {
         /// <summary>Trocando de cena: ninguem recebe comando.</summary>
         public static bool Busy { get; private set; }
+        /// <summary>O papel ainda tampa a cena: o que ela tem pra mostrar espera.</summary>
+        public static bool Covered { get; private set; }
         /// <summary>A ultima troca falhou: o menu conta ao jogador quando o papel sai.</summary>
         public static (string title, string text)? Trouble;
         const float FadeTime = 0.3f;
         static float activation = 1f;   // quanto a cidade demorou pra ligar da ultima vez; a primeira conta como demorada
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Busy = false; Trouble = null; activation = 1f; }
+        static void ResetStatics() { Busy = Covered = false; Trouble = null; activation = 1f; }
 
         VisualElement cover, content, yarn, ball, wool;
         Label percent;
         float shown, real, moved, since, kittenAt;   // real: o que a Unity informou; shown: o que o fio mostra
         bool done, kitten, leaving;
+        Texture2D art;   // so do lugar pra onde vai; sai da memoria com o papel
         string waiting = "Carregando";
 
         /// <summary>Ate onde o fio pode ir: a Unity para em 0,9 com a cena lida e ainda desligada; 1 so com ela pronta.</summary>
@@ -36,20 +40,31 @@ namespace Whiskers
         static void Begin(string scene)
         {
             if (Busy) return;
-            Busy = true; Trouble = null;
+            Busy = Covered = true; Trouble = null;
             var go = new GameObject("Carregando");
             DontDestroyOnLoad(go);
             var l = go.AddComponent<Loading>();
-            l.Build(Ui.Overlay(go));
+            l.Build(Ui.Overlay(go), Worlds.Of(scene));
             if (scene != null) Ui.Fade(l.cover, false);   // na abertura o papel ja esta la no primeiro quadro
             else AudioListener.volume = 0f;
             l.StartCoroutine(l.Run(scene));
         }
 
-        void Build(VisualElement root)
+        void Build(VisualElement root, Worlds.World place)
         {
             cover = Ui.El("layer loading", root);
-            content = Ui.El("loading__content away", cover);
+            if (place != null)
+            {
+                cover.AddToClassList("loading--place"); cover.AddToClassList("loading--" + place.art);
+                Ui.El("loading__art", cover).style.backgroundImage = art = Resources.Load<Texture2D>("Viagem/" + place.art);
+            }
+            content = Ui.El("loading__content" + (place == null ? " away" : " card"), cover);
+            if (place != null)
+            {
+                Ui.Text(place.name, "loading__name", content);
+                Ui.Text(Worlds.Tip(place), "loading__tip", content);
+                kitten = true;   // tudo junto com o papel: nada entra depois
+            }
             var stage = Ui.El("loading__stage", content);
             yarn = Ui.El("loading__yarn", stage);
             yarn.generateVisualContent += DrawYarn;
@@ -81,7 +96,7 @@ namespace Whiskers
             if (Trouble == null)
             {
                 done = true;
-                if (kitten)
+                if (kitten && art == null)
                 {
                     while (shown < 1f || Time.realtimeSinceStartup - kittenAt < 0.8f) yield return null;
                     yield return new WaitForSecondsRealtime(0.35f);
@@ -90,7 +105,7 @@ namespace Whiskers
             else while (Time.realtimeSinceStartup - since < FadeTime) yield return null;
             cover.pickingMode = PickingMode.Ignore;
             Ui.Fade(cover, false);
-            leaving = false;
+            leaving = Covered = false;
             yield return new WaitForSecondsRealtime(FadeTime);
             Application.runInBackground = SceneManager.GetActiveScene().name == SaveGame.Title;   // jogando sem foco, tudo espera
             Busy = false;   // so agora os comandos voltam
@@ -114,8 +129,8 @@ namespace Whiskers
             real = op.progress * share;
             bool city = scene == SaveGame.Game;
             if (city && activation > 0.3f) ShowKitten();   // ligar a cidade vai demorar: o gatinho entra antes
-            while (kitten && (Time.realtimeSinceStartup - kittenAt < 0.5f || city && shown < 0.9f)) yield return null;
-            if (city) waiting = "Arrumando a ilha";      // lida, falta ligar: espera em 90%
+            while (kitten && art == null && (Time.realtimeSinceStartup - kittenAt < 0.5f || city && shown < 0.9f)) yield return null;
+            if (city && art == null) waiting = "Arrumando a ilha";      // lida, falta ligar: espera em 90%
             yield return null;
             float began = Time.realtimeSinceStartup;
             op.allowSceneActivation = true;
@@ -153,8 +168,9 @@ namespace Whiskers
 
         void OnDestroy()
         {
+            if (art != null) Resources.UnloadAsset(art);
             if (cover == null) return;
-            Busy = false;
+            Busy = Covered = false;
             AudioListener.volume = Prefs.Now.volume / 100f;
         }
 

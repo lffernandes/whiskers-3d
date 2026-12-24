@@ -27,15 +27,19 @@ Capturas: `Art/Interface_previas/`. UI Toolkit montado por código (`Ui.cs` + `A
 
 ## Casa da Izzy (interações e cores)
 
-- Todo ponto de uso herda de `Spot` (alcance, andar, aviso da tecla): `Home` (cama), `Laptop`, `Chest`, `CatCorner`, `DecorStation`.
+- Todo ponto de uso herda de `Spot` (alcance, andar, aviso da tecla): `Home` (cama), `Ferry` (barco), `Chest`, `CatCorner`, `DecorStation` (notebook da sala e bancada da praça).
 - Períodos (`GameTime`): nada passa sozinho. Só duas ações mudam a hora: encerrar uma saída (manhã → tarde → noite) e dormir (sempre a manhã seguinte).
-- Saída: começa no notebook (`Worlds`, `outing = true`), só de manhã ou à tarde e sem gato da casa na caixa. Fica gravada em `SaveData.outing`; continuar o jogo reabre o lugar no mesmo período.
-- Três lugares: ilha, floresta e cidade. A placa de cada lugar de saída usa o mesmo `Laptop`. Floresta e cidade se ligam sem passar o tempo; só escolher a ilha encerra.
+- Viagem: só de barco (`Ferry`), pelo píer da ilha, pela praia da floresta ou pelo cais da cidade. Só de manhã ou à tarde e sem gato da casa na caixa (`Worlds.Blocked`).
+- Três lugares: ilha, floresta e cidade. Floresta e cidade se ligam sem passar o tempo; só escolher a ilha encerra.
+- Cena da viagem: embarca pela prancha, senta, conduz, a câmera acompanha; a cena só troca a 24 m do cais. Do outro lado ela chega sentada no barco, encosta e desce pela prancha. Dá para pular depois de 0,6 s. Rotas, prancha e câmera de cada lugar: `Ferry.Dock`, montado em `GreyboxBuilder.Barco.cs` e `GreyboxBuilder.Floresta.cs`.
+- Entrar no jogo é sempre dentro de casa, na ilha. Quem saiu do jogo fora da ilha (`SaveData.outing`) volta para casa no mesmo período, com aviso: só chegar de barco gasta o período.
+- Tela de viagem: ilustração e dica do lugar (`Worlds.art`, `Worlds.tips`), composição em `.loading--<lugar>`, sem espera mínima. Artes em `Resources/Viagem`, geradas por `Art/Titulo/viagem.py`. Dica só de regra que existe.
 - Voltar: a tela avisa o próximo período, `SaveGame.Leave` grava "voltou" e o período novo no mesmo arquivo (`SaveGame.Stamp`) e só então troca de cena. Cena de fora não tem casa nem gatos da ilha: o save copia os que carregou.
 - Gato resgatado viaja na caixa: cada lugar tem uma cópia dele (`StreetCat.visitor`) que só aparece se chegar com a Izzy. Gato da casa não sai da ilha.
 - Entrega: na cidade, falar com o tutor (`Tutor`) levando o gato certo (`StreetCat.id` = `Request.catId`), de manhã ou à tarde. Foto não é exigida.
 - Cama: leva à manhã do dia seguinte, com confirmação, e grava o save.
-- Notebook: destinos em `Worlds.All`. `Floresta` e `Cidade` estão abertas e cruas, só para testar a navegação (`GreyboxBuilder.Floresta.cs`). Mundo bloqueado fica sem nome no código; a tela mostra `???`.
+- Destinos em `Worlds.All`. `Floresta` e `Cidade` estão abertas e cruas (`GreyboxBuilder.Floresta.cs`). Mundo bloqueado fica sem nome no código; a tela mostra `???`.
+- Notebook: só as melhorias da casa (térreo e quarto).
 - Baú: regras em `Inventory.Store/Retrieve`, sem limite. Lanterna e item em uso não entram.
 - Canto dos gatos: `CatCorner.For` decide. Só sujeira leve e ferimento leve (gasta um curativo). Mel nasce com sujeira pesada, Fumaça com leve.
 - Cores: opções em `GreyboxBuilder.Decor.cs`, a primeira é a do começo, `level` = gatos devolvidos. Cada superfície tem material próprio.

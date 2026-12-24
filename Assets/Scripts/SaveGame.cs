@@ -21,7 +21,7 @@ namespace Whiskers
         public int version;
         public int day;
         public GameTime.Period period;
-        public string outing;    // cena da saida ativa (vazio = na ilha): continuar reabre la, na mesma hora
+        public string outing;    // cena da saida ativa (vazio = na ilha): continuar o jogo encerra a saida em casa, na mesma hora
         public bool returned;    // acabou de encerrar uma saida: a ilha conta que o periodo passou
         public int money;
         public string quick;
@@ -42,8 +42,8 @@ namespace Whiskers
     }
 
     // Save unico e automatico: grava ao dormir, ao viajar, ao abrir cada lugar, ao sair e ao minimizar no celular.
-    // Cada sistema sabe gravar e ler a sua parte (Write/Read). A Izzy sempre recomeca no ponto inicial da cena:
-    // guardar a posicao dela poderia prende-la numa parede quando o mapa mudar.
+    // Cada sistema sabe gravar e ler a sua parte (Write/Read). Entrar no jogo e sempre dentro de casa, na ilha: guardar a
+    // posicao dela poderia prende-la numa parede quando o mapa mudar. Quem saiu do jogo no meio de uma saida nao gasta o periodo.
     public class SaveGame : MonoBehaviour
     {
         const int Version = 1;   // subir quando um save antigo deixar de servir
@@ -78,10 +78,9 @@ namespace Whiskers
         {
             if (Loading.Busy) return;   // confirmacao repetida
             choice = fresh ? Choice.New : Choice.Continue;
-            var outing = fresh ? null : Peek()?.outing;
-            string scene = !string.IsNullOrEmpty(outing) && Application.CanStreamedLevelBeLoaded(outing) ? outing : Game;
-            Debug.Log($"[Save] {choice}: abrindo {scene}");
-            Loading.Go(scene);
+            Ferry.Coming = false;
+            Debug.Log($"[Save] {choice}: abrindo {Game}");
+            Loading.Go(Game);
         }
         public static void Again() => Enter(choice == Choice.New);
 
@@ -234,6 +233,11 @@ namespace Whiskers
             {
                 Ui.Layer("toasts"); Ui.HoldToasts = true;   // espera o papel sair
                 Ui.Toast(d.period == GameTime.Period.Noite ? "dark_mode" : d.period == GameTime.Period.Tarde ? "wb_twilight" : "light_mode", $"A saída terminou. Agora é {GameTime.Name(d.period).ToLower()}.");
+            }
+            else if (Here == Game && !string.IsNullOrEmpty(d.outing))
+            {
+                Ui.Layer("toasts"); Ui.HoldToasts = true;
+                Ui.Toast("home", $"A saída foi interrompida. A Izzy está em casa e ainda é {GameTime.Name(d.period).ToLower()}.");
             }
             GameTime.Instance.Read(d);
             izzy.GetComponent<Inventory>().Read(d);

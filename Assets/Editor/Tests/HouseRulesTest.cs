@@ -91,7 +91,7 @@ namespace Whiskers.Tests
                 if (i > Injury.Leve) Assert.AreEqual(CatCorner.Care.Nada, CatCorner.For(Dirt.Limpo, i, false, true).care, $"cura leve nao trata {i}");
         }
 
-        [Test] public void NotebookSoViajaPraMundoLiberado()
+        [Test] public void BarcoSoViajaPraMundoLiberado()
         {
             var home = Worlds.All[0];
             Assert.IsNotNull(Worlds.Blocked(home, home.scene, false), "ja esta aqui");
@@ -107,6 +107,42 @@ namespace Whiskers.Tests
             }
             Assert.AreEqual(2, Worlds.All.Count(w => w.outing), "floresta e cidade");
             foreach (var w in Worlds.All.Where(w => w.Open)) Assert.IsTrue(UnityEditor.EditorBuildSettings.scenes.Any(s => s.enabled && s.path.EndsWith($"/{w.scene}.unity")), $"{w.scene} fora do build");
+        }
+
+        [Test] public void DicaDaViagemNaoRepeteAntesDeMostrarTodas()
+        {
+            foreach (var w in Worlds.All)
+            {
+                Assert.AreEqual(w.tips.Length, w.tips.Distinct().Count(), w.name);
+                Assert.GreaterOrEqual(w.tips.Length, 5, w.name);
+                Assert.IsNotNull(Resources.Load<Texture2D>("Viagem/" + w.art), $"{w.name} sem ilustracao");
+                string last = null;
+                for (int i = 0; i < 60; i++) { var t = Worlds.Tip(w); Assert.AreNotEqual(last, t, "a mesma duas vezes seguidas"); last = t; }
+            }
+        }
+
+        [Test] public void RotaDoBarcoPassaPelosPontosSemSalto()
+        {
+            foreach (var scene in new[] { "Greybox_Rua", "Floresta", "Cidade" })
+            {
+                var open = UnityEditor.SceneManagement.EditorSceneManager.OpenPreviewScene($"Assets/Scenes/{scene}.unity");
+                try
+                {
+                    var dock = open.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Ferry>(true)).Single().dock;
+                    foreach (var (k, moored) in new[] { (dock.depart, 0f), (dock.arrive, 1f) })
+                    {
+                        var t = new Ferry.Track(k);
+                        Assert.Less(Vector3.Distance(k[0], t.At(0f)), 1e-3f); Assert.Less(Vector3.Distance(k[^1], t.At(t.Length)), 1e-3f);
+                        for (float s = 0.25f; s < t.Length; s += 0.25f)
+                        {
+                            Assert.AreEqual(0.25f, Vector3.Distance(t.At(s - 0.25f), t.At(s)), 0.03f, $"{scene}: velocidade igual em toda a rota");
+                            Assert.Less(Quaternion.Angle(t.Turn(s - 0.25f), t.Turn(s)), 7f, $"{scene}: a proa nao da tranco em {s} m");
+                        }
+                        Assert.Less(Quaternion.Angle(Quaternion.identity, t.Turn(moored * t.Length)), 0.1f, $"{scene}: alinhado com o cais");
+                    }
+                }
+                finally { UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(open); }
+            }
         }
 
         [Test] public void OutroAndarNaoConta()
