@@ -8,6 +8,7 @@ namespace Whiskers
         public float bob = 0f, bobSpeed = 0.8f, roll = 0f;   // sobe/desce (m) e balanco (graus)
         public float circle = 0f, circleSpeed = 0.01f;       // raio (m) e voltas por segundo de um passeio lento
         public float spin = 0f;                               // graus por segundo em torno do y local (feixe do farol)
+        public bool afloat;                                  // sobe e desce com a onda do mar embaixo dele
         static readonly int FarolId = Shader.PropertyToID("_Farol"), FarolGiroId = Shader.PropertyToID("_FarolGiro");
         Vector3 home; Quaternion rot; float phase;
 
@@ -17,6 +18,7 @@ namespace Whiskers
         {
             float t = Time.time + phase;
             var p = home + Vector3.up * Mathf.Sin(t * bobSpeed) * bob;
+            if (afloat) p.y += Sea.Height(home) - Sea.Level;
             var r = rot;
             if (circle > 0f)
             {

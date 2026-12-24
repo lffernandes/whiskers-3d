@@ -32,12 +32,10 @@ namespace Whiskers.EditorTools
                 m.GetComponent<Renderer>().sharedMaterial = WithVertexColor(morro, wind: false);
                 m.transform.SetParent(root, true);
             }
-            // veleiros e boias
-            Sailboat(root, o + pierDir * 120f + side * 25f, 0, 7f);
-            Sailboat(root, o + pierDir * 170f - side * 40f, 1, 10f);
-            Sailboat(root, o + pierDir * 230f + side * 110f, 2, 14f);
+            // boias; barcos e bichos em GreyboxBuilder.Mar.cs
             Buoy(root, o + pierDir * 26f + side * 6f, "#E4574A");
             Buoy(root, o + pierDir * 34f - side * 7f, "#F2F0E8");
+            SeaLife(root);
 
             foreach (var r in root.GetComponentsInChildren<Renderer>(true))
             {
@@ -45,7 +43,7 @@ namespace Whiskers.EditorTools
                 r.receiveShadows = false;
             }
             foreach (var c in root.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-            foreach (var ps in root.GetComponentsInChildren<ParticleSystem>(true)) Object.DestroyImmediate(ps.gameObject);   // folha caindo a 100 m ninguem ve
+            foreach (var ps in root.GetComponentsInChildren<ParticleSystem>(true)) if (ps.name != "Espirro") Object.DestroyImmediate(ps.gameObject);   // folha caindo a 100 m ninguem ve
         }
 
         static void Lighthouse(Transform root, Vector3 at)
@@ -184,8 +182,8 @@ namespace Whiskers.EditorTools
             isl.SetParent(root, false);
             const int N = 40;
             (float k, float y, float sand)[] rings = green
-                ? new[] { (0f, 1.1f, 0f), (0.55f, 0.9f, 0f), (0.78f, 0.45f, 0.5f), (0.9f, 0.1f, 1f), (1f, -0.5f, 1f) }
-                : new[] { (0f, 0.6f, 1f), (0.7f, 0.3f, 1f), (1f, -0.5f, 1f) };
+                ? new[] { (0f, 1.1f, 0f), (0.55f, 0.9f, 0f), (0.78f, 0.45f, 0.5f), (0.9f, 0.1f, 1f), (1f, -0.5f, 1f), (1.08f, -1.1f, 1f) }
+                : new[] { (0f, 0.6f, 1f), (0.7f, 0.3f, 1f), (1f, -0.5f, 1f), (1.12f, -1.1f, 1f) };
             float Wob(float a) => 1f + 0.12f * Mathf.Sin(3f * a + seed) + 0.07f * Mathf.Sin(5f * a + seed * 2f);
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
             foreach (var (k, y, s) in rings)
@@ -227,29 +225,6 @@ namespace Whiskers.EditorTools
             }
         }
 
-        static void Sailboat(Transform root, Vector3 at, int i, float circle)
-        {
-            var b = new GameObject("Veleiro").transform;
-            b.SetParent(root, false);
-            b.SetPositionAndRotation(at + Vector3.down * 0.2f, Quaternion.Euler(0f, i * 70f, 0f));
-            string[] hulls = { "#3F6FA3", "#C9573F", "#EDE6D6" };
-            Part(b, "Casco", Mat($"Casco{i}", hulls[i]), new Vector3(0f, 0.35f, 0f), new Vector3(1.6f, 0.7f, 5f), false);
-            Part(b, "Proa", Mat($"Casco{i}", hulls[i]), new Vector3(0f, 0.35f, 2.8f), new Vector3(1.1f, 0.7f, 1.0f), false).transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
-            Part(b, "Convés", Mat("PisoPier", "#B88A5C"), new Vector3(0f, 0.72f, 0f), new Vector3(1.4f, 0.06f, 4.6f), false);
-            Cyl(b, "Mastro", Mat("Trunk", "#8A6A4F"), new Vector3(0f, 3.4f, 0.3f), new Vector3(0.14f, 2.8f, 0.14f));
-            // vela triangular (dois lados)
-            var sail = new Mesh { name = "Vela" };
-            sail.SetVertices(new List<Vector3> { new(0f, 1.1f, 0.4f), new(0f, 6.0f, 0.4f), new(0f, 1.1f, -2.3f), new(0f, 1.1f, 0.4f), new(0f, 1.1f, -2.3f), new(0f, 6.0f, 0.4f) });
-            sail.SetTriangles(new[] { 0, 1, 2, 3, 4, 5 }, 0);
-            sail.RecalculateNormals(); sail.RecalculateBounds();
-            var sg = new GameObject("Vela");
-            sg.AddComponent<MeshFilter>().sharedMesh = sail;
-            sg.AddComponent<MeshRenderer>().sharedMaterial = Mat("Vela", "#FBF6EC");
-            sg.transform.SetParent(b, false);
-            var d = b.gameObject.AddComponent<Drift>();
-            d.bob = 0.12f; d.roll = 3f; d.circle = circle; d.circleSpeed = 0.004f + i * 0.001f;
-        }
-
         static void Buoy(Transform root, Vector3 at, string hex)
         {
             var b = new GameObject("Boia").transform;
@@ -257,8 +232,9 @@ namespace Whiskers.EditorTools
             b.position = at + Vector3.down * 0.25f;
             Cyl(b, "Boia", Mat($"Boia{hex}", hex), new Vector3(0f, 0.35f, 0f), new Vector3(0.7f, 0.45f, 0.7f));
             Cone(b, "Topo", Mat($"Boia{hex}", hex), new Vector3(0f, 0.8f, 0f), 0.35f, 0.6f);
+            var pouso = Child(b, "Pouso"); pouso.localPosition = Vector3.up * 1.62f;
             var d = b.gameObject.AddComponent<Drift>();
-            d.bob = 0.1f; d.bobSpeed = 1.3f; d.roll = 6f;
+            d.bob = 0.04f; d.bobSpeed = 1.3f; d.roll = 6f; d.afloat = true;
         }
     }
 }

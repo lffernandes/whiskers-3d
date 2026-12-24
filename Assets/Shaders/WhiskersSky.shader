@@ -47,12 +47,23 @@ Shader "Whiskers/Sky"
                 float3 d = normalize(i.dir);
                 float night = _SkySunDir.w;
                 float3 sun = normalize(_SkySunDir.xyz);
-                half3 col = lerp(_SkyHorizon.rgb, _SkyTop.rgb, pow(smoothstep(0.0, 0.45, d.y), lerp(0.8, 0.45, night)));   // de noite escurece logo acima do mar
+                float dusk = (1.0 - smoothstep(0.12, 0.5, sun.y)) * (1.0 - night);
+                half3 top = lerp(_SkyTop.rgb, _SkyTop.rgb * half3(0.30, 0.42, 1.25) + half3(0.02, 0.03, 0.12), dusk);   // sol baixo: em cima ja e azul-lilas
+                half3 col = lerp(_SkyHorizon.rgb, top, pow(smoothstep(0.0, lerp(0.45, 0.34, dusk), d.y), lerp(lerp(0.8, 0.6, dusk), 0.45, night)));   // de noite escurece logo acima do mar
 
                 // halo e disco do sol (de noite vira a lua, mais fraca e fria)
                 float sd = saturate(dot(d, sun));
                 col += _SkySunColor.rgb * (pow(sd, 12.0) * 0.25 + pow(sd, 90.0) * 0.35) * (1.0 - night * 0.85);   // halo da lua bem fraco: nao clareia o ceu todo
                 col = lerp(col, lerp(half3(1, 0.97, 0.88), half3(0.85, 0.9, 1.0), night), smoothstep(0.9975, 0.9985, sd));
+
+                // fim de tarde: faixa quente encostada no mar, mais forte do lado do sol
+                float side = 0.35 + 0.65 * saturate(dot(normalize(d.xz + 1e-4), normalize(sun.xz + 1e-4)) * 0.5 + 0.5);
+                col = lerp(col, _SkySunColor.rgb * half3(1.15, 0.95, 0.72), dusk * side * 0.75 * exp(-abs(d.y) * 9.0));
+
+                // cirros: fiapos altos e finos, esticados pelo vento
+                float2 ci = d.xz / (d.y + 0.25) * float2(0.7, 2.6) + _Time.y * _CloudSpeed * float2(0.5, 0.1);
+                float wisp = smoothstep(0.52, 0.85, Fbm(ci + Noise(ci * 0.6) * 1.4)) * smoothstep(0.10, 0.3, d.y) * (1.0 - smoothstep(0.75, 0.98, d.y));
+                col = lerp(col, lerp(half3(1, 1, 1), _SkySunColor.rgb, 0.4 + dusk * 0.4), wisp * lerp(0.42, 0.06, night));
 
                 // estrelas
                 float2 sp = floor(d.xz / max(d.y, 0.05) * 60.0);
@@ -69,7 +80,15 @@ Shader "Whiskers/Sky"
                 half3 dark = lerp(_SkyTop.rgb, _SkyHorizon.rgb, 0.5) * 1.05;
                 half3 cloud = lerp(lerp(dark, lit, shade), _SkyTop.rgb * 1.5 + _SkySunColor.rgb * 0.05 * shade, night);   // de noite: silhueta pouco mais clara que o ceu, borda tocada pela lua   // de noite: nuvem azulada pela lua
                 float fade = smoothstep(0.004, 0.05, d.y) * (1.0 - smoothstep(0.6, 0.9, d.y));   // nuvens baixas: aparecem na faixa vista do pier
+                // borda acesa: nuvem na frente do sol ganha um fio de luz
+                cloud += _SkySunColor.rgb * (1.0 - smoothstep(cover + 0.03, cover + 0.09, n)) * pow(sd, 6.0) * 0.55 * (1.0 - night);
                 col = lerp(col, cloud, shape * fade * lerp(0.95, 0.45, night));
+                // cumulos no horizonte: fileira de nuvens gordas la longe, atras das ilhas
+                float az = atan2(d.x, d.z) * 3.2 + _Time.y * _CloudSpeed * 0.6;
+                float pile = 0.035 + 0.11 * pow(Noise(float2(az * 1.3, 2.0)), 2.0) + 0.035 * Noise(float2(az * 5.0, 9.0)) + 0.014 * Noise(float2(az * 14.0, 4.0));
+                float bank = smoothstep(pile, pile - 0.006, d.y) * smoothstep(0.42, 0.6, Noise(float2(az * 0.8, 6.5)) + 0.12);
+                half3 puff = lerp(_SkyHorizon.rgb, lerp(lit, _SkyTop.rgb * 1.4, night), smoothstep(0.012, pile + 0.02, d.y) * 0.75);
+                col = lerp(col, puff, bank * lerp(0.85, 0.35, night));
                 // perto da linha do mar tudo vira a cor da neblina (emenda sem costura com a agua)
                 col = lerp(_SkyHorizon.rgb, col, smoothstep(-0.02, 0.06, d.y));
                 return half4(col, 1);

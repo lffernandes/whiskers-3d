@@ -698,7 +698,7 @@ namespace Whiskers.EditorTools
             if (name is "FarolBranco" or "FarolVermelho") return ("Reboco", 0.7f, 0.8f);
             if (name == "FarolTelhado") return ("Telha", 0.8f, 0.9f);
                         if (name == "Morro") return ("Folhagem", 0.06f, 0.9f);   // de longe: mata
-            if (name is "Casco0" or "Casco1" or "Casco2") return ("Madeira", 0.6f, 0.6f);   // veleiros; o casco do barco da viagem e pintado
+            if (name is "MarMadeira" or "MarEscura") return ("Madeira", 0.6f, 0.6f);   // veleiros; o casco do barco da viagem e pintado
             if (name is "Cerca" or "Caixote") return ("Madeira", 0.8f, 0.7f);
             if (name is "FloorWood" or "FloorTerreo" or "FloorQuarto") return ("Assoalho", 0.5f, 0.8f);
             if (name.StartsWith("CasaMadeira")) return ("Madeira", 0.8f, 0.6f);

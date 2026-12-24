@@ -460,16 +460,11 @@ namespace Whiskers.EditorTools
 
             var areia = Mat("Areia", SandHex);
             RimRing("Areia", areia, 0f, 3f, 0f, -0.8f, false);   // so o declive ate a agua; a faixa plana e o proprio chao
-            var raso = RimRing("Mar", WaterMat(), 0.7f, 16f, -0.2f, -0.2f, true);
+            SeaMesh();
             // vai e vem da onda: faixa de 1 m colada no declive (uv.y = metros), 8 mm acima da areia
             var vaivem = RimRing("Mar", ShoreMat(), 0f, 1f, 0.008f, 0.008f - 0.8f / 3f, true);
             vaivem.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             vaivem.GetComponent<Renderer>().receiveShadows = false;
-            // mar aberto: um quadrado grande em volta (o raso cobre o meio)
-            var sea = MeshObject("Mar", WaterMat(), new List<Vector3> { new(-900f, -0.3f, -900f), new(-900f, -0.3f, 900f), new(900f, -0.3f, 900f), new(900f, -0.3f, -900f) },
-                                 new List<int> { 0, 1, 2, 0, 2, 3 }, new List<Vector2> { Vector2.up, Vector2.up, Vector2.up, Vector2.up });
-            sea.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            raso.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             // parede invisivel um pouco antes da agua, dos dois lados (colisao nao depende da face)
             var wv = new List<Vector3>();
@@ -650,6 +645,7 @@ namespace Whiskers.EditorTools
             Part(root, "Pier fim", deck, new Vector3(0f, 0.9f, len + 0.1f), new Vector3(2 * half + 0.4f, 1.8f, 0.2f)).GetComponent<Renderer>().enabled = false;
             // barquinho amarrado no fim: a viagem pra floresta e outras cidades sai daqui (ainda nao navega)
             Boat(root, new Vector3(half + 1.7f, 0f, len - 3f), top);
+            PierLife(root, len, half, top, Y);
             StreetLight(root.TransformPoint(new Vector3(-half + 0.15f, top, len - 0.4f)), 2000);
             foreach (var g in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
                 if (g.name == "Poste_2001") g.transform.SetParent(root, true);
