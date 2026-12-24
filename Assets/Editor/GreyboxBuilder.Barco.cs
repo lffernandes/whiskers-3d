@@ -85,8 +85,8 @@ namespace Whiskers.EditorTools
             foreach (float z in new[] { -1.5f, 0f, 1.3f })
                 Cyl(boat, "Defensa", cream, new Vector3(-HullHalfWidth(Mathf.InverseLerp(-2.6f, 2.9f, z), 0.2f) - 0.08f, 0.15f, z), new Vector3(0.18f, 0.22f, 0.18f));
             // cordas de amarrar: da popa e da proa ate o pier
-            Rope(boat, corda, new Vector3(-0.85f, 0.55f, -2.2f), boat.InverseTransformPoint(pier.TransformPoint(new Vector3(local.x - 1.7f - 0.0f, pierTop + 0.1f, local.z - 2.6f))));
-            Rope(boat, corda, new Vector3(-0.4f, 0.75f, 2.4f), boat.InverseTransformPoint(pier.TransformPoint(new Vector3(local.x - 1.7f - 0.0f, pierTop + 0.1f, local.z + 2.2f))));
+            Rope(boat, corda, new Vector3(-0.85f, 0.55f, -2.2f), boat.InverseTransformPoint(pier.TransformPoint(new Vector3(PierHalf + PostOut + PostR, 0.42f, 8f))));
+            Rope(boat, corda, new Vector3(-0.4f, 0.75f, 2.4f), boat.InverseTransformPoint(pier.TransformPoint(new Vector3(PierHalf + PostOut + PostR, 0.42f, 14f))));
         }
 
         // Anel em volta do casco na linha d'agua: de colado no casco (uv.y 0) ate 0.8 m pra fora (uv.y 1).
@@ -116,8 +116,7 @@ namespace Whiskers.EditorTools
 
         static void Rope(Transform root, Material m, Vector3 a, Vector3 b)
         {
-            var c = Cyl(root, "Corda", m, (a + b) / 2f, new Vector3(0.04f, (b - a).magnitude / 2f, 0.04f));
-            c.transform.localRotation = Quaternion.FromToRotation(Vector3.up, b - a);
+            Cord(root, m, a, b, 0.06f, 0.022f);
         }
 
         // Meia boca do casco na estacao s (0 popa, 1 proa) e altura y: popa larga (espelho), proa fina.

@@ -13,15 +13,19 @@ namespace Whiskers
 
         /// <summary>Quanto o peixe puxa agora (m pra baixo).</summary>
         public float Pull => -dip;
-        public Vector3 TipNow => rod.TransformPoint(tip);
+        public Vector3 TipNow => rod.TransformPoint(tip) + Vector3.down * Bend;
+        float Bend => Pull * 1.3f + Mathf.Sin(Time.time * 0.9f) * 0.006f;   // quanto a ponta desce
 
-        Quaternion rest; Vector3 home, axis;
+        const float Rest = 1.03f;   // metros do cabo ate a corda do pier: dali pra frente a vara enverga, dali pra tras nao mexe
+        Vector3 home; Mesh mesh; Vector3[] straight, bent; float[] soft;
         float dip, speed, target, next, until; int nibbles;
 
         void Start()
         {
-            rest = rod.localRotation; home = bob.position;
-            axis = Vector3.Cross(rest * tip, Vector3.down).normalized;   // girar por aqui abaixa a ponta
+            home = bob.position;
+            mesh = rod.GetComponent<MeshFilter>().mesh; straight = mesh.vertices; bent = (Vector3[])straight.Clone();
+            float far = rod.TransformVector(tip).magnitude;
+            soft = System.Array.ConvertAll(straight, v => { float u = Mathf.Clamp01((rod.TransformVector(v).magnitude - Rest) / (far - Rest)); return u * u; });
             next = Time.time + every.x;
         }
 
@@ -48,7 +52,9 @@ namespace Whiskers
             p.y = Sea.Height(p) + dip;
             float slope = (Sea.Height(p + Vector3.right * 0.3f) - Sea.Height(p - Vector3.right * 0.3f)) / 0.6f;
             bob.SetPositionAndRotation(p, Quaternion.Euler(Mathf.Sin(t * 1.1f) * 5f + speed * 14f, 0f, Mathf.Atan(slope) * Mathf.Rad2Deg + Mathf.Sin(t * 0.8f) * 6f));
-            rod.localRotation = Quaternion.AngleAxis(Pull * 45f + Mathf.Sin(t * 0.9f) * 0.25f, axis) * rest;
+            var down = rod.InverseTransformVector(Vector3.down) * Bend;
+            for (int i = 0; i < bent.Length; i++) bent[i] = straight[i] + down * soft[i];
+            mesh.SetVertices(bent);
 
             Vector3 a = TipNow, b = bob.position + bob.up * (0.11f * bob.localScale.y);
             float slack = Mathf.Lerp(0.16f, 0f, Pull / 0.05f);

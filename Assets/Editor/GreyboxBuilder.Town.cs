@@ -803,13 +803,22 @@ namespace Whiskers.EditorTools
             t.transform.localPosition = new Vector3(0f, 0f, -0.05f);
             t.text = text.ToUpperInvariant();
             t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            t.GetComponent<MeshRenderer>().sharedMaterial = t.font.material;
+            t.GetComponent<MeshRenderer>().sharedMaterial = SignText(t.font);
             t.fontSize = 64;
             t.characterSize = 0.07f;
             t.anchor = TextAnchor.MiddleCenter;
             t.alignment = TextAlignment.Center;
             t.color = HexColor("#4A3530");
             return g.gameObject;
+        }
+
+        static Material SignText(Font font)
+        {
+            string path = $"{MatDir}/Letreiro.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) AssetDatabase.CreateAsset(m = new Material(Shader.Find("Whiskers/Sign")), path);
+            m.mainTexture = font.material.mainTexture; EditorUtility.SetDirty(m);
+            return m;
         }
 
         static void Flowerbeds(Transform root)

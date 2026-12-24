@@ -616,13 +616,6 @@ namespace Whiskers.EditorTools
                 Seg("Viga", post, x, 0.16f, -0.15f, 0.12f, false);
                 Part(root, "Viga", post, new Vector3(x, top - 0.15f, (r0 + ramp + len) / 2f), new Vector3(0.16f, 0.12f, len - ramp - r0), false);
             }
-            // estacas do fundo ate um pouco acima do piso
-            for (float z = 2f; z <= len; z += 3f)
-                foreach (float x in new[] { -half, half })
-                {
-                    float y0 = -1.2f, y1 = Y(z) + 0.1f;
-                    Cyl(root, "Estaca", post, new Vector3(x, (y0 + y1) / 2f, z), new Vector3(0.22f, (y1 - y0) / 2f, 0.22f));
-                }
             // cabecos de amarrar com corda, boia e caixote: vida no pier
             var corda = Mat("Corda", "#D8C39A");
             foreach (var (x, z) in new[] { (half - 0.2f, len - 1.6f), (half - 0.2f, len - 3.6f), (-half + 0.2f, 6f) })
@@ -637,13 +630,14 @@ namespace Whiskers.EditorTools
                 // a borda e local do pier (x+ = direita); o corte da parede usou o mesmo "across" = Cross(up, pierDir) = direita
                 float z0 = pierWallZ[x < 0f ? 0 : 1];   // nada para dentro da areia: um toco aqui prende a Izzy no canto
                 if (z0 > 50f) z0 = 1.2f;   // parede nao cruzou esse lado: valor padrao
-                Part(root, "Pier borda", deck, new Vector3(x, 0.9f, (z0 + len) / 2f), new Vector3(0.2f, 1.8f, len - z0)).GetComponent<Renderer>().enabled = false;
+                float folga = x < 0f ? RailGap : 0f;   // lado da corda: a parede entra um pouco, pro cabelo e a caixa das costas nao cruzarem o guarda-corpo
+                Part(root, "Pier borda", deck, new Vector3(x + folga / 2f, 0.9f, (z0 + len) / 2f), new Vector3(0.2f + folga, 1.8f, len - z0)).GetComponent<Renderer>().enabled = false;
             }
             Part(root, "Pier fim", deck, new Vector3(0f, 0.9f, len + 0.1f), new Vector3(2 * half + 0.4f, 1.8f, 0.2f)).GetComponent<Renderer>().enabled = false;
             // barquinho amarrado no fim: a viagem pra floresta e outras cidades sai daqui (ainda nao navega)
             Boat(root, new Vector3(half + 1.7f, 0f, len - 3f), top);
             PierLife(root, len, half, top, Y);
-            StreetLight(root.TransformPoint(new Vector3(-half + 0.15f, top, len - 0.4f)), 2000);
+            StreetLight(root.TransformPoint(new Vector3(-half + 0.28f, top, len - 0.4f)), 2000);
             foreach (var g in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
                 if (g.name == "Poste_2001") g.transform.SetParent(root, true);
         }

@@ -129,56 +129,116 @@ namespace Whiskers.EditorTools
             Leap("Golfinho", P(40f, 4f), new Vector2(16f, 5f), 1.7f, 4.6f, 1.35f, new Vector2(12f, 26f), 3, 0f, 2.4f);
             Leap("Golfinho", P(43f, 4f), new Vector2(16f, 5f), 1.5f, 4.3f, 1.3f, new Vector2(12f, 26f), 3, 0.7f, 2.2f);
 
-            void Bird(Vector3 c, float radius, float h, float speed, Transform perch)
+            void Bird(Vector3 c, float radius, float h, float speed, Transform[] perches)
             {
                 var g = Child(root, "Gaivota"); g.position = c;
                 SeaModel("Gaivota", g);
                 var all = g.GetComponentsInChildren<Transform>(); Transform T(string n) => all.First(x => x.name == n);
                 var b = g.gameObject.AddComponent<Gull>();
-                b.center = c; b.radius = radius; b.height = h; b.speed = speed; b.perch = perch;
+                b.center = c; b.radius = radius; b.height = h; b.speed = speed; b.perches = perches;
                 b.arm = new[] { T("Asa.L"), T("Asa.R") }; b.hand = new[] { T("Mao.L"), T("Mao.R") }; b.feet = T("Patas");
             }
             // poucas e bem colocadas: duas no ceu, uma no pier
-            Bird(P(30f, -8f), 15f, 8f, 5.4f, null); Bird(P(46f, 12f), 19f, 11f, 6f, null);
-            foreach (var pp in GameObject.Find("Pier").GetComponentsInChildren<Transform>().Where(x => x.name == "Pouso").ToArray()) Bird(P(12f, 0f), 11f, 4.5f, 5f, pp);
+            // duas usam o pier e trocam de mourao; uma so voa. Voltas do pier altas e afastadas: por cima do mastro do barco e longe dos telhados
+            var spots = GameObject.Find("Pier").GetComponentsInChildren<Transform>().Where(x => x.name == "Pouso").ToArray();
+            Bird(P(20f, -6f), 10f, 6.5f, 5f, spots); Bird(P(24f, 7f), 12f, 7.5f, 5.4f, spots); Bird(P(46f, 12f), 19f, 11f, 6f, null);
+        }
+
+        const float PostOut = 0.2f, PostR = 0.1f, RailGap = 0.3f;   // eixo do mourao pra fora da borda do piso; raio; recuo da parede invisivel
+
+        // Tubo macio por uma linha de pontos (mourao, corda, volta de corda). gomos = cordoes torcidos aparentes.
+        static GameObject Tube(Transform root, string name, Material m, IList<Vector3> pts, System.Func<float, float> radius, int sides = 14, int strands = 0, float turns = 0f)
+        {
+            var v = new List<Vector3>(); var t = new List<int>();
+            Vector3 dir = (pts[1] - pts[0]).normalized, side = Vector3.Cross(dir, Mathf.Abs(dir.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                var d = (pts[Mathf.Min(i + 1, pts.Count - 1)] - pts[Mathf.Max(i - 1, 0)]).normalized;
+                side = (Quaternion.FromToRotation(dir, d) * side).normalized; dir = d;
+                var up = Vector3.Cross(dir, side); float u = i / (pts.Count - 1f);
+                for (int j = 0; j < sides; j++)
+                {
+                    float a = j * Mathf.PI * 2f / sides, r = radius(u) * (strands > 0 ? 1f + 0.13f * Mathf.Cos(a * strands + u * turns * Mathf.PI * 2f) : 1f);
+                    v.Add(pts[i] + (side * Mathf.Cos(a) + up * Mathf.Sin(a)) * r);
+                }
+            }
+            for (int i = 0; i < pts.Count - 1; i++)
+                for (int j = 0; j < sides; j++) { int a = i * sides + j, b = i * sides + (j + 1) % sides; t.AddRange(new[] { a, b, a + sides, b, b + sides, a + sides }); }
+            var mesh = new Mesh { name = name }; mesh.SetVertices(v); mesh.SetTriangles(t, 0); mesh.RecalculateNormals();
+            int k = (pts.Count / 2) * sides;
+            if (Vector3.Dot(mesh.normals[k], v[k] - pts[pts.Count / 2]) < 0f) { t.Reverse(); mesh.SetTriangles(t, 0); mesh.RecalculateNormals(); }
+            mesh.RecalculateBounds();
+            var g = new GameObject(name); g.transform.SetParent(root, false);
+            g.AddComponent<MeshFilter>().sharedMesh = mesh; g.AddComponent<MeshRenderer>().sharedMaterial = m;
+            return g;
+        }
+        // Corda bamba e torcida entre dois pontos.
+        static GameObject Cord(Transform root, Material m, Vector3 a, Vector3 b, float drop, float r, bool twist = true)
+        {
+            float len = (b - a).magnitude; int n = Mathf.Max(12, Mathf.CeilToInt(len / (twist ? 0.03f : 0.12f)));
+            var p = new List<Vector3>();
+            for (int i = 0; i <= n; i++) { float u = i / (float)n; p.Add(Vector3.Lerp(a, b, u) + Vector3.down * drop * 4f * u * (1f - u)); }
+            return Tube(root, "Corda", m, p, _ => r, twist ? 9 : 6, twist ? 3 : 0, len / 0.55f);
+        }
+        // Tres voltas de corda em torno de um mourao de raio R.
+        static void Coil(Transform root, Material m, Vector3 c, float R)
+        {
+            var p = new List<Vector3>();
+            for (int i = 0; i <= 60; i++) { float a = i / 60f * Mathf.PI * 6f; p.Add(c + new Vector3(Mathf.Cos(a) * R, (i / 60f - 0.5f) * 0.115f, Mathf.Sin(a) * R)); }
+            Tube(root, "Volta de corda", m, p, u => 0.021f * Mathf.Clamp01(Mathf.Min(u, 1f - u) * 40f + 0.05f), 8);
+        }
+        // Mourao inteiro, do fundo ao topo, com a cabeca arredondada (plana no meio: e onde a gaivota pousa).
+        static void Post(Transform root, Material m, float x, float z, float yTop, float r, float rTop)
+        {
+            var p = new List<Vector3>(); var rs = new List<float>();
+            void Ring(float y, float q) { p.Add(new Vector3(x, y, z)); rs.Add(q); }
+            for (int i = 0; i <= 8; i++) Ring(Mathf.Lerp(-1.2f, yTop - 0.09f, i / 8f), Mathf.Lerp(r * 1.06f, rTop, i / 8f));
+            Ring(yTop - 0.075f, rTop * 0.93f); Ring(yTop - 0.06f, rTop * 1.08f); Ring(yTop - 0.03f, rTop * 1.12f); Ring(yTop - 0.01f, rTop * 1.05f); Ring(yTop - 0.002f, rTop * 0.92f); Ring(yTop, rTop * 0.75f); Ring(yTop + 0.0005f, 0.001f);
+            Tube(root, "Mourao", m, p, u => rs[Mathf.RoundToInt(u * (rs.Count - 1))], 18);
         }
 
         // Em cima do pier, so o que conta historia: guarda-corpo de corda, luzinhas ate o poste, pescaria e um covo. O resto fica livre pro mar.
         static void PierLife(Transform root, float len, float half, float top, System.Func<float, float> Y)
         {
             Material post = Mat("Trunk", "#8A6A4F"), corda = Mat("Corda", "#D8C39A"), ferro = Mat("MarFerro", "#4A4550");
-            void Sag(Vector3 a, Vector3 b, float drop, Material m)   // corda bamba em 6 gomos
-            {
-                Vector3 last = a;
-                for (int i = 1; i <= 6; i++) { float u = i / 6f; var q = Vector3.Lerp(a, b, u) + Vector3.down * drop * 4f * u * (1f - u); { var c = Cyl(root, "Corda", m, (last + q) / 2f, new Vector3(m == ferro ? 0.018f : 0.035f, (q - last).magnitude / 2f, m == ferro ? 0.018f : 0.035f)); c.transform.localRotation = Quaternion.FromToRotation(Vector3.up, q - last); } last = q; }
-            }
-            // moirões altos do lado esquerdo e corda entre eles; do lado do barco fica aberto
-            var tops = new List<Vector3>();
+            // Mouroes por fora do piso (nada atravessa as tabuas), com travessa embaixo segurando as vigas.
+            // Do lado do mar sobem e levam a corda; do lado do barco ficam baixos. O de z = 8 e o mastro das luzinhas.
+            // Altura da corda: a vara da pescaria encosta nela por cima (z = 10,2) sem cruzar.
+            const float rail = 0.855f, low = 0.45f;
+            float X = half + PostOut; var zs = new List<float>();
+            void Perch(float x, float y, float z, Vector3 outward) { var p = Child(root, "Pouso"); p.localPosition = new Vector3(x, y, z); p.localRotation = Quaternion.LookRotation(outward); }
             for (float z = 2f; z <= len; z += 3f)
             {
-                var a = new Vector3(-half, Y(z) + 0.82f, z);
-                Cyl(root, "Mourao", post, new Vector3(-half, Y(z) + 0.45f, z), new Vector3(0.15f, 0.4f, 0.15f));
-                Cyl(root, "Mourao topo", corda, new Vector3(-half, Y(z) + 0.70f, z), new Vector3(0.19f, 0.035f, 0.19f));
-                tops.Add(a);
+                bool mast = Mathf.Approximately(z, 8f);
+                Post(root, post, -X, z, mast ? top + 2.42f : Y(z) + 1f, PostR, mast ? 0.065f : PostR);
+                Post(root, post, X, z, Y(z) + 0.12f, PostR, PostR);
+                Part(root, "Travessa", post, new Vector3(0f, Y(z) - 0.29f, z), new Vector3(2f * (X - PostR), 0.14f, 0.14f), false);
+                float rm = mast ? 0.092f : PostR;
+                foreach (float h in new[] { rail, low }) Coil(root, corda, new Vector3(-X, Y(z) + h, z), rm + 0.018f);
+                zs.Add(z);
             }
-            for (int i = 1; i < tops.Count; i++) { Sag(tops[i - 1] - Vector3.up * 0.12f, tops[i] - Vector3.up * 0.12f, 0.16f, corda); Sag(tops[i - 1] - Vector3.up * 0.45f, tops[i] - Vector3.up * 0.45f, 0.12f, corda); }
-            Child(root, "Pouso").localPosition = new Vector3(half, top + 0.37f, len);
+            foreach (float z in new[] { 8f, 14f }) Coil(root, corda, new Vector3(X, 0.42f, z), PostR + 0.018f);   // onde o barco amarra
+            for (int i = 1; i < zs.Count; i++)
+                foreach (var (h, s) in new[] { (rail, 0.12f), (low, 0.1f) })
+                    Cord(root, corda, new Vector3(-X, Y(zs[i - 1]) + h, zs[i - 1] + 0.1f), new Vector3(-X, Y(zs[i]) + h, zs[i] - 0.1f), s, 0.022f);
+            // pousos com caminho livre pro mar: longe do mastro, do poste e da vara (a seta azul e por onde ela chega)
+            Perch(-X, Y(5f) + 1f, 5f, Vector3.left); Perch(-X, Y(2f) + 1f, 2f, Vector3.left); Perch(X, top + 0.12f, len, Vector3.forward);
             // espuma batendo nas estacas
             var foam = AssetDatabase.LoadAssetAtPath<Material>($"{MatDir}/Espuma do barco.mat");
             for (float z = 2f; z <= len; z += 3f)
-                foreach (float x in new[] { -half, half })
+                foreach (float x in new[] { -half - PostOut, half + PostOut })
                 {
                     var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
-                    for (int i = 0; i <= 12; i++) { float a = i / 12f * Mathf.PI * 2f; var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); v.Add(d * 0.09f); v.Add(d * 0.42f); uv.Add(new Vector2(i / 12f, 0f)); uv.Add(new Vector2(i / 12f, 1f)); }
+                    for (int i = 0; i <= 12; i++) { float a = i / 12f * Mathf.PI * 2f; var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); v.Add(d * 0.09f); v.Add(d * 0.4f); uv.Add(new Vector2(i / 12f, 0f)); uv.Add(new Vector2(i / 12f, 1f)); }
                     for (int i = 0; i < 12; i++) { int a = i * 2; t.AddRange(new[] { a, a + 2, a + 1, a + 1, a + 2, a + 3 }); }
                     var f = MeshObject("Espuma estaca", foam, v, t, uv); f.transform.SetParent(root, false); f.transform.localPosition = new Vector3(x, -0.165f, z);
                     f.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
                 }
             // luzinhas do mastro ate o poste do fim: acendem com as da rua
             var varal = Child(root, "Varal do pier"); varal.gameObject.AddComponent<NightLight>();
-            Vector3 v1 = new(-half + 0.15f, top + 2.5f, len - 0.4f);
-            Vector3 mid = new(-half, top + 2.35f, 8f); Cyl(root, "Mastro do varal", post, new Vector3(-half, top + 1.18f, 8f), new Vector3(0.12f, 1.22f, 0.12f));
-            Sag(mid, v1, 0.3f, ferro);
+            Vector3 v1 = new(-half + 0.27f, top + 2.5f, len - 0.46f);
+            Vector3 mid = new(-half - PostOut + 0.01f, top + 2.3f, 8f + 0.07f);   // sai da face do mastro (o mourao de z = 8 e mais alto)
+            Cord(root, ferro, mid, v1, 0.3f, 0.009f, false);
             for (int i = 1; i < 6; i++)
             {
                 float u = i / 6f; var q = Vector3.Lerp(mid, v1, u) + Vector3.down * (0.3f * 4f * u * (1f - u) + 0.07f);
@@ -187,7 +247,9 @@ namespace Whiskers.EditorTools
                 var g = Ball(varal, "Brilho", MatUnlit("Glow", "#FFD58A"), q, 0.08f); g.transform.localScale = new Vector3(0.08f, 0.1f, 0.08f); g.GetComponent<Renderer>().enabled = false;
             }
             // pescaria: a vara e o balde vem do modelo; boia e linha se mexem (FishingRod)
-            var pesca = Child(root, "Pescaria"); pesca.localPosition = new Vector3(-half + 0.32f, top, 10.2f);
+            var pesca = Child(root, "Pescaria"); pesca.localPosition = new Vector3(-half + 0.26f, top, 10.2f);
+            var imp = (ModelImporter)AssetImporter.GetAtPath("Assets/Art/Mar/Pesca.fbx");
+            if (!imp.isReadable) { imp.isReadable = true; imp.SaveAndReimport(); }   // a FishingRod flexiona a malha
             var rod = SeaModel("Pesca", pesca).GetComponentsInChildren<Transform>().First(x => x.name == "Vara");
             var f0 = pesca.gameObject.AddComponent<FishingRod>();
             f0.rod = rod;
@@ -197,7 +259,7 @@ namespace Whiskers.EditorTools
             Ball(bob, "Boia baixo", Mat("MarVela", "#FBF6EC"), new Vector3(0f, -0.012f, 0f), 0.105f); Ball(bob, "Boia cima", Mat("MarBoia", "#E8734F"), new Vector3(0f, 0.012f, 0f), 0.108f);
             Cyl(bob, "Antena", Mat("MarBoia", "#E8734F"), new Vector3(0f, 0.08f, 0f), new Vector3(0.016f, 0.035f, 0.016f));
             var line = Child(pesca, "Linha").gameObject.AddComponent<LineRenderer>(); f0.line = line;
-            line.useWorldSpace = true; line.positionCount = 10; line.widthMultiplier = 0.011f; line.sharedMaterial = MatUnlit("LinhaPesca", "#F4EFE2"); line.shadowCastingMode = ShadowCastingMode.Off;
+            line.useWorldSpace = true; line.positionCount = 10; line.widthMultiplier = 0.007f; line.sharedMaterial = MatUnlit("LinhaPesca", "#F4EFE2"); line.shadowCastingMode = ShadowCastingMode.Off;
             for (int i = 0; i < 10; i++) line.SetPosition(i, Vector3.Lerp(f0.TipNow, bob.position, i / 9f));
             var covo = SeaModel("Covo", root); covo.localPosition = new Vector3(-half + 0.4f, top, len - 1.3f); covo.localRotation *= Quaternion.Euler(0f, 82f, 0f);
         }
