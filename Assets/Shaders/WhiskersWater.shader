@@ -218,10 +218,15 @@ Shader "Whiskers/Water"
                     float2 dc = p.xz - _WorldSpaceCameraPos.xz, fc = _Farol.xz - _WorldSpaceCameraPos.xz;
                     float lc = max(length(dc), 1.0), l0 = max(length(fc), 1.0);
                     float lado = (dc.x * fc.y - dc.y * fc.x) / (lc * l0);
-                    float risca = smoothstep(0.35, 0.75, sin(log(lc) * 46.0 - t * 1.6 + sin(lado * 160.0 + t) * 1.3) * 0.5 + 0.5);
-                    float coluna = exp(-lado * lado * 2600.0) * step(0.0, dot(dc, fc)) * smoothstep(12.0, 70.0, lc) * (1.0 - smoothstep(l0 - 14.0, l0 - 6.0, lc));
+                    // reflexo em cacos soltos: estreito junto do farol, aberto e fraco perto de quem olha; a onda empurra, acende e apaga cada um
+                    float perto = 1.0 - smoothstep(12.0, l0 * 0.8, lc);
+                    float desvio = lado + dot(swell.xy, float2(fc.y, -fc.x) / l0) * 0.05 * perto + sin(log(lc) * 17.0 - t * 0.5) * 0.004;
+                    float larg = lerp(0.009, 0.034, perto);
+                    float caco = Cells(float2(desvio * lerp(75.0, 38.0, perto) + 3.7, log(lc) * 26.0 - t * 0.45));
+                    float risca = (1.0 - smoothstep(0.16, 0.40, caco)) * smoothstep(-0.16, 0.14, swell.z + sin(log(lc) * 9.0 + t * 0.8) * 0.07);
+                    float coluna = exp(-desvio * desvio / (larg * larg)) * step(0.0, dot(dc, fc)) * smoothstep(8.0, 40.0, lc) * (1.0 - smoothstep(l0 - 14.0, l0 - 6.0, lc)) * lerp(1.0, 0.45, perto);
                     float vira = pow(abs(dot(fc / l0, _FarolGiro.xy)), 24.0);
-                    lit += half3(1.0, 0.78, 0.46) * (varre * (0.16 + 0.2 * band) * smoothstep(4.0, 60.0, lc) + coluna * risca * (0.10 + 0.22 * vira));
+                    lit += half3(1.0, 0.78, 0.46) * (varre * (0.16 + 0.2 * band) * smoothstep(4.0, 60.0, lc) + coluna * risca * (0.11 + 0.15 * vira));
                 }
                 return half4(lit, 1);
             }
