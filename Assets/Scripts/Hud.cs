@@ -28,7 +28,7 @@ namespace Whiskers
             Ui.Key("QuickItem", slot).AddToClassList("quick__key");
             quickName = Ui.Text("", "chip quick__name", quick);
 
-            mission = Ui.El("card mission", Ui.Corner("hud-tl"));
+            mission = Ui.El("card mission away", Ui.Corner("hud-tl"));
             Ui.Icon("flag", "", mission);
             var col = Ui.El("grow", mission);
             missionTitle = Ui.Text("", "strong", col);
@@ -96,7 +96,7 @@ namespace Whiskers
 
             // missao pronta pra levar (abaixo do relogio): le uma vez; depois fica so o titulo, o resto esta no diario
             var goal = phone.Requests.Find(Whiskbook.Active) is { } req ? Whiskbook.Goal(req) : null;
-            Ui.Show(mission, goal != null);
+            Ui.Fade(mission, goal != null);
             if (goal is { } g)
             {
                 if (g != shownGoal) { shownGoal = g; missionTitle.text = g.title; missionStep.text = g.step; stepUntil = Time.time + 9f; }

@@ -95,14 +95,14 @@ namespace Whiskers
             if (marker == null)
             {
                 prompt = new Ui.Prompt();
-                marker = Ui.El("tag", Ui.Layer("world"));
+                marker = Ui.El("tag away", Ui.Layer("world"));
                 var chip = Ui.El("chip marker", marker);
                 Ui.Icon("home", "", chip);
                 markerText = Ui.Text("", "", chip);
             }
             if (CanTalk) prompt.Set(transform.position + Vector3.up * 2f, CanDeliver ? "home" : "chat_bubble", CanDeliver ? $"Entregar a {catName}" : "Conversar"); else prompt.Hide();
             bool on = MissionActive && izzy != null && !izzy.Frozen && Camera.main != null;
-            Ui.Show(marker, on);
+            Ui.Fade(marker, on);
             if (!on) return;
 
             float dist = FlatDist(izzy.transform.position);

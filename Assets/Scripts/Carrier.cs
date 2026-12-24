@@ -81,7 +81,7 @@ namespace Whiskers
             var p0 = transform.position; var r0 = transform.rotation;
             for (float t = 0f; t < seconds; t += Time.deltaTime)
             {
-                float u = t / seconds; u = u * u * (3f - 2f * u);
+                float u = t / seconds; u = Ease.InOut(u);
                 var (p1, r1) = goal();
                 var side = izzy.transform.position + izzy.transform.right * 0.75f + Vector3.up * Mathf.Lerp(p0.y, p1.y, 0.5f) + Vector3.up * (0.1f - izzy.transform.position.y);
                 transform.SetPositionAndRotation(Vector3.Lerp(Vector3.Lerp(p0, side, u), Vector3.Lerp(side, p1, u), u), Quaternion.Slerp(r0, r1, u));

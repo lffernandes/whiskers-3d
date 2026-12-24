@@ -101,7 +101,7 @@ namespace Whiskers
             else if (f.step < 1f)
             {
                 f.step = Mathf.Min(1f, f.step + dt / StepTime);
-                float s = f.step * f.step * (3f - 2f * f.step);
+                float s = Ease.InOut(f.step);
                 var way = toe - f.from; way.y = 0f;
                 want = Vector3.Lerp(new Vector3(f.from.x, toe.y, f.from.z), toe, s);
                 want.y = Mathf.Max(want.y, ground + Mathf.Clamp(0.015f + way.magnitude * 0.3f, 0f, 0.07f) * Mathf.Sin(f.step * Mathf.PI));   // sai do chao pra trocar de lugar

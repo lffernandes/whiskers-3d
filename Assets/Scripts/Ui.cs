@@ -273,6 +273,7 @@ namespace Whiskers
         // Prende um elemento (com classe .tag: ancorado embaixo, no centro) a um ponto do mundo.
         public static Vector2 ToPanel(Vector3 world) { var v = Camera.main.WorldToViewportPoint(world); return new Vector2(v.x * root.layout.width, (1f - v.y) * root.layout.height); }
 
+        /// <summary>Etiqueta (.tag) no ponto do mundo, aparecendo com fade; Fade(e, false) some com ela onde esta.</summary>
         public static bool Place(VisualElement e, Vector3 world)
         {
             var cam = Camera.main;
@@ -280,6 +281,7 @@ namespace Whiskers
             bool visible = e.panel != null && at.z > 0f;
             Show(e, visible);
             if (!visible) return false;
+            Fade(e, true);
             var p = ToPanel(world);
             e.style.left = p.x;
             e.style.top = p.y;
@@ -409,12 +411,11 @@ namespace Whiskers
 
             public Prompt()
             {
-                tag = El("tag", Layer("world"));
+                tag = El("tag away", Layer("world"));
                 var chip = El("chip", tag);
                 key = Key("Interact", chip);
                 icon = Icon("home", "", chip);
                 text = Text("", "", chip);
-                Ui.Show(tag, false);
             }
 
             public void Set(Vector3 world, string iconName, string label, bool withKey = true, string action = "Interact", int below = 0)
@@ -427,7 +428,7 @@ namespace Whiskers
                 Place(tag, world);
             }
 
-            public void Hide() => Ui.Show(tag, false);
+            public void Hide() => Ui.Fade(tag, false);
             public void Remove() => tag.RemoveFromHierarchy();
         }
 

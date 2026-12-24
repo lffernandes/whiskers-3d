@@ -189,7 +189,7 @@ namespace Whiskers
             if (g != upBack || f > 0f) Shade(g, f);   // parado em 0, quem manda na sombra do fundo de cima e o TwoFloors
         }
 
-        static float Eased(float f) => f * f * (3f - 2f * f);   // some e volta com ease nas duas pontas, nao em ritmo constante
+        static float Eased(float f) => Ease.InOut(f);   // some e volta com ease nas duas pontas, nao em ritmo constante
 
         void OnDrawGizmosSelected()
         {

@@ -42,6 +42,6 @@ namespace Whiskers
             float series = 0.78f + 0.22f * Mathf.Sin(p.x * 0.021f + p.z * 0.034f - time * 0.19f);
             return h * series * Step(4f, 34f, shore) * (1f - Step(110f, 190f, shore));
         }
-        static float Step(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return x * x * (3f - 2f * x); }
+        static float Step(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return Ease.InOut(x); }
     }
 }

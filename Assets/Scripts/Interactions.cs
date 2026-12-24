@@ -611,7 +611,10 @@ namespace Whiskers
         {
             var away = transform.position - center; away.y = 0f;
             var dir = away.sqrMagnitude < 0.01f ? -transform.forward : away.normalized;
-            var goal = Mathf.Abs(away.magnitude - dist) < 0.1f ? transform.position : center + dir * dist;
+            // entre a camera e o gato ela esconderia o gesto: chega pelo lado mais perto que estiver livre
+            var eye = Camera.main != null ? Flat(-Camera.main.transform.forward) : Vector3.back;
+            foreach (var d in Sides(dir, eye)) if (CatBody.Free(center + d * dist)) { dir = d; break; }
+            var goal = Mathf.Abs(away.magnitude - dist) < 0.1f && Vector3.Angle(away, dir) < 5f ? transform.position : center + dir * dist;
             izzy.ActFace = -dir;
             izzy.ActGoal = goal;
             float best = float.MaxValue, stuck = 0f;
@@ -625,6 +628,16 @@ namespace Whiskers
             izzy.ActGoal = null;
             if (FlatDist(goal) > 0.35f) throw new Stop("Tem algo no caminho. Tente por outro lado.");
         }
+
+        /// <summary>Lados por onde chegar, o melhor primeiro. dir: do gato pra ela; eye: do gato pra camera. Fora da frente da camera, fica onde esta.</summary>
+        public static Vector3[] Sides(Vector3 dir, Vector3 eye)
+        {
+            float off = Vector3.SignedAngle(eye, dir, Vector3.up);
+            if (Mathf.Abs(off) >= HideAngle) return new[] { dir };
+            float s = off < 0f ? -1f : 1f;
+            return new[] { Quaternion.Euler(0f, SideAngle * s, 0f) * eye, Quaternion.Euler(0f, -SideAngle * s, 0f) * eye, dir };
+        }
+        const float HideAngle = 55f, SideAngle = 75f;
 
         // O gato se vira, no lugar, pra ficar neste angulo em relacao a Izzy.
         IEnumerator Present(float yaw)

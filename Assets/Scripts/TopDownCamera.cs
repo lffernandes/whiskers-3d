@@ -23,6 +23,14 @@ namespace Whiskers
         /// <summary>Menu principal: metros que ela fica pra direita do centro, longe dos botoes.</summary>
         [System.NonSerialized] public float aside;
         Vector3 talk;
+        [Header("Direcao: chega mais perto de um gato de rua e mais ainda no gesto (carinho, caixa, cuidado)")]
+        public float catDistance = 8.5f, gestureDistance = 7f;
+        public float zoomTime = 0.42f;    // resposta do SmoothDamp: assenta em cerca de 1,2 s
+        /// <summary>Cena conduzida (entrega): distancia e quem enquadrar junto com a Izzy. Zero = sem cena.</summary>
+        [System.NonSerialized] public float sceneDistance;
+        [System.NonSerialized] public Transform sceneWith;
+        Interactions acts; Transform nearCat;
+        float zoomed, zoomVel;
         public float smooth = 6f;
         [Header("Antecipacao: mira um pouco a frente da Izzy andando")]
         public float leadSeconds = 0.35f, leadMax = 1.2f, leadSmooth = 2.5f;
@@ -40,7 +48,8 @@ namespace Whiskers
         {
             cam = GetComponent<Camera>();
             baseFov = cam != null ? cam.fieldOfView : 45f;
-            if (target != null) lastTarget = target.position;
+            if (target != null) { lastTarget = target.position; acts = target.GetComponent<Interactions>(); }
+            zoomed = 0f;
             CollectOccluders();
         }
 
@@ -48,7 +57,7 @@ namespace Whiskers
         /// <summary>Volta devagar de onde estiver (fim da viagem de barco).</summary>
         public void Settle() => calm = 1f;
         /// <summary>Ja aparece no lugar certo.</summary>
-        public void Jump() { jump = true; lead = talk = Vector3.zero; k = -1f; }
+        public void Jump() { jump = true; lead = talk = Vector3.zero; k = -1f; zoomed = zoomVel = 0f; }
         void OnEnable() { if (target != null) lastTarget = target.position; }
 
         // Desligada (Ver, modo foto): volta tudo ao normal na hora, senao fica congelado assim.
@@ -82,9 +91,12 @@ namespace Whiskers
             var sway = new Vector3(Mathf.Sin(t * 0.5f), Mathf.Sin(t * 0.37f + 1f) * 0.7f, 0f) * breathMeters * breath;
 
             var rot = Quaternion.Euler(Mathf.Lerp(pitch, horizonPitch, e), Mathf.LerpAngle(0f, horizonYaw, e), Mathf.Sin(t * 0.29f) * breathDegrees * breath);
-            var pair = talkingTo != null ? (talkingTo.position - target.position) * 0.5f - rot * Vector3.up * 1.7f : rot * Vector3.left * aside;
+            var with = sceneWith != null ? sceneWith : Gesture;
+            var pair = talkingTo != null ? (talkingTo.position - target.position) * 0.5f - rot * Vector3.up * 1.7f
+                : with != null ? Vector3.ClampMagnitude(with.position - target.position, 3f) * 0.5f : rot * Vector3.left * aside;
+            zoomed = Mathf.SmoothDamp(zoomed, Closer(), ref zoomVel, zoomTime, Mathf.Infinity, dt);
             talk = Vector3.Lerp(talk, pair, 1f - Mathf.Exp(-3f * dt));
-            var goal = target.position + talk + lead + Vector3.up * lookHeight - rot * Vector3.forward * Mathf.Lerp(distance, horizonDistance, e) + rot * sway;
+            var goal = target.position + talk + lead + Vector3.up * lookHeight - rot * Vector3.forward * Mathf.Lerp(distance - zoomed, horizonDistance, e) + rot * sway;
             calm = Mathf.MoveTowards(calm, 0f, dt / 2.5f);
             float a = jump ? 1f : 1f - Mathf.Exp(-Mathf.Lerp(smooth, 0.9f, calm) * dt);
             jump = false;   // amortecimento igual em 30 ou 144 fps
@@ -93,6 +105,21 @@ namespace Whiskers
             if (cam != null) cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, baseFov, a);
 
             UpdateOcclusion(dt);
+        }
+
+        /// <summary>O gato do gesto em andamento (nulo = nenhum).</summary>
+        Transform Gesture => acts != null && acts.Running && acts.Cat != null ? acts.Cat.transform : null;
+
+        // Quantos metros a camera chega mais perto. Solta so a 4 m do gato, senao iria e voltaria na beira do alcance.
+        float Closer()
+        {
+            if (Prefs.Now.reduceMotion || talkingTo != null) return 0f;
+            if (sceneDistance > 0f) return distance - sceneDistance;
+            if (Gesture != null) return distance - gestureDistance;
+            var pick = InteractionWheel.Target;
+            if (pick != null && pick.Street != null) nearCat = pick.transform;
+            else if (nearCat != null && (!nearCat.gameObject.activeInHierarchy || CatPartner.InCarrier != null || (nearCat.position - target.position).sqrMagnitude > 16f)) nearCat = null;
+            return nearCat != null ? distance - catDistance : 0f;
         }
 
         // ---- oclusao ----------------------------------------------------------------------------------
@@ -125,7 +152,7 @@ namespace Whiskers
         static void SetSee(Occluder o, float see)
         {
             o.see = see;
-            o.group?.Set(see * see * (3f - 2f * see));
+            o.group?.Set(Ease.InOut(see));
         }
 
         void UpdateOcclusion(float dt)

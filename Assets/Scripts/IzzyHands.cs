@@ -140,15 +140,15 @@ namespace Whiskers
                 bool Short(Vector3 from) => s.skin != null ? Vector3.Distance(from, Wrist(s, from, out _)) > Reach * 0.97f : Vector3.Distance(from, s.at) > (Reach + PalmLength) * 0.97f;
                 while (n < MaxLean && Short(spine.position + Quaternion.AngleAxis(n, axis) * arm)) n += 2f;
                 need = Mathf.Max(need, n);
-                most = Mathf.Max(most, Ease(s.weight));
+                most = Mathf.Max(most, Ease.InOut(s.weight));
             }
             if (most > 0f)
             {
                 lean = Mathf.Lerp(lean, need, 1f - Mathf.Exp(-8f * dt));
                 spine.rotation = Quaternion.AngleAxis(lean * most, axis) * spine.rotation;
                 head.rotation = Quaternion.AngleAxis(-lean * most * 0.85f, axis) * head.rotation;
-                if (right.weight > 0f) Arm(right, Ease(right.weight));
-                if (left.weight > 0f) Arm(left, Ease(left.weight));
+                if (right.weight > 0f) Arm(right, Ease.InOut(right.weight));
+                if (left.weight > 0f) Arm(left, Ease.InOut(left.weight));
             }
             else lean = 0f;
             right.fingers.Apply(dt);
@@ -156,7 +156,6 @@ namespace Whiskers
             if (Held != null) Place();
         }
 
-        static float Ease(float t) => t * t * (3f - 2f * t);
 
         const float PalmDepth = 0.028f;    // do osso ate a pele da palma
         // Onde fica o punho pra palma deitar em s.at, com os dedos seguindo a superficie pra longe do ombro.

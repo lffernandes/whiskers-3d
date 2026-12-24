@@ -72,10 +72,38 @@ namespace Whiskers
         float blend = 1f;                     // entrada: da vista de cima pra altura dos olhos com ease (0..1)
         Vector3 fromPos; Quaternion fromRot; float fromFov;
         const float BlendSeconds = 0.45f;
+        const float BodyClear = 1.1f;         // m entre a camera e o peito dela pro corpo voltar a aparecer
+        Renderer[] hiddenBody;
         Photo? lastShot;
         float lastShotUntil;
 
         void Awake() => izzy = GetComponent<Izzy>();
+
+        /// <summary>Pra onde a camera abre: o gato mais perto na frente dela, senao reto e um pouco pra baixo.</summary>
+        public static (float yaw, float pitch) Aim(Vector3 eye, float facing, System.Collections.Generic.IEnumerable<Vector3> cats)
+        {
+            float best = 6f; var aim = (facing, 20f);
+            foreach (var c in cats)
+            {
+                var to = c - eye; float flat = new Vector2(to.x, to.z).magnitude, side = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+                if (flat >= best || flat < 0.05f || Mathf.Abs(Mathf.DeltaAngle(facing, side)) > 70f) continue;
+                best = flat; aim = (side, Mathf.Clamp(-Mathf.Atan2(to.y, flat) * Mathf.Rad2Deg, -30f, 60f));
+            }
+            return aim;
+        }
+
+        internal void HideBody()
+        {
+            if (hiddenBody != null) ShowBody();
+            hiddenBody = System.Array.FindAll(GetComponentsInChildren<Renderer>(), r => r.enabled);
+            foreach (var r in hiddenBody) r.enabled = false;
+        }
+
+        void ShowBody()
+        {
+            foreach (var r in hiddenBody) if (r != null) r.enabled = true;
+            hiddenBody = null;
+        }
 
         void Update()
         {
@@ -121,11 +149,13 @@ namespace Whiskers
             if (follow != null) follow.enabled = !on;
             UnityEngine.Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None;
             // Camera fica na altura dos olhos da Izzy: esconde o corpo dela pra nao aparecer na foto.
-            foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = !on;
+            // Na saida ele so volta quando a camera ja saiu de dentro da cabeca dela (LateUpdate).
+            if (on) HideBody();
             if (on)
             {
-                yaw = transform.eulerAngles.y;
-                pitch = 20f;
+                var cats = new List<Vector3>();
+                foreach (var c in FindObjectsByType<CatPartner>()) if (!c.Boxed) cats.Add(c.transform.position + Vector3.up * 0.25f);
+                (yaw, pitch) = Aim(transform.position + Vector3.up * (izzy.IsCrouching ? eyeHeight * 0.6f : eyeHeight), transform.eulerAngles.y, cats);
                 fov = 45f;
                 stillTime = 0f;
                 fromPos = cam.transform.position; fromRot = cam.transform.rotation; fromFov = cam.fieldOfView;
@@ -140,7 +170,7 @@ namespace Whiskers
             var pos = transform.position + Vector3.up * (izzy.IsCrouching ? eyeHeight * 0.6f : eyeHeight);
             var rot = Quaternion.Euler(pitch, yaw, 0f);
             blend = Mathf.MoveTowards(blend, 1f, Time.deltaTime / BlendSeconds);
-            float e = blend * blend * (3f - 2f * blend);
+            float e = Prefs.Now.reduceMotion ? 1f : Ease.InOut(blend);
             cam.transform.SetPositionAndRotation(Vector3.Lerp(fromPos, pos, e), Quaternion.Slerp(fromRot, rot, e));
             cam.fieldOfView = Mathf.Lerp(fromFov, fov, e);
         }
@@ -268,6 +298,7 @@ namespace Whiskers
         void LateUpdate()
         {
             if (finder == null) BuildUi();
+            if (!Active && hiddenBody != null && (cam == null || Vector3.Distance(cam.transform.position, transform.position + Vector3.up) > BodyClear)) ShowBody();
             Ui.Show(finder, Active);
             if (Active)
             {

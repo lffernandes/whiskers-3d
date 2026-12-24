@@ -39,7 +39,8 @@
 .hidden { display: none; }
 /* aparecer e sumir suave: hud, avisos de canto, conversa */
 #hud, #world, #toasts { transition-property: opacity; transition-duration: 0.25s; }
-.hud-tr > *, .hud-br, .quick, .quick__name, .doing, .talk, .title-screen { transition-property: opacity; transition-duration: 0.25s; }
+.hud-tr > *, .hud-br, .quick, .quick__name, .doing, .talk, .title-screen, .mission { transition-property: opacity; transition-duration: 0.25s; }
+.tag { transition-property: opacity; transition-duration: 0.15s; }
 .away { opacity: 0; }
 .wrap { flex-wrap: wrap; }
 

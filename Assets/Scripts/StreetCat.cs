@@ -237,7 +237,7 @@ namespace Whiskers
         {
             if (tag == null)
             {
-                tag = Ui.El("tag", Ui.Layer("world"));
+                tag = Ui.El("tag away", Ui.Layer("world"));
                 bubble = Ui.Text("", "bubble", tag);
                 health = Ui.Chip("healing", "", "chip--rose", tag);
                 trust = Ui.Chip("favorite", "", "", tag);   // a palavra diz o mesmo que a cor da barra
@@ -248,16 +248,16 @@ namespace Whiskers
                 Ui.Text(catName, "", grab);
             }
             // No modo foto e nas telas a Izzy fica congelada: nada por cima do gato.
-            if (izzy == null || izzy.Frozen && !izzy.Acting) { Ui.Show(tag, false); return; }
+            if (izzy == null || izzy.Frozen && !izzy.Acting) { Ui.Fade(tag, false); return; }
             bool talk = Time.time < floatUntil;
             bool sick = !Healthy && CurrentState != State.Delivered && CurrentState != State.Idle;
             bool alert = CurrentState == State.Alert;
-            Ui.Show(bubble, talk);
+            bool near = InteractionWheel.Target != null && InteractionWheel.Target.Street == this;
+            if (!(talk || sick || alert || near)) { Ui.Fade(tag, false); return; }
+            Ui.Show(bubble, talk);   // depois do retorno: sumindo, a etiqueta fica inteira ate apagar
             Ui.Show(health, sick);
             Ui.Show(trustBar, alert); Ui.Show(trust, alert);
-            bool near = InteractionWheel.Target != null && InteractionWheel.Target.Street == this;
             Ui.Show(grab, near);
-            if (!(talk || sick || alert || near)) { Ui.Show(tag, false); return; }
             if (talk) bubble.text = floatText;
             if (sick) Ui.SetChip(health, HealthLabel);
             Ui.Fill(trustFill, Trust / 100f);

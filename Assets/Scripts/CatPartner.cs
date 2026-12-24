@@ -105,7 +105,7 @@ namespace Whiskers
         {
             if (Street != null) { Street.Say(text, seconds); return; }
             bubbleUntil = Time.time + seconds;
-            bubble ??= Ui.El("tag", Ui.Layer("world"));
+            bubble ??= Ui.El("tag away", Ui.Layer("world"));
             bubble.Clear();
             Ui.Text(text, "bubble", bubble);
         }
@@ -115,7 +115,7 @@ namespace Whiskers
         void LateUpdate()
         {
             if (bubble == null) return;
-            if (Time.time < bubbleUntil) Ui.Place(bubble, transform.position + Vector3.up * 0.9f); else Ui.Show(bubble, false);
+            if (Time.time < bubbleUntil) Ui.Place(bubble, transform.position + Vector3.up * 0.9f); else Ui.Fade(bubble, false);
         }
 
         /// <summary>Coracoes (ou gotas, brilhos) pequenos subindo do gato.</summary>
@@ -126,14 +126,14 @@ namespace Whiskers
                 var h = Ui.El("tag", Ui.Layer("world"));
                 Ui.Icon(icon, tint, h);
                 float born = Time.time + i * 0.35f, side = (i % 2 == 0 ? 1f : -1f) * 0.12f;
-                h.style.opacity = 0f;
+                h.style.opacity = 0f; h.style.transitionDuration = new System.Collections.Generic.List<TimeValue> { new(0f) };   // ja anima quadro a quadro
                 var cat = transform;
                 h.schedule.Execute(() =>
                 {
                     float t = (Time.time - born) / 1.1f;
                     if (t >= 1f || cat == null) { h.RemoveFromHierarchy(); return; }
                     if (t < 0f) return;
-                    if (Ui.Place(h, cat.position + Vector3.up * (0.5f + 0.35f * t) + Camera.main.transform.right * side)) h.style.opacity = Mathf.Sin(t * Mathf.PI);
+                    if (Ui.Place(h, cat.position + Vector3.up * (0.5f + 0.35f * Ease.Out(t)) + Camera.main.transform.right * side)) h.style.opacity = Mathf.Sin(t * Mathf.PI);
                 }).Every(16).Until(() => h.parent == null);
             }
         }

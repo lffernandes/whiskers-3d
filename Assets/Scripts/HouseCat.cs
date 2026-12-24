@@ -145,9 +145,9 @@ namespace Whiskers
             float side = Random.value < 0.5f ? 1f : -1f;
             for (int k = 0; k < times; k++)
             {
-                yield return Ease(0.55f, u => SetModel(Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.06f, Quaternion.Euler(0f, 0f, side * 160f * u)));
+                yield return Tween(0.55f, u => SetModel(Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.06f, Quaternion.Euler(0f, 0f, side * 160f * u)));
                 yield return new WaitForSeconds(Random.Range(0.4f, 1.0f));   // de barriga pra cima um instante
-                yield return Ease(0.6f, u => SetModel(Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.06f, Quaternion.Euler(0f, 0f, side * 160f * (1f - u))));
+                yield return Tween(0.6f, u => SetModel(Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.06f, Quaternion.Euler(0f, 0f, side * 160f * (1f - u))));
                 yield return new WaitForSeconds(0.3f);
             }
             SetModel(Vector3.zero, Quaternion.identity);
@@ -197,13 +197,13 @@ namespace Whiskers
                 if (!Inside(land) || !CatBody.Free(land) || !CatBody.Free((from + 2f * land) / 3f)) land = from;   // banco ou outro gato na frente: pula no lugar
                 bug.Flee(transform.position, k == pounces - 1);
                 if (poser != null) poser.PlayAction(4); // clipe de bote acompanha a curva do salto do gato
-                yield return Ease(0.38f, u =>
+                yield return Tween(0.38f, u =>
                 {
                     transform.position = Vector3.Lerp(from, land, u);
                     SetModel(Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.35f, Quaternion.Euler(-25f * Mathf.Cos(u * Mathf.PI), 0f, 0f));
                 }, linear: true);
                 // aterrissa: amassa e volta
-                yield return Ease(0.2f, u => SetModel(Vector3.zero, Quaternion.identity, new Vector3(1f, 1f - 0.1f * Mathf.Sin(u * Mathf.PI), 1f)));
+                yield return Tween(0.2f, u => SetModel(Vector3.zero, Quaternion.identity, new Vector3(1f, 1f - 0.1f * Mathf.Sin(u * Mathf.PI), 1f)));
                 SetModel(Vector3.zero, Quaternion.identity);
                 Pose(3);
                 for (float w = Random.Range(0.8f, 1.6f); w > 0f && bug != null; w -= Time.deltaTime) { body.LookAt(bug.transform.position); yield return null; }   // errou: procura antes de tentar de novo
@@ -278,7 +278,7 @@ namespace Whiskers
             transform.position = land;
             body.airborne = false;
             if (poser != null) poser.Pace = 1f;
-            yield return Ease(0.22f, u => SetModel(Vector3.zero, Quaternion.identity, new Vector3(1f, 1f - 0.12f * Mathf.Sin(u * Mathf.PI), 1f)));
+            yield return Tween(0.22f, u => SetModel(Vector3.zero, Quaternion.identity, new Vector3(1f, 1f - 0.12f * Mathf.Sin(u * Mathf.PI), 1f)));
             SetModel(Vector3.zero, Quaternion.identity);
         }
 
@@ -313,7 +313,7 @@ namespace Whiskers
             if (model == null) return;
             Vector3 p = model.localPosition, s = model.localScale;
             var q = model.localRotation;
-            StartCoroutine(Ease(0.2f, u =>
+            StartCoroutine(Tween(0.2f, u =>
             {
                 model.localPosition = Vector3.Lerp(p, basePos, u);
                 model.localRotation = Quaternion.Slerp(q, baseRot, u);
@@ -331,12 +331,12 @@ namespace Whiskers
         }
 
         // Roda f(u) com u de 0 a 1 em 'seconds', com ease in/out (ou linear, quando o proprio f ja curva).
-        static IEnumerator Ease(float seconds, System.Action<float> f, bool linear = false)
+        static IEnumerator Tween(float seconds, System.Action<float> f, bool linear = false)
         {
             for (float t = 0f; t < seconds; t += Time.deltaTime)
             {
                 float u = t / seconds;
-                f(linear ? u : u * u * (3f - 2f * u));
+                f(linear ? u : Ease.InOut(u));
                 yield return null;
             }
             f(1f);
