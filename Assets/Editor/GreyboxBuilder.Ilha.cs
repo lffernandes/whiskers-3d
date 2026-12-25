@@ -102,16 +102,26 @@ namespace Whiskers.EditorTools
             Flowers(b, new Vector3(0f, 0.4f, 0f), new Vector2(0.22f, 0.22f), 13, seed * 19 + 3, seed % FlowerKinds.Length, (seed + 2) % FlowerKinds.Length, 0.26f);
         }
 
-        // Rumos na tabua: letra virada pra camera (que olha pro norte).
-        static void Words(Transform post, params string[] words)
+        const float SignSlant = 45f;   // a camera olha sempre pro norte: tabua mais virada que isso ficaria de quina e a palavra sumiria
+
+        // Tabuas do poste de rumos, cada uma virada pro lugar que indica e escrita dos dois lados.
+        // As que vao pro fundo ficam em cima e as que vem pra camera embaixo: uma nao tapa a outra.
+        static void Boards(Transform post, params (string word, string color, Vector3 at)[] places)
         {
-            var font = AssetDatabase.LoadAssetAtPath<Font>("Assets/UI/Fonts/Fredoka.ttf");
-            for (int i = 0; i < words.Length; i++)
+            var font = AssetDatabase.LoadAssetAtPath<Font>("Assets/UI/Fonts/Fredoka.ttf"); float y = 2.75f;   // a de baixo passa por cima da cabeca da Izzy
+            foreach (var (word, color, at) in places.OrderByDescending(p => (p.at - post.position).normalized.z))
             {
-                var t = new GameObject("Letras").AddComponent<TextMesh>(); t.transform.SetParent(post, false);
-                t.transform.localPosition = new Vector3(i == 1 ? 0.2f : -0.2f, 1.86f - i * 0.3f, 0.112f); t.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                t.text = words[i]; t.font = font; t.GetComponent<MeshRenderer>().sharedMaterial = SignText(font); t.fontSize = 64; t.characterSize = 0.026f; t.fontStyle = FontStyle.Bold;
-                t.anchor = TextAnchor.MiddleCenter; t.alignment = TextAlignment.Center; t.color = HexColor(i == 2 ? "#FBF3E6" : "#4A3530");
+                var d = at - post.position; float side = d.x < 0f ? -1f : 1f, slant = Mathf.Clamp(Mathf.Atan2(d.z, Mathf.Abs(d.x)) * Mathf.Rad2Deg, -SignSlant, SignSlant);
+                var board = Child(post, "Rumo " + word); board.position = post.position + Vector3.up * y; board.rotation = Quaternion.Euler(0f, -slant * side, 0f) * Quaternion.Euler(14f, 0f, 0f);   // um dedo deitada pra tras, como os letreiros
+                var wood = Child(board, "Tabua"); wood.localRotation = Quaternion.Euler(0f, side < 0f ? 180f : 0f, 0f); Model($"Assets/Art/Ilha/Rumo{color}.fbx", wood, IslandColors);
+                foreach (float face in new[] { -1f, 1f })
+                {
+                    var t = new GameObject("Letras").AddComponent<TextMesh>(); t.transform.SetParent(board, false);
+                    t.transform.localPosition = new Vector3(side * 0.74f, 0f, face * 0.05f); t.transform.localRotation = Quaternion.Euler(0f, face > 0f ? 180f : 0f, 0f);
+                    t.text = word; t.font = font; t.GetComponent<MeshRenderer>().sharedMaterial = SignText(font); t.fontSize = 64; t.characterSize = 0.044f; t.fontStyle = FontStyle.Bold;
+                    t.anchor = TextAnchor.MiddleCenter; t.alignment = TextAlignment.Center; t.color = HexColor(color is "Azul" or "Vermelho" ? "#FFF8EA" : "#4A3530");
+                }
+                y -= 0.4f;
             }
         }
 
@@ -182,7 +192,9 @@ namespace Whiskers.EditorTools
 
             // na rua: placa de rumos na entrada da trilha do pier e bancos fora da calcada, onde sobra gramado
             var (sign, _) = Beside(rua, rua.SAtZ(pierStart.z) - 2.4f, -1, rua.edge + 0.45f);
-            Words(Thing(root, "Rumos", sign, 180f, B(0f, 1f, 0f, 0.25f, 2f, 0.25f)), "Píer", "Mercado", "Praia");
+            // o pet shop fica quase reto pro sul: a tabua segue a rua, que e o caminho ate la
+            Boards(Thing(root, "Rumos", sign, 0f, B(0f, 1.5f, 0f, 0.3f, 3f, 0.3f)), ("Píer", "Azul", pierStart), ("Mercado", "Mostarda", GameObject.Find("Mercado").transform.position),
+                ("Pet shop", "Vermelho", rua.At(rua.SAtZ(sign.z - 6f))));
             foreach (var (z, s) in new[] { (-27f, 1), (-10.5f, -1), (24f, -1) })
             {
                 var (p, yaw) = Beside(rua, rua.SAtZ(z), s, rua.edge + 0.5f);

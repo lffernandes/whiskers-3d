@@ -209,15 +209,24 @@ def fogueira():
     p.done("Fogueira")
 
 def placa():
-    """Poste de rumos: tres tabuas em seta (o texto entra na Unity)."""
-    p = Peca(); p.cyl((0, 0, 0), (0, 0, 2.15), 0.065, "IlhaMadeira", 0.055, 12); p.cyl((0, 0, 2.15), (0, 0, 2.24), 0.075, "IlhaEscura", 0.02, 12)
-    for z, m, s in ((1.86, "IlhaCreme", 1), (1.56, "IlhaMostarda", -1), (1.26, "IlhaAzul", 1)):
-        o = [(-0.3, -0.115), (0.6, -0.115), (0.76, 0), (0.6, 0.115), (-0.3, 0.115)]; f = [V((s * x, -0.085, z + y)) for x, y in o]; b = [q + V((0, 0.045, 0)) for q in f]; k = len(o)
-        fs = [tuple(range(k)), tuple(range(2 * k - 1, k - 1, -1))] + [((i + 1) % k, i, i + k, (i + 1) % k + k) for i in range(k)]; p.add(f + b, fs if s > 0 else [tuple(reversed(q)) for q in fs], m)
-        for x in (-0.03, 0.03): p.cyl((x, -0.095, z), (x, -0.08, z), 0.012, "IlhaFerro", n=8)
+    """Poste de rumos: so o poste. As tabuas (RumoAzul...) entram na Unity, giradas pro lugar que indicam."""
+    p = Peca(); p.cyl((0, 0, 0), (0, 0, 2.99), 0.08, "IlhaMadeira", 0.066, 14); p.cyl((0, 0, 2.97), (0, 0, 3.02), 0.1, "IlhaEscura", 0.1, 14); p.cyl((0, 0, 3.02), (0, 0, 3.12), 0.095, "IlhaEscura", 0.02, 14)
+    p.cyl((0, 0, 0.0), (0, 0, 0.22), 0.11, "IlhaEscura", 0.1, 14)
     rn = Random(5)
-    for k in range(7): a = k * 0.9; p.ball((math.cos(a) * 0.14, math.sin(a) * 0.14, 0.02), (rn.uniform(0.07, 0.11), rn.uniform(0.06, 0.09), rn.uniform(0.05, 0.08)), "IlhaPedra", 8, 6)
+    for k in range(8): a = k * math.tau / 8; p.ball((math.cos(a) * 0.17, math.sin(a) * 0.17, 0.02), (rn.uniform(0.08, 0.12), rn.uniform(0.07, 0.1), rn.uniform(0.06, 0.1)), "IlhaPedra", 8, 6)
     p.done("Rumos", normals=False)
+
+def rumo(nome, cor):
+    """Tabua em seta: miolo de madeira e uma face pintada de cada lado. Origem no eixo do poste, ponta em -X (+X na Unity)."""
+    p = Peca()
+    def seta(x0, x1, ponta, h, y0, y1, m, c):
+        o = [(x0 + c, -h), (x1, -h), (ponta, 0), (x1, h), (x0 + c, h), (x0, h - c), (x0, c - h)]; k = len(o)
+        p.add([V((-x, y, z)) for y in (y0, y1) for x, z in o], [tuple(range(k)), tuple(range(2 * k - 1, k - 1, -1))] + [((i + 1) % k, i, i + k, (i + 1) % k + k) for i in range(k)], m)
+    seta(-0.26, 1.34, 1.62, 0.18, -0.032, 0.032, "IlhaEscura", 0.03)
+    for s in (-1, 1): seta(-0.235, 1.328, 1.578, 0.152, s * 0.032, s * 0.044, cor, 0.025)
+    for s in (-1, 1):
+        for x, z in ((-0.17, 0.09), (-0.17, -0.09)): p.cyl((-x, s * 0.04, z), (-x, s * 0.056, z), 0.016, "IlhaFerro", n=8)
+    p.done(nome)
 
 def barril():
     """Barril de aduelas cortado, virado floreira. As flores entram na Unity."""
@@ -248,5 +257,5 @@ def mirante():
     for a, b, r0, r1, m in ((-0.34, -0.06, 0.05, 0.055, "IlhaMostarda"), (-0.06, 0.3, 0.07, 0.075, "IlhaVermelho"), (0.3, 0.36, 0.09, 0.095, "IlhaMostarda"), (-0.4, -0.34, 0.045, 0.06, "IlhaBorracha"), (-0.08, -0.05, 0.08, 0.08, "IlhaMostarda")): p.cyl(o + d * a, o + d * b, r0, m, r1, 18)
     p.cyl(o + d * 0.36, o + d * 0.363, 0.078, "IlhaAzul", n=18); p.box((0, 0.42, 0.09), (0.55, 0.4, 0.18), "IlhaMadeira"); p.done("Luneta")
 
-FEITOS = {"Bicicleta": bicicleta, "Canoa": canoa, "GuardaSol": guardasol, "Horta0": lambda: canteiro("Horta0", 0), "Horta1": lambda: canteiro("Horta1", 1), "Varal": varal, "Piquenique": piquenique, "Fogueira": fogueira, "Rumos": placa, "Barril": barril, "Carrinho": carrinho, "Luneta": mirante}
+FEITOS = {"Bicicleta": bicicleta, "Canoa": canoa, "GuardaSol": guardasol, "Horta0": lambda: canteiro("Horta0", 0), "Horta1": lambda: canteiro("Horta1", 1), "Varal": varal, "Piquenique": piquenique, "Fogueira": fogueira, "Rumos": placa, **{"Rumo" + c: (lambda c=c: rumo("Rumo" + c, "Ilha" + c)) for c in ("Azul", "Mostarda", "Vermelho")}, "Barril": barril, "Carrinho": carrinho, "Luneta": mirante}
 exec(_src[_src.index("show = []"):].replace("[mar]", "[ilha]").replace("show_backface_culling = True", "show_backface_culling = False"))
