@@ -24,7 +24,7 @@ namespace Whiskers.EditorTools
 
         // Pontos que o resto do builder usa (spawn, cama, gatos), calculados a partir do traçado.
         static Transform izzyHouse;
-        static Vector3 melSpawn, fumacaSpawn;
+        static Vector3 melSpawn, fumacaSpawn, plaza;
         static Bounds izzyYard, horizonZone;
         static Vector3[] sandLines = new Vector3[0];
 
@@ -101,7 +101,7 @@ namespace Whiskers.EditorTools
                 taken.Add((YardCenter(izzyHouse), 5.2f));
             }
             var praca = rua.At(best) + Via.Normal(rua.Tangent(best)) * -(rua.edge + 4.5f);
-            taken.Add((praca, 6.2f));
+            taken.Add((praca, 6.2f)); plaza = praca;
             Praca(praca, leaf, trunk, 0.62f);
             DecorSetup(izzyHouse, praca, 0.62f);
             CatSanctuary(praca, 0.62f);

@@ -49,7 +49,7 @@ namespace Whiskers.EditorTools
                 Rock(beach + new Vector3(x, 0f, z), size, Hash(x, z), true).transform.SetParent(map, true);
 
             Wildlife(map, null, (24f, -8f, 13f, 8f, 5.4f, false), (40f, 12f, 18f, 11f, 6f, false));
-            Place("Floresta", map, sun, ForestPier(map, beach, dock, trunk));
+            Place("Floresta", map, sun, ForestPier(map, beach, dock, trunk), () => ForestAtlas(end, nook));
         }
 
         // Pier da floresta: curto e baixo, saindo da ponta da praia. A mesma carpintaria do pier da ilha, sem guarda-corpo nem luz.
@@ -89,7 +89,7 @@ namespace Whiskers.EditorTools
         static (Vector3 rim, Quaternion dock) South() => (Rim(-Mathf.PI / 2f), Quaternion.LookRotation(Vector3.right));
 
         /// <summary>O que todo lugar de saida tem: copias dos gatos que podem vir na caixa, a Izzy no desembarque, a hora e a camera.</summary>
-        static void Place(string name, Transform map, Light sun, Ferry ferry)
+        static void Place(string name, Transform map, Light sun, Ferry ferry, System.Action atlas)
         {
             foreach (var go in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
                 if (go.transform != map && go.GetComponent<Light>() == null) go.transform.SetParent(map, true);
@@ -106,6 +106,7 @@ namespace Whiskers.EditorTools
             var izzy = Player(start + Vector3.up * 0.02f, Mat("Izzy", "#F2EDE4", painted: false), Mat("Hair", "#8E2A2A", painted: false), ferry.boat.eulerAngles.y - 90f);
             new GameObject("GameTime").AddComponent<GameTime>().sun = sun;
             Eye(izzy.transform);
+            atlas();
             EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), $"Assets/Scenes/{name}.unity");
             TitleSceneBuilder.List();
             Debug.Log($"[Greybox] {name} crua salva");
@@ -182,7 +183,7 @@ namespace Whiskers.EditorTools
             for (float x = -31f; x <= 31f; x += 6.2f)   // arvores de rua entre a calcada e a agua, longe da camera do desembarque
                 if (Mathf.Abs(x) > 10f && InIsland(new Vector3(x, 0f, -15f), 4f)) Tree(new Vector3(x, 0f, -14.5f), trunk, leaf).transform.SetParent(map, true);
             Wildlife(map, null, (24f, -8f, 13f, 8f, 5.4f, false), (40f, 12f, 18f, 11f, 6f, false));
-            Place("Cidade", map, sun, ferry);
+            Place("Cidade", map, sun, ferry, CityAtlas);
         }
 
         // Cais de cidade grande: plataforma larga sobre pilares, viga de coroamento, rampa entre duas escadarias com corrimao,

@@ -9,7 +9,7 @@ namespace Whiskers
     {
         const float RestSeconds = 3f, NewsSeconds = 5f, CountSeconds = 0.6f;
 
-        Izzy izzy; Inventory inv; Interactions act; Whiskbook phone; BagScreen bag;
+        Tracker tracker; Izzy izzy; Inventory inv; Interactions act; Whiskbook phone; BagScreen bag;
         VisualElement money, box, hints, doing, quick, quickIcon;
         Label quickName, quickCount, doingText;
         VisualElement mission; Label missionTitle, missionStep; (string, string) shownGoal; float stepUntil;
@@ -20,7 +20,7 @@ namespace Whiskers
 
         void Start()
         {
-            izzy = GetComponent<Izzy>(); inv = GetComponent<Inventory>(); act = GetComponent<Interactions>(); phone = GetComponent<Whiskbook>(); bag = GetComponent<BagScreen>();
+            izzy = GetComponent<Izzy>(); inv = GetComponent<Inventory>(); act = GetComponent<Interactions>(); phone = GetComponent<Whiskbook>(); bag = GetComponent<BagScreen>(); tracker = GetComponent<Tracker>();
 
             quick = Ui.El("quick", Ui.Corner("hud-bl"));
             var slot = Ui.El("quick__slot", quick);
@@ -43,6 +43,7 @@ namespace Whiskers
             hints = Ui.Corner("hud-br");
             Ui.Hint("Inventory", "Mochila", hints, "backpack");
             Ui.Hint("Phone", "Celular", hints, "smartphone");
+            Ui.Hint("Map", "Mapa", hints, "location_on");
             Ui.Hint("Journal", "Diário", hints, "book");
             Ui.Hint("Photo", "Câmera", hints, "photo_camera");
             Ui.Hint("Pause", "Pausa", hints, "pause");
@@ -101,14 +102,16 @@ namespace Whiskers
             }
             Ui.Fade(quickName, rest || Time.time < quickUntil || InteractionWheel.Target != null);
 
-            // missao pronta pra levar (abaixo do relogio): le uma vez; depois fica so o titulo, o resto esta no diario
-            var goal = phone.Requests.Find(Whiskbook.Active) is { } req ? Whiskbook.Goal(req) : null;
+            // missao acompanhada (abaixo do relogio): le o passo quando muda; andando fica so o titulo, parada volta o passo
+            var goal = tracker.Step;
             Ui.Fade(mission, goal != null);
-            if (goal is { } g)
+            if (goal != null)
             {
-                if (g != shownGoal) { shownGoal = g; missionTitle.text = g.title; missionStep.text = g.step; stepUntil = Time.time + 9f; }
-                Ui.Show(missionStep, Time.time < stepUntil);
+                var g = (goal.title, goal.blocked ?? goal.objective);
+                if (g != shownGoal) { shownGoal = g; (missionTitle.text, missionStep.text) = g; stepUntil = Time.time + 9f; }
+                Ui.Show(missionStep, Time.time < stepUntil || rest);
             }
+            else shownGoal = default;
 
             string what = act.Doing;
             Ui.Fade(doing, what != null);

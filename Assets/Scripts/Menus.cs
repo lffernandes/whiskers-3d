@@ -285,6 +285,7 @@ namespace Whiskers
                     Flip("Balanço da câmera", "Respiração leve, giro lento ao ver de perto e movimento da tela inicial.", () => p.cameraSway, v => p.cameraSway = v);
                     Flip("Reduzir animações", "Telas aparecem na hora e a tela inicial fica parada.", () => p.reduceMotion, v => p.reduceMotion = v);
                     Flip("Dicas sempre visíveis", "Mantém os atalhos na tela, mesmo andando.", () => p.hintsAlways, v => p.hintsAlways = v);
+                    Row("Pegadas da missão", "Mostram no chão o caminho da missão acompanhada. Sem elas, siga pelo mapa e pelo texto.", new[] { "Desligadas", "Curtas", "Completas" }, () => p.trail, v => p.trail = v);
                     Row("Correr", "", HoldOr, () => p.runToggle ? 1 : 0, v => p.runToggle = v == 1);
                     Row("Agachar", "", HoldOr, () => p.crouchToggle ? 1 : 0, v => p.crouchToggle = v == 1);
                     Row("Cuidar do gato", "Banho e consulta nos balcões.", HoldOr, () => p.careToggle ? 1 : 0, v => p.careToggle = v == 1);
@@ -348,7 +349,7 @@ namespace Whiskers
             ("Move", 1, "Andar para cima"), ("Move", 2, "Andar para baixo"), ("Move", 3, "Andar para a esquerda"), ("Move", 4, "Andar para a direita"),
             ("Interact", 0, "Interagir"), ("Sprint", 0, "Correr"), ("Crouch", 0, "Agachar"),
             ("QuickItem", 0, "Usar item rápido"), ("QuickPrevious", 0, "Item rápido anterior"), ("QuickNext", 0, "Próximo item rápido"),
-            ("Inventory", 0, "Mochila"), ("Phone", 0, "Celular"), ("Journal", 0, "Diário"), ("Photo", 0, "Câmera fotográfica"), ("Inspect", 0, "Ver de perto"), ("Lantern", 0, "Lanterna"), ("Pause", 0, "Pausar"),
+            ("Inventory", 0, "Mochila"), ("Phone", 0, "Celular"), ("Journal", 0, "Diário"), ("Map", 0, "Mapa"), ("Photo", 0, "Câmera fotográfica"), ("Inspect", 0, "Ver de perto"), ("Lantern", 0, "Lanterna"), ("Pause", 0, "Pausar"),
             ("Shoot", 0, "Câmera: fotografar"), ("Post", 0, "Câmera: publicar"), ("ZoomIn", 0, "Câmera: aproximar"), ("ZoomOut", 0, "Câmera: afastar"),
         };
         public static string NameOf(string action) => Array.Find(Rows, r => r.action == action).label ?? action;

@@ -532,3 +532,38 @@ Label { padding: 0; margin: 0; }
 .swatch--locked > .swatch__color { opacity: 0.35; }
 .swatch--locked { border-color: var(--text-soft); background-color: var(--cream-shade); }
 .slot__count.swatch__lock { top: 26px; left: 2px; right: 2px; padding: 0; -unity-text-align: middle-center; }
+
+/* mapa: vista de cima num papel, marcas por cima, missoes ao lado */
+.screen--map { width: 1460px; }
+.map { flex-shrink: 0; align-items: center; margin-right: 18px; }
+.map__paper {
+    width: 690px; height: 690px; background-color: var(--cream-deep);
+    border-color: var(--ink); border-width: var(--outline); border-radius: var(--radius); overflow: hidden;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+.map__side { flex-grow: 1; flex-basis: 0; }
+.map__card { margin-bottom: 10px; }
+.map__card > .btn { align-self: flex-start; margin-top: 8px; }
+.map__card .row > .icon { margin-right: 8px; }
+.map__card .strong { white-space: normal; flex-shrink: 1; }
+.map__card .wrap > .chip { margin: 6px 8px 2px 0; }
+.map__card--on { border-color: var(--terracotta-deep); background-color: #FFF8EC; }
+.pin {
+    position: absolute; width: 46px; height: 46px; padding: 0; margin: 0; translate: -50% -50%;
+    align-items: center; justify-content: center; background-color: var(--cream);
+    border-color: var(--ink); border-width: 2px; border-bottom-width: 4px; border-radius: 23px;
+}
+.pin > .icon { width: 28px; height: 28px; margin: 0; }
+.pin__name {
+    position: absolute; top: 44px; font-size: 18px; -unity-font-style: bold; white-space: nowrap; color: var(--text);
+    background-color: rgba(251, 243, 230, 0.92); padding: 0 8px; border-radius: 9px;
+}
+.pin--unknown { background-color: var(--lilac); }
+.pin--goal { background-color: var(--honey); width: 56px; height: 56px; border-radius: 28px; border-width: 3px; }
+.pin--goal > .pin__name { top: 54px; }
+.pin--on, .pin:focus { border-color: var(--terracotta-deep); border-width: 4px; background-color: #FFF8EC; }
+.pin--goal.pin--on, .pin--goal:focus { background-color: var(--honey); }
+.pin--me { background-color: var(--terracotta); }
+.pin--me > .pin__name { top: -30px; }
+.pin--me > .icon { -unity-background-image-tint-color: var(--cream); }
+.big .map__paper { width: 560px; height: 560px; }

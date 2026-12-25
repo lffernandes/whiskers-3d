@@ -38,6 +38,9 @@ namespace Whiskers
         public List<Reply> replies = new();
         public List<Photo> album = new();
         public List<string> met = new();
+        public string tracked;          // gato do pedido acompanhado (vazio = nenhum)
+        public bool trackOff;           // o jogador preferiu nao acompanhar nada
+        public List<string> places = new();   // pontos do mapa que ela ja viu
         public List<Journal.Line> talks = new();
     }
 
@@ -107,6 +110,9 @@ namespace Whiskers
             izzy.gameObject.AddComponent<Journal>();
             izzy.gameObject.AddComponent<Dialogue>();
             izzy.gameObject.AddComponent<BagScreen>();
+            izzy.gameObject.AddComponent<Tracker>();
+            izzy.gameObject.AddComponent<PawTrail>();
+            izzy.gameObject.AddComponent<MapScreen>();
             izzy.gameObject.AddComponent<Hud>();
             if (choice == Choice.New)
             {
@@ -181,6 +187,7 @@ namespace Whiskers
             izzy.GetComponent<Lantern>().Write(d);
             izzy.GetComponent<Whiskbook>().Write(d);
             izzy.GetComponent<Journal>().Write(d);
+            izzy.GetComponent<Tracker>().Write(d);
             PhotoMode.Write(d);
             if (HomeUpgrades.Instance != null) HomeUpgrades.Instance.Write(d);
             if (Decor.Instance != null) Decor.Instance.Write(d);
@@ -230,6 +237,7 @@ namespace Whiskers
             PhotoMode.Read(d);   // antes do celular, que mostra as mesmas fotos
             izzy.GetComponent<Whiskbook>().Read(d);
             izzy.GetComponent<Journal>().Read(d);
+            izzy.GetComponent<Tracker>().Read(d);
             if (HomeUpgrades.Instance != null) HomeUpgrades.Instance.Read(d);
             if (Decor.Instance != null) Decor.Instance.Read(d);
             foreach (var c in FindObjectsByType<StreetCat>(FindObjectsInactive.Include)) c.Read(d);

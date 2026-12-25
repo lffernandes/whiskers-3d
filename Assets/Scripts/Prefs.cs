@@ -14,6 +14,7 @@ namespace Whiskers
         public int sensitivity = 100;                       // % da camera
         public bool invertY, cameraSway = true, reduceMotion, hintsAlways;
         public bool runToggle, crouchToggle, careToggle;    // alternar em vez de segurar
+        public int trail = 2;                               // pegadas da missao: 0 = desligadas, 1 = curtas, 2 = completas
         public int volume = 100, music = 100, effects = 100, ambience = 100, ui = 100, voice = 100;
         public int sound;                                   // 0 = de antes de as vozes terem volume proprio
         public bool welcomed;                               // ja viu as opcoes da primeira vez
@@ -44,7 +45,7 @@ namespace Whiskers
         public static PrefsData Clamp(PrefsData d)
         {
             d.uiScale = Mathf.Clamp(d.uiScale, 100, 150); d.subtitleScale = Mathf.Clamp(d.subtitleScale, 100, 150);
-            d.subtitleBack = Mathf.Clamp(d.subtitleBack, 0, 2); d.textSpeed = Mathf.Clamp(d.textSpeed, 0, CharsPerSecond.Length - 1);
+            d.subtitleBack = Mathf.Clamp(d.subtitleBack, 0, 2); d.trail = Mathf.Clamp(d.trail, 0, 2); d.textSpeed = Mathf.Clamp(d.textSpeed, 0, CharsPerSecond.Length - 1);
             d.sensitivity = Mathf.Clamp(d.sensitivity, 25, 200); d.volume = Mathf.Clamp(d.volume, 0, 100);
             if (d.sound == 0) { d.voice = d.effects; d.sound = 1; }   // antes, Efeitos valia pros gatos: quem abaixou continua com eles baixos
             d.ui = Mathf.Clamp(d.ui, 0, 100); d.voice = Mathf.Clamp(d.voice, 0, 100);

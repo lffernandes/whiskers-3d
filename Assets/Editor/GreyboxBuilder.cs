@@ -74,6 +74,7 @@ namespace Whiskers.EditorTools
             // Os 4 gatos da Izzy no quintal (Art/cat_build.py). Sem modelo ainda, o gato fica de fora.
             foreach (var n in new[] { "Theo", "Gael", "Heitor", "Graveto" })
                 HouseCatAt(n, izzyYard);
+            IslandAtlas();
             EditorSceneManager.SaveScene(scene, ScenePath);
             Whiskers.EditorTools.TitleSceneBuilder.List();
             Debug.Log($"[Greybox] Cena salva em {ScenePath}");

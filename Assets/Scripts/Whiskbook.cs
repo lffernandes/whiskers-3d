@@ -15,6 +15,7 @@ namespace Whiskers
         public class Request
         {
             public string tutor, catId, catName, text;   // catId = StreetCat.id
+            public string lastSeen, lastSeenIn, home, homeIn;   // regiao da ultima pista e casa do tutor: ponto (Atlas) e cena
             public RequestState state;
         }
 
@@ -24,7 +25,8 @@ namespace Whiskers
 
         public readonly List<Request> Requests = new List<Request>
         {
-            new Request { tutor = "Dona Cida", catId = "mel", catName = "Mel", text = "Alguém viu a Mel? Gata laranja, mansinha, sumiu perto da rua das casas. Tô desesperada :(" },
+            new Request { tutor = "Dona Cida", catId = "mel", catName = "Mel", text = "Alguém viu a Mel? Gata laranja, mansinha, sumiu perto da rua das casas. Tô desesperada :(",
+                lastSeen = "rua", lastSeenIn = SaveGame.Game, home = "cida", homeIn = Worlds.City },
         };
         public readonly List<Post> Feed = new List<Post>();
         public bool Open { get; private set; }
@@ -35,18 +37,6 @@ namespace Whiskers
         /// <summary>Pronto pra levar: o tutor reconheceu a foto, ou o gato certo ja esta na caixa.</summary>
         public static bool Active(Request r) => r != null && (r.state == RequestState.Recognized || r.state == RequestState.Open && Carrying(r));
         static bool Carrying(Request r) => StreetCat.Carried() is { } c && c.id == r.catId;
-
-        /// <summary>O que falta fazer por este pedido, de onde quer que ela esteja (HUD e diario). Nulo = nada pendente.</summary>
-        public static (string title, string step)? Goal(Request r)
-        {
-            if (r.state == RequestState.Delivered) return null;
-            if (!Active(r)) return ($"Encontrar a {r.catName}", $"{r.tutor} está procurando a {r.catName}. {r.text}");
-            return ($"Levar a {r.catName} até a {r.tutor}",
-                GameTime.Instance.Current == GameTime.Period.Noite ? "As entregas voltam de manhã."
-                : !Carrying(r) ? Controls.Fill($"Coloque a {r.catName} na caixa: agache por perto com {{Crouch}} para ganhar confiança.")
-                : Worlds.Here?.scene == Worlds.City ? "A casa dela está marcada no caminho."
-                : "Ela mora na cidade. Fale com ela para entregar.");
-        }
 
         public void AddPost(string author, string text)
         {
@@ -269,9 +259,10 @@ namespace Whiskers
                     int recognized = Requests.FindAll(r => r.state == RequestState.Recognized).Count;
                     focus = AppButton(apps, "forum", "Whiskbook", "app--rose", "feed", Feed.Count - seenFeed);
                     AppButton(apps, "task_alt", "Pedidos", "app--honey", "pedidos", recognized);
+                    AppButton(apps, "location_on", "Mapa", "app--leaf", "mapa", 0);
                     AppButton(apps, "book", "Diário", "app--lilac", "diario", 0);
                     AppButton(apps, "photo_camera", "Fotos", "app--sky", "fotos", 0);
-                    AppButton(apps, "backpack", "Mochila", "app--leaf", "mochila", 0);
+                    AppButton(apps, "backpack", "Mochila", "app--rose", "mochila", 0);
                     break;
 
                 case "diario": title.text = "Diário"; focus = BuildJournal(); break;
@@ -312,6 +303,10 @@ namespace Whiskers
                                  : Ui.Chip("check", "Entregue!", "chip--leaf", card);
                         chip.style.alignSelf = Align.FlexStart;
                         chip.style.marginTop = 8;
+                        if (r.state == RequestState.Delivered) continue;
+                        var tracker = GetComponent<Tracker>(); bool on = tracker.Tracks(r); var q = r;
+                        var b = Ui.Btn(on ? "close" : "pets", on ? "Parar de acompanhar" : "Acompanhar", () => { tracker.Track(on ? null : q); Show("pedidos"); }, "", card);
+                        b.style.marginTop = 8; focus ??= b;
                     }
                     break;
 
@@ -331,6 +326,11 @@ namespace Whiskers
                         focus ??= b;
                     }
                     break;
+
+                case "mapa":
+                    SetOpen(false);
+                    GetComponent<MapScreen>().SetOpen(true);
+                    return;
 
                 case "mochila":
                     SetOpen(false);
@@ -360,10 +360,11 @@ namespace Whiskers
                 bool any = false;
                 foreach (var r in Requests)
                 {
-                    if (Goal(r) is not { } g) continue;
+                    if (r.state == RequestState.Delivered) continue;
                     any = true;
-                    var c = Card(body);
-                    Ui.Text(g.title, "strong", c); Ui.Text(g.step, "body", c);
+                    var c = Card(body); var g = GetComponent<Tracker>().StepOf(r);
+                    Ui.Text(g.title, "strong", c); Ui.Text(g.objective, "body", c);
+                    if (g.blocked != null) Ui.Text(g.blocked, "caption", c);
                 }
                 if (!any) Ui.Text("Nada marcado por enquanto.", "body", body);
             }

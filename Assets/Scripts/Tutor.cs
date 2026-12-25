@@ -30,6 +30,7 @@ namespace Whiskers
         Whiskbook.Request Req => phone != null ? phone.Find(catName) : null;
         bool Carrying => cat != null && StreetCat.Carried() == cat;
         bool MissionActive => Whiskbook.Active(Req);
+        bool Guiding => MissionActive && Tracker.Instance != null && Tracker.Instance.Tracks(Req);   // a etiqueta e do pedido acompanhado; o fio vermelho e da casa
 
         // A tutora dorme a noite (GDD §1.5: locais e pessoas com horario): some da porta e nao recebe.
         bool Asleep => GameTime.Instance != null && GameTime.Instance.Current == GameTime.Period.Noite;
@@ -164,7 +165,7 @@ namespace Whiskers
                 markerText = Ui.Text("", "", chip);
             }
             if (CanTalk) prompt.Set(transform.position + Vector3.up * 2f, CanDeliver ? "home" : "chat_bubble", CanDeliver ? $"Entregar a {catName}" : "Conversar"); else prompt.Hide();
-            bool on = MissionActive && izzy != null && !izzy.Frozen && Camera.main != null;
+            bool on = Guiding && izzy != null && !izzy.Frozen && Camera.main != null;
             Ui.Fade(marker, on);
             if (!on) return;
 
