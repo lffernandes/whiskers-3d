@@ -9,7 +9,7 @@ Tudo passa por `Sound.cs`. Nenhum outro script cria fonte de som, menos `CatVoic
 | `Musica` | Uma faixa em ciclo por momento: `tema`, `ilha`, `praca`, `casa`, `noite`, `floresta`, `cidade`; `entrega` toca uma vez |
 | `Sfx` | Efeitos. `nome_1`, `nome_2`... são variações do mesmo som; `amb_*` são ambientes em ciclo |
 | `Passos/Pedra`, `Grama`, `Madeira`, `Areia` | Pelo menos 4 passos por piso. Só piso de madeira (assoalho, píer, convés) usa `Madeira`; `Pedra` não tem grave abaixo de 300 Hz, que soava como tábua. Cada arquivo de `Grama` é uma pisada só, com o auge a 50 ms do começo |
-| `Sfx/sino_loja_1`, `_2` | Sino da porta, uma vez ao entrar em loja ou veterinário (`Interior`) |
+| `Sfx/sino_loja_1`, `_2` | Sino da porta: um toque curto (0,4 s) ao entrar e ao sair de loja ou veterinário (`Interior`) |
 | `Mixer.mixer` | Grupos Música, Efeitos, Ambiente, Interface e Vozes. Criado por `Whiskers/Audio/Criar mixer` |
 
 ## Regras
