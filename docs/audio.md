@@ -26,6 +26,6 @@ Tudo passa por `Sound.cs`. Nenhum outro script cria fonte de som, menos `CatVoic
 Gerados neste PC, sem serviço pago. Ferramentas e tomadas em `E:\dev\whiskers-som`, fora do repositório.
 
 - Efeitos: pedir uma gravação de 12 s com o som repetido várias vezes e recortar cada repetição (`recorta.py`). Pedir um som curto isolado gera silêncio ou chiado.
-- Passos e patas na grama vêm de gravações reais CC0: Impact Sounds (Kenney, kenney.nl) para o toque do pé e Fantozzi's Footsteps (OpenGameArt) para o roçar, misturados por `grama_real.py`. As seis pisadas têm o mesmo timbre: sorteadas, timbres diferentes soavam como pisos diferentes.
+- Passos e patas na grama vêm de gravação real CC0, Fantozzi's Footsteps (OpenGameArt): só o roçar, sem o toque do pé, opção C de `grama_real.py`, escolhida pelo usuário. As seis pisadas têm o mesmo timbre: sorteadas, timbres diferentes soavam como pisos diferentes.
 - Cada recorte é comparado com o pedido e com rótulos errados por um modelo de reconhecimento de som. Isso elimina lixo, mas não substitui ouvido: **a aprovação é de quem dirige o jogo.**
 - Músicas: `musica.py lugares.json`, escolha por afinação e compasso, emenda por `ciclo.py`.
