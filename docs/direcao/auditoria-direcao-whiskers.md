@@ -222,3 +222,19 @@ Na fase 6, eu apresento opções com autor e licença, de preferência CC0, e s�
 2. **Fio vermelho no lugar do poste amarelo** na casa do tutor? Sugestão: sim.
 3. **Mel suja ou doente:** hoje a entrega aceita. Isso muda a cena da ficha 5. Sugestão: só entregar limpa e tratada.
 4. **"Hora dourada permanente"** no mestre: trocar por "luz quente em cada período"? Sugestão: sim.
+
+## 10. Situação dos achados (24/12/2026)
+
+| Achados | Situação | Onde |
+|---|---|---|
+| 1, 2, 8, 12, 15 (som), 18 (som), 19 (som), 22, 28 | Feitos; som gerado neste PC e **ainda não ouvido por quem aprova** | `Sound.cs`, `CatVoice.cs`, `docs/audio.md` |
+| 3 | Feito: brilho da Izzy à noite de 18% para 45% do valor do dia no caso mais escuro medido | shader dos personagens |
+| 4 | Feito: grama, árvores e bandeirinhas leem o mesmo vento | `Wind.cs` |
+| 5, 7, 9, 20, 23 | Feitos | `Hud`, `StreetCat`, `Home` |
+| 6, 10, 11, 13, 14 | Feitos | `TopDownCamera`, `PhotoMode` |
+| 16, 27 | Medidos no jogo compilado: clique de 14 a 22 ms, cerca de 1 KB de lixo por quadro | `docs/plataformas.md`, seção 6 |
+| 17, 19, 21, 24 | Feitos, com a animação de deitar | `Whiskbook`, `Tutor`, `YarnTrail`, `Interactions` |
+| 25 | Feito: câmera, foto, vento e viagem respeitam "Reduzir animações" | busca por `reduceMotion` |
+| 26 | Feito onde houve mudança: curva única em `Ease.cs` | `Ease.cs` |
+
+Decisões aplicadas: barra de confiança vermelha, fio vermelho até o tutor, Mel só é entregue limpa e tratada, "luz quente em cada período" no documento de identidade.

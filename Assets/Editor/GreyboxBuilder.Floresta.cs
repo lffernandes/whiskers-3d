@@ -81,7 +81,7 @@ namespace Whiskers.EditorTools
         }
 
         // Rotas de quem atraca no sul: vem do mar aberto, encosta de lado e fica com a proa pro leste.
-        static readonly Vector3[] SouthOut = { Vector3.zero, new(0.2f, 0f, 3f), new(1.7f, 0f, 7.5f), new(6.5f, 0f, 12.6f), new(14f, 0f, 16f), new(26f, 0f, 19f) };
+        static readonly Vector3[] SouthOut = { Vector3.zero, new(0.2f, 0f, 3f), new(1.7f, 0f, 7.5f), new(6.5f, 0f, 12.6f), new(14f, 0f, 16f), new(26f, 0f, 19f), new(50f, 0f, 22f), new(95f, 0f, 23f) };
         static readonly Vector3[] SouthIn = { new(9f, 0f, -20f), new(4.4f, 0f, -13f), new(1.3f, 0f, -7f), new(0.15f, 0f, -3f), Vector3.zero };
 
         /// <summary>Ponto mais ao sul da costa e o giro do barco atracado ali (proa pro leste, terra a esquerda).</summary>

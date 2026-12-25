@@ -108,8 +108,8 @@ namespace Whiskers
                 if (inv == null || inv.Money < price) { Debug.Log($"[Care] sem dinheiro pra {action}"); return; }
                 inv.Money -= price;
             }
-            if (action == "banho") cat.Clean();
-            else if (action == "consulta") cat.Cure();
+            if (action == "banho") { cat.Clean(); Sound.Play("agua", 0.5f); }
+            else if (action == "consulta") { cat.Cure(); Sound.Play("gaze", 0.45f); }
             Debug.Log($"[Care] {cat.catName}: {action} -> {cat.HealthLabel}");
             if (!CanTreat(place, cat)) Close();
         }

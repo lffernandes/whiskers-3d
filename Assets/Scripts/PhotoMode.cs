@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.IO;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -24,16 +23,16 @@ namespace Whiskers
         public static int Taken { get; private set; }   // conta fotos tiradas (o album para em MaxAlbum, o contador nao)
 
         // As fotos ficam em PNG fora do save.json; o save guarda so o numero de cada uma.
-        static string FileOf(int n) => Path.Combine(Application.persistentDataPath, "Photos", $"foto_{n:D3}.png");
+        static string FileOf(int n) => $"Photos/foto_{n:D3}.png";
 
         /// <summary>Foto pelo numero: a do album, ou lida do disco. Nulo se o arquivo sumiu.</summary>
         public static Texture2D ImageOf(int file)
         {
             Flush();
             foreach (var p in Album) if (p.file == file) return p.image;
-            if (file <= 0 || !File.Exists(FileOf(file))) return null;
+            if (file <= 0 || Disk.ReadBytes(FileOf(file)) is not { } png) return null;
             var tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
-            if (tex.LoadImage(File.ReadAllBytes(FileOf(file)))) return tex;
+            if (tex.LoadImage(png)) return tex;
             Destroy(tex);
             return null;
         }
@@ -230,6 +229,7 @@ namespace Whiskers
 
         public void Shoot()
         {
+            Sound.Play("camera", 0.5f);
             const int W = 640, H = 360;
             var rt = RenderTexture.GetTemporary(W, H, 24);
             var prevTarget = cam.targetTexture;
@@ -265,17 +265,10 @@ namespace Whiskers
 
         // PNG e disco fora do quadro do clique, uma foto depois da outra.
         static Task writing = Task.CompletedTask;
-        static void Keep(string path, byte[] pixels, UnityEngine.Experimental.Rendering.GraphicsFormat format, int w, int h)
+        static void Keep(string file, byte[] pixels, UnityEngine.Experimental.Rendering.GraphicsFormat format, int w, int h)
         {
-            writing = writing.ContinueWith(_ =>
-            {
-                try
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(path));
-                    File.WriteAllBytes(path, ImageConversion.EncodeArrayToPNG(pixels, format, (uint)w, (uint)h));
-                }
-                catch (System.Exception e) when (e is IOException or System.UnauthorizedAccessException) { Debug.LogError($"[Photo] {path}: {e.Message}"); }
-            });
+            var save = Disk.Writer(file);
+            writing = writing.ContinueWith(_ => save(ImageConversion.EncodeArrayToPNG(pixels, format, (uint)w, (uint)h)));
         }
         /// <summary>Espera as fotos tiradas chegarem ao disco (antes de gravar o jogo ou de ler uma delas).</summary>
         public static void Flush() => writing.Wait();

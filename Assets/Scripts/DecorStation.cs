@@ -68,7 +68,7 @@ namespace Whiskers
                 return;
             }
             note.text = $"{o.name}: pronto!";
-            Interactions.Sound("pano", 0.25f);
+            Sound.Ui("ui_item");
             FindAnyObjectByType<SaveGame>()?.Save();
             Refresh(id + k);
         }

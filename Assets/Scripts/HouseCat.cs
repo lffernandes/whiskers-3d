@@ -157,6 +157,7 @@ namespace Whiskers
         // Espreguica: peito no chao, traseiro alto, patas la na frente.
         IEnumerator Stretch()
         {
+            Sound.Play("espreguica", 0.2f, this, group: Sound.Group.Voz);
             yield return Hold(4, Random.Range(1.4f, 2.2f));   // clipe Stretch: patas plantadas
         }
 
@@ -202,6 +203,7 @@ namespace Whiskers
                     transform.position = Vector3.Lerp(from, land, u);
                     SetModel(Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.35f, Quaternion.Euler(-25f * Mathf.Cos(u * Mathf.PI), 0f, 0f));
                 }, linear: true);
+                Sound.Play("salto", 0.25f, this);
                 // aterrissa: amassa e volta
                 yield return Tween(0.2f, u => SetModel(Vector3.zero, Quaternion.identity, new Vector3(1f, 1f - 0.1f * Mathf.Sin(u * Mathf.PI), 1f)));
                 SetModel(Vector3.zero, Quaternion.identity);
@@ -277,6 +279,7 @@ namespace Whiskers
             }
             transform.position = land;
             body.airborne = false;
+            Sound.Play("salto", 0.35f, this);
             if (poser != null) poser.Pace = 1f;
             yield return Tween(0.22f, u => SetModel(Vector3.zero, Quaternion.identity, new Vector3(1f, 1f - 0.12f * Mathf.Sin(u * Mathf.PI), 1f)));
             SetModel(Vector3.zero, Quaternion.identity);

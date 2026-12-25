@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -48,8 +47,7 @@ namespace Whiskers
     public class SaveGame : MonoBehaviour
     {
         const int Version = 1;   // subir quando um save antigo deixar de servir
-        static string FilePath => Path.Combine(Application.persistentDataPath, "save.json");
-        static string Backup => FilePath + ".bak";
+        const string FileName = "save.json", Backup = FileName + ".bak";
 
         Izzy izzy;
         bool pending, erase;
@@ -133,7 +131,7 @@ namespace Whiskers
             if (!pending) return;
             pending = false;
             if (!Save()) Ui.Toast("inventory_2", "Não consegui salvar o jogo. Veja se há espaço livre.");
-            else if (erase) { erase = false; Try(() => File.Delete(Backup)); }   // a copia ainda era do jogo antigo
+            else if (erase) { erase = false; Disk.Delete(Backup); }   // a copia ainda era do jogo antigo
         }
 
         // No menu principal nao ha nada novo pra gravar (e sem jogo salvo, criaria um).
@@ -143,23 +141,17 @@ namespace Whiskers
         public const string Game = "Greybox_Rua", Title = "Titulo";
 
         /// <summary>O jogo salvo, se der pra continuar dele. So le.</summary>
-        public static SaveData Peek() => Parse(FilePath) ?? Parse(Backup);
+        public static SaveData Peek() => Parse(FileName) ?? Parse(Backup);
 
         /// <summary>Existe um jogo salvo, mas nem ele nem a copia abrem (danificado ou de outra versao).</summary>
-        public static bool Unreadable => Peek() == null && (File.Exists(FilePath) || File.Exists(Backup));
+        public static bool Unreadable => Peek() == null && (Disk.Exists(FileName) || Disk.Exists(Backup));
 
         // Save ilegivel muda de nome: nenhum jogo novo pode apagar a unica copia.
         static void SetAside()
         {
-            foreach (var f in new[] { FilePath, Backup })
-                if (File.Exists(f)) Try(() => File.Move(f, $"{f}.ilegivel-{DateTime.Now:yyyyMMdd-HHmmss}"));
+            foreach (var f in new[] { FileName, Backup }) if (Disk.Exists(f)) SetAside(f);
         }
-
-        static bool Try(Action file)
-        {
-            try { file(); return true; }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogError($"[Save] {e.Message}"); return false; }
-        }
+        static void SetAside(string f) => Disk.Rename(f, $"{f}.ilegivel-{DateTime.Now:yyyyMMdd-HHmmss}");
 
         /// <summary>Volta a tela inicial (o jogo ja foi salvo).</summary>
         public void Leave()
@@ -196,16 +188,7 @@ namespace Whiskers
             var inside = CatPartner.InCarrier;
             d.boxedHouseCat = inside != null && inside.House != null ? inside.name : null;
             Stamp(d, Here, to, home);
-            try
-            {
-                // Grava ao lado e troca: queda no meio da escrita nao perde o save anterior.
-                string tmp = FilePath + ".tmp";
-                File.WriteAllText(tmp, JsonUtility.ToJson(d));
-                if (File.Exists(FilePath)) File.Replace(tmp, FilePath, Backup);
-                else File.Move(tmp, FilePath);
-                return true;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogError($"[Save] {e.Message}"); return false; }
+            return Disk.Write(FileName, JsonUtility.ToJson(d), Backup);
         }
 
         /// <summary>Marca no arquivo onde ela fica. So encerrar a saida (de fora pra ilha) passa o periodo, e no mesmo arquivo que diz
@@ -222,10 +205,10 @@ namespace Whiskers
 
         bool Load()
         {
-            var d = Parse(FilePath);
-            if (d == null && (d = Parse(Backup)) != null && File.Exists(FilePath))
+            var d = Parse(FileName);
+            if (d == null && (d = Parse(Backup)) != null && Disk.Exists(FileName))
             {
-                Try(() => File.Move(FilePath, $"{FilePath}.ilegivel-{DateTime.Now:yyyyMMdd-HHmmss}"));
+                SetAside(FileName);
                 Ui.Layer("toasts"); Ui.HoldToasts = true;   // espera o papel sair
                 Ui.Toast("inventory_2", "O último jogo salvo não abriu. Continuei da cópia anterior.");
             }
@@ -257,22 +240,23 @@ namespace Whiskers
             return true;
         }
 
-        static SaveData Parse(string path)
+        static SaveData Parse(string file)
         {
-            if (!File.Exists(path)) return null;
+            var text = Disk.Read(file);
+            if (text == null) return null;
             try
             {
-                var d = JsonUtility.FromJson<SaveData>(File.ReadAllText(path));
+                var d = JsonUtility.FromJson<SaveData>(text);
                 if (d != null && d.version == Version) return d;
-                Debug.LogWarning($"[Save] {path}: versão {d?.version} não serve (esperada {Version}).");
+                Debug.LogWarning($"[Save] {file}: versão {d?.version} não serve (esperada {Version}).");
             }
-            catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException) { Debug.LogWarning($"[Save] {path}: {e.Message}"); }
+            catch (ArgumentException e) { Debug.LogWarning($"[Save] {file}: {e.Message}"); }
             return null;
         }
 
 #if UNITY_EDITOR
         [UnityEditor.MenuItem("Whiskers/Novo jogo (apaga o save)")]
-        static void NewGame() { File.Delete(FilePath); File.Delete(Backup); Debug.Log("[Save] Apagado."); }
+        static void NewGame() { Disk.Delete(FileName); Disk.Delete(Backup); Debug.Log("[Save] Apagado."); }
         [UnityEditor.MenuItem("Whiskers/Novo jogo (apaga o save)", true)]
         static bool CanNewGame() => !Application.isPlaying;   // no Play, sair gravaria tudo de novo
 #endif

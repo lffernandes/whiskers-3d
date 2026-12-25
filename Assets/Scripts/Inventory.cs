@@ -184,7 +184,7 @@ namespace Whiskers
             var item = Items.Get(Quick);
             if (item == null || Count(item.id) == 0) { Notify("Sem item rápido. Abra a mochila com {Inventory}."); return; }
             string why = GetComponent<Interactions>().Quick(item);
-            if (why != null) Notify(why);
+            if (why != null) { Sound.Ui("ui_nao"); Notify(why); }
         }
 
         /// <summary>Este gato brincou ha pouco e quer um tempo.</summary>

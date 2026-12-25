@@ -647,7 +647,7 @@ namespace Whiskers.EditorTools
             Harbor(root, at, root.rotation, new Ferry.Dock
             {
                 ground = new(-1.95f, 0.85f, 0.78f), ashore = new(-2.6f, 0.85f, -1.5f),
-                depart = new Vector3[] { Vector3.zero, new(0.2f, 0f, 3f), new(1.7f, 0f, 7.5f), new(6.5f, 0f, 12.6f), new(14f, 0f, 16f), new(26f, 0f, 19f) },
+                depart = new Vector3[] { Vector3.zero, new(0.2f, 0f, 3f), new(1.7f, 0f, 7.5f), new(6.5f, 0f, 12.6f), new(14f, 0f, 16f), new(26f, 0f, 19f), new(50f, 0f, 22f), new(95f, 0f, 23f) },
                 arrive = new Vector3[] { new(15f, 0f, 13f), new(12f, 0f, 5f), new(8f, 0f, -0.6f), new(4.4f, 0f, -3.7f), new(1.8f, 0f, -3.9f), new(0.35f, 0f, -1.9f), Vector3.zero },
                 shotOut = new(-3.4f, 4.3f, -2.4f), shotIn = new(-4.2f, 3.6f, -6.5f),
             }, new(-OffDeck + PostOut, top - 0.05f + Sink, -3f), new(-OffDeck + PostOut, top - 0.05f + Sink, 3f));

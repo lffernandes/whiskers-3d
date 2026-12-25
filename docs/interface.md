@@ -9,6 +9,8 @@ Capturas: `Art/Interface_previas/`. UI Toolkit montado por código (`Ui.cs` + `A
 | `Controls.cs` | Comandos por intenção, símbolo da tecla em uso, troca e restauração |
 | `Prefs.cs` | Preferências de quem joga (`settings.json`, separado do save) |
 | `Ui.cs` | Peças prontas, pilha de telas, foco, avisos |
+| `Disk.cs` | Único lugar que lê e grava arquivo: jogo salvo, opções e fotos |
+| `Sound.cs` | Músicas, ambientes, efeitos e o mixer; ver `docs/audio.md` |
 | `Menus.cs` | Menu principal, primeira abertura, pausa, configurações, créditos |
 | `TitleArt.cs` | Arte animada da tela inicial: vídeo em ciclo e capa parada (fonte em `Art/Titulo`) |
 | `Loading.cs` | Abertura do jogo, única troca de cena e a tela do gatinho com o novelo |
@@ -31,9 +33,10 @@ Capturas: `Art/Interface_previas/`. UI Toolkit montado por código (`Ui.cs` + `A
 - Períodos (`GameTime`): nada passa sozinho. Só duas ações mudam a hora: encerrar uma saída (manhã → tarde → noite) e dormir (sempre a manhã seguinte).
 - Viagem: só de barco (`Ferry`), pelo píer da ilha, pelo píer da floresta ou pelo cais da cidade. Só de manhã ou à tarde e sem gato da casa na caixa (`Worlds.Blocked`).
 - Três lugares: ilha, floresta e cidade. Floresta e cidade se ligam sem passar o tempo; só escolher a ilha encerra.
-- Cena da viagem: segura no balaústre, embarca pelo patamar fixo do píer, senta, conduz, a câmera acompanha; a cena só troca depois de 19 m de rota. Do outro lado ela chega sentada no barco, encosta nas defensas e desce pelo patamar. Píer, patamar, defensas e nó das cordas nunca se mexem; só o barco, a água e a ponta solta da corda. Dá para pular depois de 0,6 s. Rotas, pontos do píer e câmera de cada lugar: `Ferry.Dock`, montado em `GreyboxBuilder.Barco.cs` e `GreyboxBuilder.Floresta.cs`.
+- Cena da viagem: segura no balaústre, embarca pelo patamar fixo do píer, senta, conduz, a câmera acompanha; o barco segue até perto do horizonte e a tela de viagem só entra depois de 62 m de rota (`Ferry.FadeAt`). Do outro lado ela chega sentada no barco, encosta nas defensas e desce pelo patamar. Píer, patamar, defensas e nó das cordas nunca se mexem; só o barco, a água e a ponta solta da corda. Dá para pular depois de 0,6 s. Rotas, pontos do píer e câmera de cada lugar: `Ferry.Dock`, montado em `GreyboxBuilder.Barco.cs` e `GreyboxBuilder.Floresta.cs`.
 - Entrar no jogo é sempre dentro de casa, na ilha. Quem saiu do jogo fora da ilha (`SaveData.outing`) volta para casa no mesmo período, com aviso: só chegar de barco gasta o período.
-- Tela de viagem: ilustração e dica do lugar (`Worlds.art`, `Worlds.tips`), composição em `.loading--<lugar>`, sem espera mínima. Artes em `Resources/Viagem`, geradas por `Art/Titulo/viagem.py`. Dica só de regra que existe.
+- Tela de viagem: ilustração e dica do lugar (`Worlds.art`, `Worlds.tips`), composição em `.loading--<lugar>`. Artes em `Resources/Viagem`, geradas por `Art/Titulo/viagem.py`. Dica só de regra que existe.
+- Tempo de tela: quem aparece fica no mínimo 5 s visível. O único número é `Loading.MinimumSeconds`. A cena só liga com tudo lido e esse tempo cumprido (`Loading.MayActivate`); se a leitura passar de 5 s, não há espera extra.
 - Voltar: a tela avisa o próximo período, `SaveGame.Leave` grava "voltou" e o período novo no mesmo arquivo (`SaveGame.Stamp`) e só então troca de cena. Cena de fora não tem casa nem gatos da ilha: o save copia os que carregou.
 - Gato resgatado viaja na caixa: cada lugar tem uma cópia dele (`StreetCat.visitor`) que só aparece se chegar com a Izzy. Gato da casa não sai da ilha.
 - Entrega: na cidade, falar com o tutor (`Tutor`) levando o gato certo (`StreetCat.id` = `Request.catId`), de manhã ou à tarde. Foto não é exigida.
@@ -55,9 +58,9 @@ Capturas: `Art/Interface_previas/`. UI Toolkit montado por código (`Ui.cs` + `A
 - Novo jogo com save pergunta antes. O save antigo só sai depois que a cidade abriu e o novo foi gravado. Save ilegível vira `save.json.ilegivel-data`, nunca é apagado.
 - Falha ao abrir (cena, save ou montagem): `Loading.Trouble` leva o aviso ao menu, com tentar de novo ou ficar. Nada é gravado nesse caminho.
 - Na primeira abertura as configurações vêm antes do menu (`Prefs.welcomed`), uma vez só.
-- O fio mostra o progresso da Unity: até 90% enquanto lê, e 100% só com a cidade pronta (grama inclusive). Na abertura, cada recurso pronto é um passo e o vídeo andando é o último. Carregamento mais rápido que o fade não mostra o gatinho. A suavização pode atrasar, nunca adiantar.
+- O fio mostra o menor valor entre o progresso da Unity e o tempo mínimo (`Loading.Shown`): nunca passa do que foi lido. Até 90% enquanto lê, e 100% só com a cidade pronta (grama inclusive). Na abertura, cada recurso pronto é um passo e o vídeo andando é o último. Carregamento mais rápido que o fade não mostra o gatinho. A suavização pode atrasar, nunca adiantar.
 - `Reduzir animações` ou `Balanço da câmera` desligado trocam o vídeo do título pela capa parada. Ele roda mesmo sem foco, a 30 fps. Se não começar em 4 s, abre com a capa. `skipOnDrop` do vídeo fica desligado: ligado, o vídeo às vezes nunca anda.
-- Volumes: geral, efeitos e ambiente. Música e voz ganham linha própria quando existirem.
+- Volumes: geral, música, efeitos, ambiente, interface e vozes dos gatos.
 
 ## Controles padrão
 

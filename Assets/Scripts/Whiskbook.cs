@@ -79,6 +79,7 @@ namespace Whiskers
                 pending.RemoveAt(i);
                 if (recognized && req.state == RequestState.Open) req.state = RequestState.Recognized;
                 AddPost(req.tutor, reply);
+                if (Open) Sound.Notice();   // com o celular na mao o aviso do topo nao aparece
                 Debug.Log($"[Whiskbook] {req.tutor} -> {req.state}: {reply}");
             }
         }
@@ -88,6 +89,7 @@ namespace Whiskers
             Open = on;
             izzy.Frozen = on;
             if (phone == null) Build();
+            Sound.Ui(on ? "ui_diario" : "ui_fecha");
             Ui.Show(phone, true);
             phone.schedule.Execute(() => phone.EnableInClassList("phone--in", Open)).StartingIn(20);
             if (on) { Show("home"); Ui.Push(phone, Back); }
@@ -95,7 +97,7 @@ namespace Whiskers
         }
 
         // Voltar: da pagina pra tela inicial; da tela inicial, guarda o celular.
-        void Back() { if (App != "home") Show("home"); else SetOpen(false); }
+        void Back() { if (App != "home") { Show("home"); Sound.Ui("ui_volta"); } else SetOpen(false); }
 
         public void OpenAt(string app) { if (!Open) SetOpen(true); if (Open) Show(app); }
 

@@ -32,7 +32,7 @@ namespace Whiskers
         public static readonly Vector3 Gunwale = new(-0.89f, 0.775f, 0.78f), Step = new(-0.64f, 0.57f, 0.78f), Deck = new(-0.32f, 0.345f, 0.78f), Stand = new(0f, 0.345f, 0.74f), Helm = new(0f, 1.0f, 1.12f);
         static readonly Vector3 Rail = new(-0.81f, 1.42f, 1.16f);    // balaustre em que ela se segura pra passar
         static readonly Vector3 Edge = new(-1.27f, 0.85f, 0.78f);    // beira do patamar fixo (referencial do cais)
-        const float Walk = 1.35f, Out = 6f, In = 4.8f, FadeAt = 19f;
+        const float Walk = 1.35f, Out = 9f, In = 4.8f, FadeAt = 62f;   // FadeAt: so perto do horizonte a tela de viagem entra
 
         /// <summary>Viagem em cena: a Izzy e a camera sao do barco.</summary>
         public static bool Sailing { get; private set; }
@@ -239,7 +239,7 @@ namespace Whiskers
             anim.CrossFadeInFixedTime("Sentar", 0.35f, 0, 0f);
             yield return Until(() => anim.GetCurrentAnimatorStateInfo(0).IsName("Sentada"), 3f, () => { Seat(); tied = Mathf.MoveTowards(tied, 0f, Time.deltaTime / 0.8f); });   // as cordas voltam pros postes
             Steer(true);
-            Interactions.Sound("pano", 0.3f);
+            Sound.Play("sentar", 0.35f);
             tied = 0f;
             var t = new Track(dock.depart);
             float s = 0f, v = 0f; bool left = false;
@@ -280,7 +280,7 @@ namespace Whiskers
             }
             boat.SetPositionAndRotation(berth, dockTurn);
             Steer(false);
-            Interactions.Sound("patinha", 0.35f);
+            Sound.Play("roupa", 0.3f);
             anim.CrossFadeInFixedTime("Levantar", 0.3f, 0, 0f);
             yield return Until(() => tied >= 1f && !anim.IsInTransition(0) && anim.GetCurrentAnimatorStateInfo(0) is var i && (!i.IsName("Levantar") || i.normalizedTime > 0.95f), 3f,
                 () => { tied = Mathf.MoveTowards(tied, 1f, Time.deltaTime / 0.7f); Seat(); });

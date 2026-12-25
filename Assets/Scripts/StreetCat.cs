@@ -52,8 +52,7 @@ namespace Whiskers
             private set
             {
                 state = value;
-                var partner = GetComponent<CatPartner>();
-                if (partner.Boxed != (value == State.Captured)) partner.SetBoxed(value == State.Captured);
+                if (Partner.Boxed != (value == State.Captured)) Partner.SetBoxed(value == State.Captured);
             }
         }
         State state;
@@ -61,6 +60,8 @@ namespace Whiskers
         public float Trust { get; private set; }
         bool IsCaptureReady => CurrentState != State.Captured && Trust >= captureThreshold;
 
+        CatPartner partner;
+        CatPartner Partner => partner != null ? partner : partner = GetComponent<CatPartner>();
         Izzy izzy;
         CatBody body;
         bool turning;
@@ -114,6 +115,7 @@ namespace Whiskers
             Trust = Mathf.Clamp(Trust + trust, 0f, 100f);
             if (before || Trust < captureThreshold) return;
             moment = Time.time;
+            Partner.Voice("trinado", 0.55f);
             if (TryGetComponent<CatAnimator>(out var a)) a.Trusting();
         }
 
@@ -121,7 +123,7 @@ namespace Whiskers
         {
             // Escoa devagar: recompensa voltar com paciencia em vez de zerar.
             Trust = Mathf.Max(0f, Trust - trustDecayPerSec * dt);
-            if (dist <= detectionRadius) { CurrentState = State.Alert; Say("!", 1f); }
+            if (dist <= detectionRadius) { CurrentState = State.Alert; Say("!", 1f); Partner.Voice(temperament == Temperament.Curious ? "trinado" : null, 0.45f); }
         }
 
         void TickAlert(float dt, Vector3 toIzzy, float dist)
@@ -135,7 +137,7 @@ namespace Whiskers
             if (izzy.IsRunning && moving)
             {
                 rate = -trustLossRun;
-                if (scareCooldown <= 0f) { Say("*se assusta!*", 1.5f); scareCooldown = 3f; }
+                if (scareCooldown <= 0f) { Say("*se assusta!*", 1.5f); scareCooldown = 3f; Partner.Voice("bufo", 0.4f); }
             }
             else if (dist > trustRange) rate = 0f;
             else if (izzy.IsCrouching) rate = trustGainCrouch;
@@ -204,7 +206,7 @@ namespace Whiskers
 
         public void Clean() { dirt = Dirt.Limpo; ApplyLook(); Say("*limpinha!*", 2f); }
         /// <summary>Trata ferimento ate este nivel; mais grave continua.</summary>
-        public void Heal(Injury level) { if (injury > level) return; injury = Injury.Nenhum; Say("*ronrona, bem melhor*", 2.5f); }
+        public void Heal(Injury level) { if (injury > level) return; injury = Injury.Nenhum; Say("*ronrona, bem melhor*", 2.5f); Partner.Purr(3.5f); }
         public void Cure() { injury = Injury.Nenhum; sick = false; ApplyLook(); Say("*bem melhor depois do veterinário*", 2.5f); }
 
         // Sujeira escurece a pelagem (MaterialPropertyBlock: nao altera o material compartilhado).

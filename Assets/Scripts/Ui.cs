@@ -117,8 +117,9 @@ namespace Whiskers
 
         public static Button Btn(string icon, string text, Action onClick, string classes = "", VisualElement parent = null)
         {
-            var b = new Button(onClick);
+            var b = new Button(() => { Sound.Ui("ui_ok"); onClick?.Invoke(); });
             b.ClearClassList();
+            b.RegisterCallback<FocusInEvent>(_ => Sound.Ui("ui_foco"));
             Add(b, "btn " + classes, parent);
             if (icon != null) Icon(icon, "", b);
             if (!string.IsNullOrEmpty(text)) Text(text, "", b);
@@ -218,6 +219,7 @@ namespace Whiskers
             stack.Add(new Modal { root = e, back = back, under = under, cameFrom = Root.focusController?.focusedElement, frame = Time.frameCount });
             under?.SetEnabled(false);
             ready = 0;
+            if (e.ClassListContains("scrim")) Sound.Ui("ui_abre");
         }
 
         // O botao que abriu a tela nao pode tambem escolher algo nela: navegacao so vale depois de tudo solto.
@@ -237,6 +239,7 @@ namespace Whiskers
             if (i < 0) return;
             var m = stack[i];
             stack.RemoveAt(i);
+            if (e.ClassListContains("scrim")) Sound.Ui("ui_fecha");
             Root.focusController?.focusedElement?.Blur();
             if (m.under == null) return;
             m.under.SetEnabled(true);
@@ -394,6 +397,7 @@ namespace Whiskers
             while (host.childCount >= 3) host.RemoveAt(0);
             var t = El("card toast", host);
             t.userData = text;
+            Sound.Notice();
             var badge = El("toast__badge", t);
             Icon(icon, "", badge);
             Text(text, "body grow", t);

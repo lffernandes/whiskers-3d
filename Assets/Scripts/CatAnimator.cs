@@ -18,7 +18,11 @@ namespace Whiskers
         /// <summary>Eventos dos clipes (CatSetup.Events): cheirou, mordida, patadaE, patadaD.</summary>
         public event System.Action<string> Event;
 
+        /// <summary>Pose que o Animator esta recebendo agora.</summary>
+        public int Pose { get; private set; }
+
         StreetCat cat;
+        CatVoice voice;
         Animator anim;
         Vector3 lastPos;
         float lastYaw;
@@ -30,6 +34,7 @@ namespace Whiskers
             cat = GetComponent<StreetCat>();
             anim = GetComponentInChildren<Animator>();
             if (anim != null) anim.gameObject.AddComponent<AnimRelay>().Fired += e => Event?.Invoke(e);
+            voice = gameObject.AddComponent<CatVoice>();
             lastPos = transform.position;
             lastYaw = transform.eulerAngles.y;
             nextActionAt = Time.time + Random.Range(6f, 12f);
@@ -69,7 +74,7 @@ namespace Whiskers
                 nextActionAt = Time.time + Random.Range(9f, 17f);
             }
             anim.SetFloat("Speed", speed, 0.1f, dt);
-            anim.SetInteger("Pose", pose);
+            anim.SetInteger("Pose", Pose = pose);
         }
 
         /// <summary>Ritmo dos clipes (1 = normal): o pulo alto dura mais que o bote.</summary>
@@ -107,6 +112,7 @@ namespace Whiskers
         {
             if (anim == null || action < 1 || action > 4) return;
             anim.SetInteger("Action", action);
+            if (action == 3) voice.Idle(); else if (action == 1) Sound.Play("lambe", 0.2f, this, gap: 3f);
             actionResetAt = Time.time + 0.25f;   // so dispara: o clipe toca ate o fim e nao repete
         }
     }

@@ -2,7 +2,7 @@
 
 Fonte da verdade visual da Izzy. Imagem: `referencias/izzy-referencia.png`
 (folha com frente, lado, costas, 3/4, três expressões e escala com gato).
-Os números abaixo vêm do projeto atual (`Art/izzy_v3_build.py`) — a imagem
+Os números abaixo vêm do projeto atual (`Art/izzy_v4_build.py`, a V4 em uso, ainda sem aprovação de arte) — a imagem
 segue o projeto, não o contrário. Se imagem e número divergirem, vale o número.
 
 ## Quem ela é

@@ -19,7 +19,8 @@ coleira amarela com pingente de novelo vermelho.**
 - **Vermelho = o vínculo.** Cabelo, cachecol, fio de lã, pingente, coração,
   caminho até a casa do tutor, costura da foto no Whiskbook. Onde tem
   vermelho, tem ligação entre alguém e um gato.
-- O resto é quente e desbotado: hora dourada permanente, sombra lilás,
+- O resto é quente e desbotado: luz quente em cada período (manhã, tarde e
+  noite, sem passar sozinhos), sombra lilás,
   parede caiada, terracota. Amarelo e vermelho não brigam porque cada um
   tem um papel — e nenhum dos dois aparece à toa.
 

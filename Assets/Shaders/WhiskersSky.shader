@@ -93,9 +93,10 @@ Shader "Whiskers/Sky"
                 cloud += _SkySunColor.rgb * (1.0 - smoothstep(cover + 0.03, cover + 0.09, n)) * pow(sd, 6.0) * 0.55 * (1.0 - night);
                 col = lerp(col, cloud, shape * fade * lerp(0.95, 0.45, night));
                 // cumulos no horizonte: fileira de nuvens gordas la longe, atras das ilhas
-                float az = atan2(d.x, d.z) * 3.2 + _Time.y * _CloudSpeed * 0.6;
-                float pile = 0.035 + 0.11 * pow(Noise(float2(az * 1.3, 2.0)), 2.0) + 0.035 * Noise(float2(az * 5.0, 9.0)) + 0.014 * Noise(float2(az * 14.0, 4.0));
-                float bank = smoothstep(pile, pile - 0.006, d.y) * smoothstep(0.42, 0.6, Noise(float2(az * 0.8, 6.5)) + 0.12);
+                float az = atan2(d.x, d.z) + _Time.y * _CloudSpeed * 0.19;
+                float2 ring = float2(sin(az), cos(az)) * 3.2;   // em volta de um circulo: a fileira fecha sem corte atras da camera
+                float pile = 0.035 + 0.11 * pow(Noise(ring * 1.3 + 2.0), 2.0) + 0.035 * Noise(ring * 5.0 + 9.0) + 0.014 * Noise(ring * 14.0 + 4.0);
+                float bank = smoothstep(pile, pile - 0.006, d.y) * smoothstep(0.42, 0.6, Noise(ring * 0.8 + 6.5) + 0.12);
                 half3 puff = lerp(_SkyHorizon.rgb, lerp(lit, _SkyTop.rgb * 1.4, night), smoothstep(0.012, pile + 0.02, d.y) * 0.75);
                 col = lerp(col, puff, bank * lerp(0.85, 0.35, night));
                 // perto da linha do mar tudo vira a cor da neblina (emenda sem costura com a agua)

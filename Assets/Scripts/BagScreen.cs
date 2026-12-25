@@ -29,6 +29,7 @@ namespace Whiskers
             izzy.Frozen = open;
             if (open) { if (inv.Owned(selected) == 0) selected = inv.Quick; Refresh(); }
             screen.Show(open);
+            if (open) Sound.Ui("ui_mochila");
         }
 
         void Build()
@@ -104,11 +105,11 @@ namespace Whiskers
                 if (sel.id == "caixa" && inside != null)
                     Ui.Btn("pets", $"Tirar {inside.Name} da caixa", () => { SetOpen(false); GetComponent<Interactions>().TakeOut(); }, "btn--primary", detail);
                 else if (sel.id == "caixa")
-                    Ui.Btn("inventory_2", inv.BoxEquipped ? "Guardar na mochila" : "Pôr nas costas", () => { inv.EquipBox(!inv.BoxEquipped); Refresh(); }, "btn--primary", detail);
+                    Ui.Btn("inventory_2", inv.BoxEquipped ? "Guardar na mochila" : "Pôr nas costas", () => { if (inv.EquipBox(!inv.BoxEquipped)) Sound.Ui("ui_item"); else Sound.Ui("ui_nao"); Refresh(); }, "btn--primary", detail);
             }
             if (sel.trust <= 0f) return;
             if (sel.id == inv.Quick) { var c = Ui.Chip("star", "Item rápido", "chip--honey", detail); Ui.Key("QuickItem", c); }
-            else Ui.Btn("star", "Usar como item rápido", () => { inv.Quick = sel.id; Refresh(); }, "btn--primary", detail);
+            else Ui.Btn("star", "Usar como item rápido", () => { inv.Quick = sel.id; Sound.Ui("ui_item"); Refresh(); }, "btn--primary", detail);
         }
     }
 }

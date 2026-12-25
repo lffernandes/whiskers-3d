@@ -49,6 +49,7 @@ namespace Whiskers
             cat.Attend(true);
             Build();
             Ui.Show(root, true);
+            Sound.Ui("ui_abre");
             Refresh();
         }
 
@@ -84,7 +85,7 @@ namespace Whiskers
             if (Controls.Confirm) Choose();
         }
 
-        void Back() { if (subPick >= 0) { subPick = -1; Paint(); } else Close(); }
+        void Back() { if (subPick >= 0) { subPick = -1; Paint(); } else Close(); Sound.Ui("ui_volta"); }
 
         /// <summary>Escolhe pela direcao: na roda, a opcao daquele lado; na lista, a proxima.</summary>
         public void Move(Vector2 dir)
@@ -94,6 +95,7 @@ namespace Whiskers
                 int n = options[pick].sub.Count;
                 if (Mathf.Abs(dir.x) > Mathf.Abs(dir.y)) { if (dir.x < 0f) Back(); return; }
                 subPick = (subPick + (dir.y < 0f ? 1 : -1) + n) % n;
+                Sound.Ui("ui_foco");
                 Paint();
                 return;
             }
@@ -105,6 +107,7 @@ namespace Whiskers
             }
             if (at == pick) return;
             pick = at;
+            Sound.Ui("ui_foco");
             Paint();
         }
 
@@ -114,9 +117,10 @@ namespace Whiskers
         public void Choose()
         {
             var o = Current;
-            if (o.reason != null) { hub.AddToClassList("wheel__hub--no"); hub.schedule.Execute(() => hub.RemoveFromClassList("wheel__hub--no")).StartingIn(220); return; }
-            if (o.sub != null) { subPick = Mathf.Max(0, o.sub.FindIndex(s => s.reason == null)); Paint(); return; }
+            if (o.reason != null) { Sound.Ui("ui_nao"); hub.AddToClassList("wheel__hub--no"); hub.schedule.Execute(() => hub.RemoveFromClassList("wheel__hub--no")).StartingIn(220); return; }
+            if (o.sub != null) { subPick = Mathf.Max(0, o.sub.FindIndex(s => s.reason == null)); Sound.Ui("ui_ok"); Paint(); return; }
             Close();
+            Sound.Ui("ui_ok");
             if (!o.run()) Ui.Toast("pets", "Agora não dá. Tente de novo.");
         }
 

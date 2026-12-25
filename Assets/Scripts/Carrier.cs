@@ -52,7 +52,7 @@ namespace Whiskers
         }
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v.normalized; }
 
-        public void Door(bool open) { if (doorOpen != open) Interactions.Sound("trinco", 0.35f); doorOpen = open; }
+        public void Door(bool open) { if (doorOpen != open) Sound.Play(open ? "grade_abre" : "grade_fecha", 0.45f, this); doorOpen = open; }
 
         public IEnumerator ToGround(Vector3 at, Quaternion rot, float seconds)
         {
