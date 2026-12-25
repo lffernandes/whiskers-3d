@@ -461,7 +461,7 @@ namespace Whiskers.EditorTools
                 }
                 Part(casa, "Porta", Mat("Door", "#6B4A3A"), new Vector3(0f, 0.22f, 0.351f), new Vector3(0.3f, 0.32f, 0.02f), false);
             }
-            foreach (float a in new[] { 60f, 300f })
+            foreach (float a in new[] { 101f, 300f })   // 101: deixa livre o lado de dentro do canteiro leste
             {
                 var p = c + Quaternion.Euler(0f, a, 0f) * Vector3.forward * 3.2f * s;
                 Part(root, "Caminha", feltro, p + new Vector3(0f, 0.08f, 0f), new Vector3(0.7f, 0.16f, 0.55f)).transform.SetParent(root, true);
@@ -498,9 +498,15 @@ namespace Whiskers.EditorTools
             Part(yard, "Caminha", Mat("Feltro", "#C9746A"), new Vector3(2.2f, 0.08f, 2.4f), new Vector3(0.8f, 0.16f, 0.6f));
             Part(yard, "Pote", Mat("Racao", "#6A9FD4"), new Vector3(2.9f, 0.06f, 1.6f), new Vector3(0.3f, 0.12f, 0.3f), false).AddComponent<BoxCollider>().size = new Vector3(1f, 5f, 1f);   // alto: gato contorna o pote em vez de pisar nele
             var arranhador = Mat("Sisal", "#D9B98C");
-            Cyl(yard, "Arranhador", arranhador, new Vector3(-2.6f, 0.5f, 2.3f), new Vector3(0.22f, 0.5f, 0.22f), true);
-            Part(yard, "Arranhador topo", Mat("Feltro", "#C9746A"), new Vector3(-2.6f, 1.05f, 2.3f), new Vector3(0.6f, 0.08f, 0.6f));
+            Cyl(yard, "Arranhador", arranhador, new Vector3(-3.3f, 0.5f, 1.3f), new Vector3(0.22f, 0.5f, 0.22f), true);
+            Part(yard, "Arranhador topo", Mat("Feltro", "#C9746A"), new Vector3(-3.3f, 1.05f, 1.3f), new Vector3(0.6f, 0.08f, 0.6f));
             Tree(yard.TransformPoint(new Vector3(-2.4f, 0f, -0.2f)), trunk, leaf, "Arvore_Florida", Mat("LeafFlor", "#F0AFC6")).transform.SetParent(yard, true);
+            // canteiros dos gatos da casa, no fundo do quintal
+            foreach (var (x, id) in new[] { (-1.2f, "casa_sul"), (0.87f, "casa_norte") })
+            {
+                var bed = Child(yard, "Canteiro dos gatos"); bed.localPosition = new Vector3(x, 0f, 2.95f); bed.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                CatBed(bed, id, "casa");
+            }
             izzyYard = new Bounds(yard.position + new Vector3(0.6f, 0f, 0f), new Vector3(2 * hw - 1.6f, 1f, 2 * hd - 1.4f));
 
             // caminho comprido ate a calcada; caixa de correio la na beira da rua
@@ -858,6 +864,7 @@ namespace Whiskers.EditorTools
                 var spot = new GameObject(i % 2 == 0 ? "Banco" : "Canteiro").transform;
                 spot.SetParent(root, false);
                 spot.SetPositionAndRotation(c + dir * (i % 2 == 0 ? 5.6f : 3.6f) * Mathf.Max(s, 0.8f), Quaternion.LookRotation(-dir));
+                if (i is 1 or 7) { CatBed(spot, i == 1 ? "praca_leste" : "praca_norte", "praça"); continue; }   // duas das quatro floreiras sao dos gatos: a Izzy planta
                 if (i % 2 == 0)
                 {
                     Part(spot, "Banco", bench, new Vector3(0f, 0.25f, 0f), new Vector3(1.6f, 0.12f, 0.5f));
@@ -1031,7 +1038,7 @@ namespace Whiskers.EditorTools
             Part(p, "Arranhador base", felt, new Vector3(1.9f, 0.08f, 1.6f), new Vector3(0.9f, 0.16f, 0.9f));
             Part(p, "Arranhador poste", sisal, new Vector3(1.9f, 0.8f, 1.6f), new Vector3(0.2f, 1.4f, 0.2f));
             Part(p, "Arranhador plataforma", felt, new Vector3(1.9f, 1.55f, 1.6f), new Vector3(0.7f, 0.12f, 0.7f), false);
-            Care(Sell(Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.6f), new Vector3(1.3f, 1f, 0.8f)), "Pet Shop", "caixa", "racao", "sache", "curativo", "bolinha", "ratinho", "varinha"), CareMenu.Place.PetShop);
+            Care(Sell(Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.6f), new Vector3(1.3f, 1f, 0.8f)), "Pet Shop", "caixa", "racao", "sache", "semente_trigo", "semente_aveia", "semente_milho", "semente_catnip", "bolinha", "ratinho", "varinha", "curativo"), CareMenu.Place.PetShop);
             Part(p, "Aquario", Mat("Aquario", "#8FD0E8"), new Vector3(-1.85f, 1.25f, -0.6f), new Vector3(0.9f, 0.5f, 0.45f), false);
             Part(p, "Potes", Mat("Produto3", ProductHex[3]), new Vector3(1.7f, 0.08f, -0.4f), new Vector3(0.6f, 0.16f, 0.3f), false);
         }

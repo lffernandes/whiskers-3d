@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 509304e45c9c12e4ab5338936b0e2032, type: 3}
+  m_Name: Cultivo
+  m_EditorClassIdentifier: Assembly-CSharp::Whiskers.CropBook
+  crops:
+  - id: trigo
+    name: Trigo
+    seed: semente_trigo
+    product: graminha_trigo
+    nights: 2
+    yield: 1
+    stages:
+    - {fileID: 7186233616652132783, guid: 65f4a584a9373fb44b7259abd0e9aa1a, type: 3}
+    - {fileID: 2911694178882596786, guid: 6f30a62d0c3a44941965e57a3b7d60a2, type: 3}
+    - {fileID: 252232214984137348, guid: d0f46dce8b0d2e846acd50179e0f54aa, type: 3}
+    - {fileID: 2242641134341016748, guid: 0597231165c0f4c4a8e7be1c2ebbef3f, type: 3}
+  - id: aveia
+    name: Aveia
+    seed: semente_aveia
+    product: graminha_aveia
+    nights: 2
+    yield: 1
+    stages:
+    - {fileID: 7186233616652132783, guid: 65f4a584a9373fb44b7259abd0e9aa1a, type: 3}
+    - {fileID: 1358994669819589406, guid: 6d5e033b8bd190546be9aeb86e1f7bf9, type: 3}
+    - {fileID: 4792558278779711240, guid: 547ccfb67bff709479d4ee20e8d01a33, type: 3}
+    - {fileID: 4928508231908265774, guid: 77abb0a3e9f71ea4c85fa98d6200898f, type: 3}
+  - id: milho
+    name: Milho
+    seed: semente_milho
+    product: graminha_milho
+    nights: 3
+    yield: 1
+    stages:
+    - {fileID: 7186233616652132783, guid: 65f4a584a9373fb44b7259abd0e9aa1a, type: 3}
+    - {fileID: 705824230167835504, guid: 3808000f1774259408ee656c66c16244, type: 3}
+    - {fileID: 2703640015016061764, guid: 858f9f7d0f4573b419e54e4f38578ac0, type: 3}
+    - {fileID: 9149875618943986895, guid: 0e428bb2c7e2c134084cfc415ad6b3d6, type: 3}
+  - id: catnip
+    name: Catnip
+    seed: semente_catnip
+    product: catnip
+    nights: 4
+    yield: 1
+    stages:
+    - {fileID: 7186233616652132783, guid: 65f4a584a9373fb44b7259abd0e9aa1a, type: 3}
+    - {fileID: 7325672036243774332, guid: 8ad22fdc7036b47469ab0aa0ec787653, type: 3}
+    - {fileID: 4006550376144343276, guid: d1a8f2cf6295f2f4e8788ae0fa8fac64, type: 3}
+    - {fileID: 5076447817129552445, guid: 4f97feac0f60b6b4390806c897af1bb6, type: 3}

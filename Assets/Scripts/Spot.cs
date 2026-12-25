@@ -36,6 +36,10 @@ namespace Whiskers
             return d.magnitude <= radius ? d.magnitude : float.PositiveInfinity;
         }
 
+        /// <summary>Ganha do gato solto quando ela esta mais perto deste ponto que dele.</summary>
+        protected virtual bool BeforeCats => false;
+        public static bool Beats(Vector3 from, float cat) { foreach (var s in all) if (s.BeforeCats && Reach(from, s.transform.position, s.radius) < cat && s.Offer != null) return true; return false; }
+
         bool Mine
         {
             get

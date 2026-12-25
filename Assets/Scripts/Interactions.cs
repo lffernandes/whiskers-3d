@@ -172,6 +172,10 @@ namespace Whiskers
         }
         /// <summary>O reencontro na porta do tutor (dados ja gravados pelo Tutor.Deliver).</summary>
         public bool Deliver(Tutor tutor, StreetCat street) => Begin(null, null, DeliverFlow(tutor, street));
+        /// <summary>Canteiro (PlantSpot): a semente so sai da mochila quando a mao chega na terra.</summary>
+        public bool Plant(PlantSpot spot, Crop crop) => spot.Plot.Empty && Begin(null, crop.seed, PlantFlow(spot, crop), $"Plantando {crop.name.ToLower()}");
+        public bool Water(GardenBed bed) => bed.Dry && Begin(null, null, WaterFlow(bed), "Regando o canteiro");
+        public bool Harvest(PlantSpot spot) => spot.Ripe && Begin(null, null, HarvestFlow(spot), $"Colhendo {Items.Get(spot.Crop.product).name.ToLower()}");
         public bool PickUp(ToyItem toy) => Begin(null, null, PickUpFlow(toy));
 
         IEnumerator PetFlow()
@@ -758,6 +762,142 @@ namespace Whiskers
             }
             hands.ReachFor(null);
             yield return On("pegar_fim", 0.8f);
+        }
+
+        // ---------- canteiros ----------
+        IEnumerator PlantFlow(PlantSpot spot, Crop crop)
+        {
+            var soil = spot.transform.position;
+            yield return Beside(spot.Bed, soil);
+            face.Show(Mood.Concentrada);
+            Act("Pegar");
+            hands.LookAt(() => soil);
+            hands.Shape(Grip.Pinca);
+            hands.ReachFor(() => soil + Vector3.up * 0.07f);
+            yield return On("recolhe", 1f);
+            if (!spot.Plot.Sow(crop)) throw new Stop("Esta vaga já tem planta.");
+            Spend();   // no mesmo quadro: ou plantou e gastou, ou nada
+            State = Phase.EmAndamento;
+            spot.Show(true);
+            Sound.Play("racao", 0.35f, spot);
+            hands.Shape(Grip.Aberta);
+            hands.ReachFor(() => soil + new Vector3(Mathf.Sin(Time.time * 5f) * 0.05f, 0.06f + 0.025f * Mathf.Sin(Time.time * 11f), 0f));   // alisa a terra por cima
+            yield return Wait(0.8f);
+            hands.ReachFor(null);
+            face.Show(Mood.Feliz, 2f);
+            Ui.Toast("water_drop", $"{crop.name}: semente plantada. Regue hoje para ela crescer esta noite.");
+        }
+
+        IEnumerator HarvestFlow(PlantSpot spot)
+        {
+            var at = spot.transform.position;
+            yield return Beside(spot.Bed, at);
+            Act("Pegar");
+            hands.LookAt(() => at + Vector3.up * 0.1f);
+            hands.Shape(Grip.Aberta);
+            hands.ReachFor(() => at + Vector3.up * 0.1f);
+            yield return On("recolhe", 1f);
+            var crop = spot.Crop;
+            if (!spot.Harvest(inv)) throw new Stop(null);
+            State = Phase.EmAndamento;
+            var got = Items.Get(crop.product);
+            var bunch = Instantiate(crop.stages[^1]); bunch.transform.localScale *= 0.62f;
+            hands.Hold(bunch, Grip.Pinca, 0.015f);
+            Sound.Play("pega", 0.6f, spot);
+            Ui.Toast(got.icon, $"{got.name} na mochila: +{crop.yield}.");
+            face.Show(Mood.Feliz, 2f);
+            hands.LookAt(() => hands.Palm);
+            hands.ReachFor(() => transform.TransformPoint(0.14f, 0.95f, 0.36f));
+            yield return On("pegar_fim", 0.8f);
+            yield return Wait(0.5f);
+            Sound.Play("guarda", 0.6f);
+        }
+
+        // Pega o regador do tampo, rega cada vaga com sede e devolve. Largou no meio: vale o que ja molhou e o regador volta pro lugar.
+        IEnumerator WaterFlow(GardenBed bed)
+        {
+            var rest = bed.can.position;
+            var nearCan = Vector3.Lerp(bed.spots[1].transform.position, rest, 0.62f);
+            yield return Beside(bed.transform, nearCan);
+            var side = Flat(Vector3.Dot(transform.position - bed.transform.position, bed.transform.forward) < 0f ? -bed.transform.forward : bed.transform.forward);
+            canWalkAway = false;
+            try
+            {
+                Act("Pegar");
+                hands.LookAt(() => rest);
+                hands.Shape(Grip.Aberta);
+                hands.ReachFor(() => rest);
+                yield return On("recolhe", 1f);
+                bed.can.gameObject.SetActive(false);
+                var can = hands.Hold(Props.Spawn("Regador"), Grip.Agarrar, 0.012f).transform;
+                var rose = can.GetComponentsInChildren<Transform>()[^1];
+                foreach (var t in can.GetComponentsInChildren<Transform>()) if (t.name.StartsWith("Bico")) rose = t;
+                Sound.Play("pega", 0.6f, bed);
+                hands.ReachFor(() => transform.TransformPoint(0.2f, 0.86f, 0.3f));
+                yield return On("pegar_fim", 0.8f);
+                anim.CrossFadeInFixedTime("Parada", 0.35f, 0);
+                yield return Wait(0.25f);
+                State = Phase.EmAndamento;
+                var order = new List<PlantSpot>(bed.spots);
+                order.Sort((a, b) => FlatDist(a.transform.position).CompareTo(FlatDist(b.transform.position)));
+                foreach (var spot in order)
+                {
+                    if (!spot.Thirsty) continue;
+                    var soil = spot.transform.position;
+                    var stand = soil + side * 0.72f; stand.y = transform.position.y;
+                    if (FlatDist(stand) > 0.22f) yield return StepTo(stand);
+                    izzy.ActFace = -side;
+                    hands.LookAt(() => soil);
+                    hands.ReachFor(() => soil + side * 0.40f + Vector3.up * 0.60f);
+                    yield return Wait(0.3f);
+                    var down = Flat(soil - transform.position);
+                    float tip = 0f, drip = 0f;
+                    hands.pointAt = () => hands.GripPoint + Quaternion.AngleAxis(48f * tip, Vector3.Cross(Vector3.up, down)) * down;
+                    for (; tip < 1f; tip += Time.deltaTime * 3.2f) yield return null;
+                    tip = 1f;
+                    Sound.Play("agua", 0.45f, bed, gap: 1.5f);
+                    for (float t = 0f; t < 1.15f; t += Time.deltaTime)
+                    {
+                        for (drip += Time.deltaTime * 75f; drip >= 1f; drip--) bed.Drop(rose, soil);
+                        spot.Wet(Mathf.Clamp01(t / 0.95f));
+                        yield return null;
+                    }
+                    spot.Plot.Water(spot.Crop);
+                    spot.Show(false);
+                    for (; tip > 0f; tip -= Time.deltaTime * 4f) yield return null;
+                    hands.pointAt = null;
+                }
+                hands.LookAt(() => rest);
+                hands.ReachFor(() => transform.TransformPoint(0.2f, 0.86f, 0.3f));
+                var back = nearCan + side * 0.68f; back.y = transform.position.y;
+                yield return StepTo(back);
+                izzy.ActFace = -side;
+                Act("Pegar");
+                hands.ReachFor(() => rest);
+                yield return On("recolhe", 1f);
+                Destroy(hands.Release());
+                bed.can.gameObject.SetActive(true);
+                Sound.Play("pote", 0.4f, bed);
+                hands.ReachFor(null);
+                face.Show(Mood.Feliz, 2f);
+                yield return On("pegar_fim", 0.8f);
+            }
+            finally
+            {
+                bed.can.gameObject.SetActive(true);
+                foreach (var s in bed.spots) s.Show(false);   // cancelou no meio de uma vaga: a terra volta a dizer a verdade
+            }
+        }
+
+        // De pe ao lado do canteiro, no lado em que ela ja esta, virada pra este ponto.
+        IEnumerator Beside(Transform bed, Vector3 at)
+        {
+            var n = Flat(Vector3.Dot(transform.position - bed.position, bed.forward) < 0f ? -bed.forward : bed.forward);
+            var goal = at + n * 0.68f; goal.y = transform.position.y;
+            yield return StepTo(goal);
+            if (FlatDist(goal) > 0.3f) throw new Stop("Tem algo na frente do canteiro. Tente pelo outro lado.");
+            izzy.ActFace = -n;
+            for (float t = 0f; t < 0.8f && Vector3.Angle(transform.forward, -n) > 6f; t += Time.deltaTime) yield return null;
         }
 
         // ================= passos comuns =================

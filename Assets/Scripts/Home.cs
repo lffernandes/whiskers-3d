@@ -77,7 +77,8 @@ namespace Whiskers
             t.NextMorning();   // grava o jogo (PeriodChanged)
             Dark(1f);
             when.text = $"{GameTime.WeekDay(t.Day)}, {GameTime.Name(t.Current).ToLower()}";
-            yesterday.text = recap;
+            var garden = Garden.Instance != null ? Garden.Instance.Morning : null;
+            yesterday.text = garden != null ? $"{recap}\n{garden}" : recap;
         }
 
         void OnDestroy() => Asleep = false;

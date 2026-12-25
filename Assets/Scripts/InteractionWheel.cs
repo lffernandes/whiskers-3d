@@ -30,6 +30,7 @@ namespace Whiskers
         {
             if (IsOpen) { Tick(); return; }
             Target = izzy.Busy || act.Running ? null : act.Nearest();
+            if (Target != null && Spot.Beats(transform.position, Flat(Target.transform.position - transform.position))) Target = null;
             if (izzy.Busy || act.Running || (Target == null && CatPartner.InCarrier == null) || !izzy.UseInteract()) return;
             Open(Target);
         }

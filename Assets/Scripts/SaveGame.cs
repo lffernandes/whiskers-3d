@@ -15,6 +15,7 @@ namespace Whiskers
         [Serializable] public struct Reply { public string cat, text; public bool recognized; public float wait; }
         [Serializable] public struct Photo { public int file, score; public string subject, cat; public bool healthy; }
 
+        [Serializable] public struct Plant { public string bed; public int spot; public string crop; public int grown; public bool watered, thirsty; }   // pronta pra colher = grown chegou nas noites da especie (CropBook)
         [Serializable] public struct Look { public string id, option; }
 
         public int version;
@@ -32,6 +33,8 @@ namespace Whiskers
         public int homeLevel, photosTaken, feedSeen;
         public List<Amount> items = new(), wear = new(), stored = new();   // stored: no bau da casa
         public List<Look> decor = new();
+        public List<Plant> plants = new();   // canteiros da praca e de casa (Garden)
+        public int gardenDay;                // ultimo dia em que as plantas cresceram
         public List<Cat> cats = new();
         public List<Request> requests = new();
         public List<Post> feed = new();
@@ -191,6 +194,7 @@ namespace Whiskers
             PhotoMode.Write(d);
             if (HomeUpgrades.Instance != null) HomeUpgrades.Instance.Write(d);
             if (Decor.Instance != null) Decor.Instance.Write(d);
+            if (Garden.Instance != null) Garden.Instance.Write(d);
             foreach (var c in FindObjectsByType<StreetCat>(FindObjectsInactive.Include)) c.Write(d);
             var inside = CatPartner.InCarrier;
             d.boxedHouseCat = inside != null && inside.House != null ? inside.name : null;
@@ -206,7 +210,7 @@ namespace Whiskers
             if (from == Game) return;
             if (to == Game) { (d.day, d.period) = GameTime.After(d.day, d.period); d.returned = true; }
             if (home == null) return;   // Play direto na cena, sem jogo salvo
-            d.decor = home.decor; d.boxedHouseCat = home.boxedHouseCat;
+            d.decor = home.decor; d.plants = home.plants; d.gardenDay = home.gardenDay; d.boxedHouseCat = home.boxedHouseCat;
             foreach (var c in home.cats) if (!d.cats.Exists(o => string.IsNullOrEmpty(c.id) ? o.name == c.name : o.id == c.id)) d.cats.Add(c);   // quem ficou na ilha
         }
 
@@ -240,6 +244,7 @@ namespace Whiskers
             izzy.GetComponent<Tracker>().Read(d);
             if (HomeUpgrades.Instance != null) HomeUpgrades.Instance.Read(d);
             if (Decor.Instance != null) Decor.Instance.Read(d);
+            if (Garden.Instance != null) Garden.Instance.Read(d);
             foreach (var c in FindObjectsByType<StreetCat>(FindObjectsInactive.Include)) c.Read(d);
             if (!string.IsNullOrEmpty(d.boxedHouseCat) && CatPartner.InCarrier == null)
                 foreach (var h in FindObjectsByType<HouseCat>()) if (h.name == d.boxedHouseCat) { h.Boxed = true; break; }

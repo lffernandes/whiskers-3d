@@ -73,6 +73,7 @@ namespace Whiskers
         {
             Day++; Current = Period.Manha;
             Dawn(PhotoMode.Taken, FindAnyObjectByType<Whiskbook>()?.HomeCount ?? 0);
+            if (Garden.Instance != null) Garden.Instance.Night(Day);   // antes do Apply: o save desta manha ja leva as plantas crescidas
             Turned = true;
             Apply();
             Turned = false;
