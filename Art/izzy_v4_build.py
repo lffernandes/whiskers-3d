@@ -82,6 +82,38 @@ for n, hx in PALETTE.items():
     bsdf = m.node_tree.nodes.get("Principled BSDF"); bsdf.inputs["Base Color"].default_value = (*lin(hx), 1); bsdf.inputs["Roughness"].default_value = 0.9
     MATS[n] = m
 
+def paint(name, root, tip, light):
+    """Cabelo pintado: raiz funda, ponta quente e pinceladas largas ao longo da mecha (atributo Tom). Fosco, sem fio nem brilho (docs/identidade-visual.md)."""
+    m = MATS[name]; T = m.node_tree; L = T.links.new; new = T.nodes.new; base = (*lin(PALETTE[name]), 1)
+    at = new("ShaderNodeVertexColor"); at.layer_name = "Tom"; sep = new("ShaderNodeSeparateColor"); L(at.outputs["Color"], sep.inputs[0]); f, u, sd = sep.outputs
+    def math_(op, a, b):
+        n = new("ShaderNodeMath"); n.operation = op
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)): n.inputs[i].default_value = v
+            else: L(v, n.inputs[i])
+        return n.outputs[0]
+    def ramp(v, stops):
+        n = new("ShaderNodeValToRGB"); L(v, n.inputs[0]); e = n.color_ramp.elements
+        while len(e) < len(stops): e.new(0.5)
+        for q, (p, c) in zip(e, stops): q.position = p; q.color = c
+        return n.outputs[0]
+    def mix(a, b, k):
+        n = new("ShaderNodeMix"); n.data_type = "RGBA"; q = [i for i in n.inputs if i.type == "RGBA"]; L(k, n.inputs[0])
+        for i, v in zip(q, (a, b)):
+            if isinstance(v, tuple): i.default_value = v
+            else: L(v, i)
+        return next(o for o in n.outputs if o.type == "RGBA")
+    def strokes(fu, ff, lo, hi):   # ruido esticado no fio, cortado quase seco: borda de pincel
+        c = new("ShaderNodeCombineXYZ"); L(math_("MULTIPLY", u, fu), c.inputs[0]); L(math_("MULTIPLY", f, ff), c.inputs[1]); L(math_("MULTIPLY", sd, 37.0), c.inputs[2])
+        n = new("ShaderNodeTexNoise"); L(c.outputs[0], n.inputs["Vector"]); n.inputs["Scale"].default_value = 1.0; n.inputs["Detail"].default_value = 1.0
+        return ramp(n.outputs[0], [(lo, (0, 0, 0, 1)), (hi, (1, 1, 1, 1))])
+    c = ramp(f, [(0.0, (*lin(root), 1)), (0.30, base), (0.62, base), (1.0, (*lin(tip), 1))])
+    c = mix(c, (*lin(light), 1), math_("MULTIPLY", strokes(3.2, 1.5, 0.53, 0.57), 0.60))
+    c = mix(c, (*lin(root), 1), math_("MULTIPLY", strokes(4.6, 1.8, 0.57, 0.61), 0.60))
+    L(c, T.nodes["Principled BSDF"].inputs["Base Color"])
+if not HIM:
+    paint("Cabelo", "#611A25", "#8C302B", "#8A2D2E"); paint("CabeloC", "#6A1E28", "#95362D", "#943531"); paint("CabeloB", "#521620", "#78272A", "#76242B")
+
 # ================= ferramentas =================
 parts = []
 # LOD0 = close (historia, foto, conversa) | LOD1 = exploracao | LOD2 = longe. Nada de decimar: a mesma funcao de forma com menos segmentos,
@@ -555,23 +587,42 @@ for LOD in LODS:
             a, e = math.radians(a), math.radians(e); return HC + Vector((math.sin(a) * math.cos(e) * HR.x * k, math.cos(a) * math.cos(e) * HR.y * k, math.sin(e) * HR.z * k))
         def fall(a, r, z):   # azimute (0 = frente, + = direita dela), raio, altura
             a = math.radians(a); return Vector((math.sin(a) * r, HC.y + math.cos(a) * r * 0.90, z))
-        SPRINGS = {}
-        SECTION = [(-1.0, -0.15), (-0.62, 0.62), (0.02, 1.0), (0.64, 0.66), (1.0, -0.15), (0.0, -0.55)]
-        def lock(pts, widths, thick, mat, spring=None, n=10, skew=0.0, start=0.36):
-            n = max(6, round(n * N(1.25, 1, 0.5))); P = spline(pts, n); W = [curve([(i / (len(widths) - 1), w) for i, w in enumerate(widths)], j / (n - 1)) for j in range(n)]; rings = []
+        SPRINGS = {}; SEED = [0]
+        # secao da mecha: dorso com um vinco e duas quinas (planos longos entalhados), barriga chata
+        OUT = N([(-1, 0), (-0.80, 0.52), (-0.50, 0.86), (-0.16, 0.90), (0.02, 0.76), (0.30, 1.0), (0.62, 0.80), (0.86, 0.44), (1, 0)], [(-1, 0), (-0.70, 0.66), (-0.20, 0.90), (0.04, 0.76), (0.34, 1.0), (0.76, 0.62), (1, 0)], [(-1, 0), (-0.50, 0.86), (0.25, 1.0), (1, 0)])
+        SECTION = OUT + N([(0.45, -0.42), (-0.45, -0.42)], [(0, -0.45)], [(0, -0.45)]); CREASE = N((0, 2, 4, 5, 8), (0, 3, 4, 6), (0, 3))
+        def spring_w(name, z0=None):
+            """Peso pela altura nas juntas da mecha: tudo que balanca junto (dorso, pontas, camada de baixo) dobra na mesma linha."""
+            def w(i, v):
+                js = SPRINGS[name]; names = ["DEF-head"] + [f"Hair_{name}_{k + 1}" for k in range(len(js) - 1)]
+                if v.z >= js[0].z: return HEAD
+                for k in range(len(js) - 1):
+                    if v.z >= js[k + 1].z: t = smooth(js[k].z, js[k + 1].z, v.z); return {names[k]: 1 - t, names[k + 1]: t}
+                return {names[-1]: 1.0}
+            return w
+        def lock(pts, widths, thick, mat, spring=None, n=10, skew=0.0, joints=(0.36, 0.60, 0.82), roll=0.0, forks=(), f0=0.0):
+            """forks: pontas que se soltam do dorso, (lado, largura, onde nasce, quanto passa da ponta, quanto vira pra fora)."""
+            n = max(6, round(n * N(1.6, 1.05, 0.58))); P = spline(pts, n); W = [curve([(i / (len(widths) - 1), w) for i, w in enumerate(widths)], j / (n - 1)) for j in range(n)]; rings, FR = [], []
+            SEED[0] += 1; rnd = (SEED[0] * 0.61803) % 1; cr = math.radians(roll)
             for j, c in enumerate(P):
                 d = (P[min(j + 1, n - 1)] - P[max(j - 1, 0)]).normalized(); axis = Vector((0, HC.y, min(c.z, HC.z)))
-                o = c - axis; o = (o - d * o.dot(d)).normalized(); sd = d.cross(o).normalized(); t = thick * (1 if j < n - 1 else 0.5)
-                rings.append([c + sd * (x + skew * y * 0.4) * W[j] + o * y * W[j] * t for x, y in SECTION])
-            if spring:
-                i1, i2 = int((n - 1) * start), int((n - 1) * 0.68); SPRINGS.setdefault(spring, [P[i1], P[i2], P[-1]])
-                def w(i, v):
-                    j = i // len(SECTION)
-                    if j <= i1: return HEAD
-                    if j <= i2: t = (j - i1) / (i2 - i1); return {"DEF-head": 1 - t, f"Hair_{spring}_1": t}
-                    t = (j - i2) / (n - 1 - i2); return {f"Hair_{spring}_1": 1 - t, f"Hair_{spring}_2": t}
-            else: w = HEAD
-            return loft(rings, mat, w)
+                o = c - axis; o = (o - d * o.dot(d)).normalized(); sd = d.cross(o).normalized(); o, sd = o * math.cos(cr) + sd * math.sin(cr), sd * math.cos(cr) - o * math.sin(cr); FR.append((d, o, sd))
+                rings.append([c + sd * (x + skew * y * 0.4 + (rnd - 0.5) * 0.16 * (1 - x * x)) * W[j] + o * y * W[j] * thick for x, y in SECTION])
+            if spring and spring not in SPRINGS: SPRINGS[spring] = [P[int((n - 1) * q)] for q in joints] + [P[-1]]
+            ob = loft(rings, mat, spring_w(spring) if spring else HEAD, smooth_=True); me = ob.data; m_ = len(SECTION)
+            tone = me.color_attributes.new("Tom", "FLOAT_COLOR", "POINT")   # onde a pincelada le: ao longo da mecha, atraves dela, qual mecha
+            for i in range(len(me.vertices)): j, k = divmod(i, m_); tone.data[i].color = (f0 + (1 - f0) * j / (n - 1), (SECTION[k][0] + 1) / 2 if k < len(OUT) else 0.0, rnd, 1.0)
+            sharp = me.attributes.get("sharp_edge") or me.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
+            for e in me.edges:
+                (j0, k0), (j1, k1) = divmod(e.vertices[0], m_), divmod(e.vertices[1], m_)
+                sharp.data[e.index].value = k0 == k1 and k0 in CREASE or j0 == j1 and j0 in (0, n - 1)
+            for off, w_, t0, ext, out_ in forks if LOD < 2 else ():
+                at_ = lambda t: (lambda i: (P[i], W[i], FR[i]))(min(n - 1, round(t * (n - 1)))); q = []; ww = [W[round(t0 * (n - 1))] * x * w_ for x in (0.08, 0.74, 1.08, 1.05, 0.78, 0.13)]
+                for k, (h, g) in enumerate(((-0.30, 0.55), (0.28, 0.75), (0.55, 0.95), (0.58, 1.05), (0.50, 1.0))):
+                    c, w, (d, o, sd) = at_(lerp(t0, 0.93, k / 4)); q.append(c + sd * off * g * w + o * h * w * thick)
+                d, o, sd = FR[-1]; q.append(P[-1] + d * ext + o * out_ + sd * off * (0.030 + abs(out_)))
+                lock(q, ww, min(0.62, thick * 1.15), mat, spring, n=max(7, round((1 - t0) * n / N(1.6, 1.05, 0.58) * 1.05)), skew=skew, f0=f0 + (1 - f0) * t0)
+            return ob
         def fr(x, z, k=1.12):   # ponto na frente do cranio, por x e altura
             q = 1 - (x / (HR.x * k)) ** 2 - ((z - HC.z) / (HR.z * k)) ** 2; return Vector((x, HC.y + HR.y * k * math.sqrt(max(q, 0.0)), z))
         # calota: nunca aparece couro cabeludo; recortada na linha da testa (V aberto a partir da risca)
@@ -586,31 +637,31 @@ for LOD in LODS:
                 if not (m_.y > -0.02 and m_.z < hairline(m_.x)): cf.append(q)
         cf.append(tuple(range((len(ct) - 1) * CN, len(ct) * CN))); mesh(cv, cf, "CabeloB", HEAD)
         TONE = ("Cabelo", "CabeloC", "CabeloB")
-        # costas: 7 blocos largos (as mesmas 7 cadeias da v3) em ondas, comprimento desigual, ponta virando pra fora
-        for k, a in enumerate(range(108, 253, 24)):
-            ln = (0.985, 0.935, 0.965, 0.915, 0.955, 0.925, 0.975)[k]; tw = (7, -6, 8, -7, 6, -8, -6)[k]
-            lock([on(lerp(180, a, 0.35), 86, 1.10), on(a, 60, 1.18), on(a, 26, 1.27), fall(a + tw * 0.4, 0.305, 1.35), fall(a - tw, 0.322, 1.23), fall(a + tw * 0.2, 0.272, 1.10), fall(a + tw, 0.300, ln)],
-                 [0.060, 0.112, 0.124, 0.120, 0.122, 0.098, 0.030], 0.52, TONE[k % 3], f"lg{a}", n=13, skew=0.35 if k % 2 else -0.35)
-            lock([on(a + 12, 40, 1.10), fall(a + 12, 0.255, 1.32), fall(a + 12, 0.262, 1.17), fall(a + 12, 0.240, 1.02)], [0.09, 0.10, 0.095, 0.04], 0.35, "CabeloB", f"lg{a}", n=8, start=0.3)   # camada de baixo fecha as frestas
+        def part(e, k=1.10): e = math.radians(e); return HC + Vector((PX * (1 - 0.5 * smooth(1.2, 2.0, e)), math.cos(e) * HR.y * k, math.sin(e) * HR.z * k))   # a risca, da testa (40) ao redemoinho (115)
+        # costas: 7 mechas largas que saem do redemoinho e descem inteiras, em onda; comprimento desigual, pontas soltas
+        for k in (3, 1, 5, 0, 6, 2, 4):
+            a = 108 + 24 * k; ln = (0.985, 0.935, 0.965, 0.915, 0.955, 0.925, 0.975)[k]; tw = (7, -6, 8, -7, 6, -8, -6)[k]; up = 0.034 * (k % 2)
+            lock([part(100 + 4 * (3 - abs(k - 3)), 1.04 + up), on(lerp(180, a, 0.85), 64, 1.165 + up), on(a - tw * 0.6, 30, 1.255 + up), fall(a + tw * 0.5, 0.300 + up, 1.355), fall(a - tw, 0.322 + up, 1.235), fall(a + tw * 0.5, 0.276 + up, 1.105), fall(a + tw * 1.3, 0.300 + up * 0.5, ln)],
+                 [0.026, 0.088, 0.126, 0.126, 0.126, 0.100, 0.022], 0.40 if k % 2 else 0.30, TONE[k % 3], f"lg{a}", n=15, skew=0.3 if k % 2 else -0.3, joints=(0.42, 0.62, 0.82),
+                 forks=((0.62, 0.46, 0.50, 0.012, 0.016), (-0.58, 0.42, 0.58, -0.030, 0.022)))
+            lock([on(a + 12, 40, 1.10), fall(a + 12, 0.258, 1.32), fall(a + 12, 0.266, 1.17), fall(a + 12, 0.242, 1.02)], [0.10, 0.115, 0.110, 0.040], 0.30, "CabeloB", f"lg{a}", n=9)   # camada de baixo fecha as frestas
         # lados: massa ondulada por cima do ombro
         for sx in (-1, 1):
             m = "m" if sx < 0 else ""
-            lock([on(sx * 40 - 5, 82, 1.10), on(sx * 90, 52, 1.19), on(sx * 101, 18, 1.27), fall(sx * 104, 0.312, 1.31), fall(sx * 95, 0.338, 1.21), fall(sx * 101, 0.285, 1.09), fall(sx * 92, 0.325, 0.985 if sx > 0 else 1.005)],
-                 [0.055, 0.100, 0.110, 0.104, 0.106, 0.084, 0.026], 0.52, "CabeloC" if sx > 0 else "Cabelo", f"lf{m}1100", n=13, skew=sx * 0.35)
-        lock([on(28, 80, 1.12), on(66, 50, 1.21), on(80, 18, 1.25), fall(82, 0.284, 1.31), fall(74, 0.302, 1.20), fall(84, 0.262, 1.09), fall(72, 0.290, 1.025)],
-             [0.046, 0.084, 0.082, 0.070, 0.070, 0.056, 0.018], 0.55, "Cabelo", "lf184", n=13, skew=0.35)           # lado da franja: na frente da orelha
-        lock([on(-34, 78, 1.13), on(-76, 52, 1.20), on(-100, 24, 1.23), fall(-116, 0.285, 1.33), fall(-112, 0.305, 1.23), fall(-104, 0.272, 1.12), fall(-110, 0.300, 1.045)],
-             [0.050, 0.100, 0.100, 0.086, 0.080, 0.062, 0.018], 0.52, "CabeloC", "lfm184", n=13, skew=-0.35)        # lado da presilha: desce atras da orelha
+            lock([part(84, 1.06), on(sx * 88, 58, 1.195), on(sx * 98, 24, 1.29), fall(sx * 104, 0.324, 1.32), fall(sx * 96, 0.340, 1.21), fall(sx * 102, 0.312, 1.09), fall(sx * 93, 0.328, 0.985 if sx > 0 else 1.005)],
+                 [0.050, 0.104, 0.116, 0.110, 0.110, 0.090, 0.028], 0.46, "CabeloC" if sx > 0 else "Cabelo", f"lf{m}1100", n=15, skew=sx * 0.3, joints=(0.42, 0.62, 0.82), forks=((sx * 0.60, 0.46, 0.50, 0.010, 0.020), (sx * -0.55, 0.40, 0.60, -0.028, 0.014)))
+        lock([part(68, 1.06), on(60, 54, 1.19), on(73, 20, 1.23), fall(75, 0.276, 1.31), fall(70, 0.290, 1.20), fall(77, 0.268, 1.09), fall(67, 0.290, 1.020)],
+             [0.044, 0.084, 0.086, 0.074, 0.074, 0.060, 0.022], 0.50, "Cabelo", "lf184", n=14, skew=0.3, joints=(0.44, 0.64, 0.83), forks=((-0.40, 0.44, 0.60, -0.022, 0.012),))           # lado da franja: na frente da orelha
+        lock([part(66, 1.06), on(-74, 54, 1.20), on(-99, 25, 1.235), fall(-112, 0.276, 1.33), fall(-108, 0.292, 1.23), fall(-101, 0.270, 1.12), fall(-106, 0.296, 1.040)],
+             [0.046, 0.098, 0.102, 0.088, 0.082, 0.066, 0.022], 0.46, "CabeloC", "lfm184", n=14, skew=-0.3, joints=(0.44, 0.64, 0.83), forks=((0.50, 0.46, 0.60, -0.020, 0.012),))        # lado da presilha: desce atras da orelha
+        lock([on(-50, 62, 1.06), on(-66, 36, 1.12), on(-80, 14, 1.12), on(-92, -4, 1.08)], [0.050, 0.074, 0.062, 0.020], 0.34, "CabeloB", None, n=9)   # fecha a tempora entre a franja e a orelha
         # franja: abre em V na risca. Lado direito dela varre a testa e escapa pra fora; o gomo 2 cai diferente (identidade)
-        lock([fr(PX, 1.660, 1.10), fr(0.045, 1.622, 1.17), fr(0.125, 1.555, 1.20), fr(0.200, 1.470, 1.22), Vector((0.292, 0.105, 1.385))], [0.030, 0.074, 0.084, 0.064, 0.010], 0.46, "CabeloC", "franja0", skew=0.4, start=0.45)
-        lock([fr(PX, 1.625, 1.08), fr(0.020, 1.580, 1.14), fr(0.078, 1.515, 1.17), fr(0.132, 1.445, 1.18), fr(0.186, 1.388, 1.22)], [0.022, 0.052, 0.060, 0.046, 0.008], 0.44, "Cabelo", "franja1", skew=0.4, start=0.45)
-        lock([fr(PX, 1.605, 1.06), fr(-0.004, 1.562, 1.11), fr(0.030, 1.508, 1.125), fr(0.052, 1.458, 1.13)], [0.014, 0.032, 0.034, 0.007], 0.42, "CabeloB", "franja2", skew=0.4, start=0.45)
-        lock([fr(PX - 0.004, 1.650, 1.10), fr(-0.090, 1.608, 1.15), fr(-0.150, 1.535, 1.165), fr(-0.196, 1.445, 1.165), fr(-0.226, 1.375, 1.16)], [0.026, 0.056, 0.062, 0.052, 0.018], 0.44, "Cabelo", "franja3", skew=-0.4, start=0.45)
-        lock([fr(PX - 0.002, 1.612, 1.065), fr(-0.074, 1.565, 1.095), fr(-0.128, 1.492, 1.10), fr(-0.170, 1.412, 1.10), fr(-0.196, 1.356, 1.10)], [0.014, 0.032, 0.035, 0.028, 0.008], 0.42, "CabeloB", None, skew=-0.4)
-        # topo: blocos largos da risca pra tras dao o volume do cocuruto
-        top0 = fr(PX, 1.665, 1.09)
-        for a, tn in ((-70, "CabeloC"), (-122, "CabeloB"), (165, "CabeloC"), (108, "CabeloB"), (58, "Cabelo")):
-            lock([top0, on(a * 0.85, 76, 1.165), on(a, 50, 1.215), on(a, 24, 1.20)], [0.034, 0.100, 0.112, 0.050], 0.36, tn, None, n=7, skew=0.3 if a > 0 else -0.3)
+        FJ = (0.45, 0.68)
+        lock([part(62, 1.05), fr(0.045, 1.622, 1.17), fr(0.125, 1.555, 1.20), fr(0.200, 1.470, 1.22), Vector((0.296, 0.105, 1.380))], [0.030, 0.076, 0.086, 0.064, 0.008], 0.44, "CabeloC", "franja0", n=13, skew=0.35, joints=FJ, forks=((-0.50, 0.42, 0.42, -0.030, 0.006),))
+        lock([part(56, 1.04), fr(0.020, 1.580, 1.14), fr(0.078, 1.515, 1.17), fr(0.132, 1.445, 1.18), fr(0.186, 1.388, 1.22)], [0.024, 0.054, 0.062, 0.046, 0.007], 0.42, "Cabelo", "franja1", n=12, skew=0.35, joints=FJ)
+        lock([fr(PX, 1.605, 1.05), fr(-0.004, 1.562, 1.11), fr(0.030, 1.508, 1.125), fr(0.052, 1.458, 1.13)], [0.014, 0.032, 0.034, 0.005], 0.42, "CabeloB", "franja2", skew=0.4, joints=FJ)
+        lock([part(60, 1.045), fr(-0.090, 1.608, 1.15), fr(-0.150, 1.535, 1.165), fr(-0.196, 1.445, 1.165), fr(-0.228, 1.372, 1.16)], [0.026, 0.058, 0.064, 0.052, 0.010], 0.42, "Cabelo", "franja3", n=12, skew=-0.35, joints=FJ, forks=((0.50, 0.42, 0.42, -0.026, 0.004),))
+        lock([fr(PX - 0.002, 1.612, 1.05), fr(-0.074, 1.565, 1.095), fr(-0.128, 1.492, 1.10), fr(-0.170, 1.412, 1.10), fr(-0.196, 1.356, 1.10)], [0.014, 0.032, 0.035, 0.028, 0.006], 0.42, "CabeloB", None, skew=-0.4)
         # presilha de flor amarela, so do lado esquerdo dela
         fc = on(-64, 17, 1.31); fo = (fc - HC).normalized(); fu = fo.cross(Vector((0, 0, 1))).normalized(); fv = fu.cross(fo)
         R = Matrix((fu, fv, fo)).transposed()

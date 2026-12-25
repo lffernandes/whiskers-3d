@@ -36,6 +36,8 @@ namespace Whiskers
         [Range(0f, 1f)] public float air = 1f;
         [Tooltip("Mecha mais curta que isso (m) sente menos o tranco: franja nao vira chicote (0 = todas iguais).")]
         public float fullLength;
+        [Tooltip("Quanto a mecha pende para o chao quando a cabeca se inclina: 0 = inclina junto, 1 = sempre a prumo. A de tras apoia nas costas e nao pende.")]
+        [Range(0f, 1f)] public float hang;
         [Tooltip("Meia espessura da mecha contra a caixa de transporte.")]
         public float thickness = 0.02f;
 
@@ -46,7 +48,7 @@ namespace Whiskers
             public Transform bone;
             public Quaternion restLocal;
             public Vector3 localTipRest;
-            public float length, stiff, maxAngle, windK;
+            public float length, stiff, maxAngle, windK, hang;
             public Vector3 rel, relPrev;                       // ponta em relacao a raiz da mecha (eixos do mundo), nos dois ultimos passos
             public Vector3 root, rest, tickRoot, tickMove;     // raiz e repouso no quadro passado; raiz e deslocamento no ultimo passo
             public float inertia;
@@ -58,7 +60,7 @@ namespace Whiskers
         readonly List<Node> nodes = new();
         readonly List<Collider> colliders = new();
         float acc;
-        Vector3 lastRoot;
+        Vector3 lastRoot, headUp;   // headUp: o alto da cabeca em pe, no espaco dela
         CatBody body;
         Carrier box;
 
@@ -81,6 +83,7 @@ namespace Whiskers
             }
             else if (head != null && headRadius > 0f) colliders.Add(new Collider { bone = head, radius = headRadius });
 
+            if (head != null) headUp = head.InverseTransformDirection(Vector3.up);
             var fwd = (transform.parent != null ? transform.parent : transform).forward;   // arte pode estar girada 180 (AttachAnimator)
             foreach (var t in GetComponentsInChildren<Transform>())
             {
@@ -91,7 +94,7 @@ namespace Whiskers
                 else if (t.parent != null && t.parent.name.StartsWith(bonePrefix)) tipLocal = t.InverseTransformPoint(t.position + (t.position - t.parent.position) * 0.8f);
                 else continue;
                 int depth = int.TryParse(t.name.Substring(t.name.LastIndexOf('_') + 1), out var d) ? d - 1 : 0;
-                float k = Mathf.Clamp01(depth / 1.5f);   // 0 raiz, ~1 ponta (cabelo: 2 ossos, rabo: 4)
+                float k = Mathf.Clamp01(depth / 1.5f);   // 0 raiz, ~1 ponta (franja: 2 ossos, cabelo: 3, rabo: 4)
                 float front = head != null ? Mathf.Clamp01(Vector3.Dot(t.position - head.position, fwd) / 0.15f) : 0f;   // mecha do rosto
                 var n = new Node
                 {
@@ -105,6 +108,13 @@ namespace Whiskers
                 n.minDist = new float[colliders.Count];
                 for (int c = 0; c < colliders.Count; c++)
                     n.minDist[c] = Mathf.Min(colliders[c].radius, Vector3.Distance(tipWorld, colliders[c].bone.position) * 0.97f);
+                if (hang > 0f && head != null && t.IsChildOf(head))   // cada osso da mecha leva a sua parte: ela verga em curva
+                {
+                    int links = 1;
+                    for (var p = t.parent; p != null && p.name.StartsWith(bonePrefix); p = p.parent) links++;
+                    for (var c = t; c.childCount > 0 && c.GetChild(0).name.StartsWith(bonePrefix); c = c.GetChild(0)) links++;
+                    n.hang = hang / links * Mathf.Clamp01(1f + Vector3.Dot(t.position - head.position, fwd) / 0.2f);
+                }
                 nodes.Add(n);
             }
             lastRoot = transform.position;
@@ -118,12 +128,20 @@ namespace Whiskers
             n.tickMove = Vector3.zero;
         }
 
+        // Osso na pose de repouso: preso na cabeca, menos o que a inclinacao dela solta (hang).
+        void Rest(Node n)
+        {
+            if (followAnimation) return;
+            n.bone.localRotation = n.restLocal;
+            if (n.hang > 0f) n.bone.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(head.TransformDirection(headUp), Vector3.up), n.hang) * n.bone.rotation;
+        }
+
         // Teleporte, troca de cena, dormir: volta pra pose sem chicote no primeiro frame.
         public void ResetPose()
         {
             foreach (var n in nodes)
             {
-                if (!followAnimation) n.bone.localRotation = n.restLocal;
+                Rest(n);
                 Settle(n);
             }
             acc = 0f;
@@ -147,7 +165,7 @@ namespace Whiskers
             foreach (var n in nodes)
             {
                 if (n.length < 1e-4f) continue;
-                if (!followAnimation) n.bone.localRotation = n.restLocal;
+                Rest(n);
                 var root = n.bone.position;
                 var rest = n.bone.TransformPoint(n.localTipRest) - root;
                 var restDir = rest / n.length;
