@@ -370,6 +370,7 @@ namespace Whiskers.EditorTools
         static Vector3 Rim(float a)
         {
             float wob = 1f + 0.05f * Mathf.Sin(3f * a + 1f) + 0.035f * Mathf.Sin(5f * a + 2f) + 0.025f * Mathf.Sin(8f * a);
+            if (RX == IslandRX) { float d = Mathf.DeltaAngle(a * Mathf.Rad2Deg, 210f) / 13f; wob += 0.085f * Mathf.Exp(-d * d); }   // praia mais larga atras da casa da Izzy: da pra dar a volta nela
             return IslandCenter + new Vector3(Mathf.Cos(a) * RX, 0f, Mathf.Sin(a) * RZ) * wob;
         }
 

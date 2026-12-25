@@ -129,7 +129,8 @@ namespace Whiskers.EditorTools
             foreach (float s in new[] { -1f, 1f }) { Seat(root, m + new Vector3(s * 1.75f, 0.05f, 0.1f), s * -14f); FlowerBarrel(root, m + new Vector3(s * 2.35f, 0.05f, 1.45f), s < 0f ? 1 : 3); }
 
             // praia do leste, ao lado do pier: fogueira com troncos e a canoa virada
-            var side = Vector3.Cross(Vector3.up, pierDir).normalized; var fire = pierStart - pierDir * 3.2f + Vector3.forward * 7.5f; At(fire.x, fire.z, 2.6f);
+            var side = Vector3.Cross(Vector3.up, pierDir).normalized; var fire = pierStart - pierDir * 4.9f + Vector3.forward * 7.5f;   // o tronco de fora fica acima da linha da onda
+            At(fire.x, fire.z, 2.6f);
             Thing(root, "Fogueira", fire, 20f, B(0f, 0.2f, 0f, 1f, 0.4f, 1f), B(0f, 0.17f, -1.35f, 1.5f, 0.34f, 0.34f), B(-1.3f, 0.17f, 0.35f, 0.6f, 0.34f, 1.2f), B(1.3f, 0.17f, 0.3f, 0.6f, 0.34f, 1.2f));
             var boat = pierStart - pierDir * 2.2f - Vector3.forward * 5.5f; At(boat.x, boat.z, 2.4f);
             Thing(root, "Canoa", boat, 24f, B(0f, 0.35f, 0f, 1.2f, 0.7f, 3.4f));

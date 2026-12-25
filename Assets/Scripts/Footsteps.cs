@@ -12,7 +12,7 @@ namespace Whiskers
 
         [Range(0f, 1f)] public float volume = 1f;
         [Tooltip("Volume de cada piso: Pedra, Grama, Madeira, Areia.")]
-        public float[] loudness = { 0.45f, 0.85f, 0.4f, 0.75f };
+        public float[] loudness = { 0.45f, 0.7f, 0.4f, 0.75f };
         public ParticleSystem dust, sand, grains;
         [Tooltip("Altura (m) acima do pe parado que conta como pe no ar.")]
         public float liftThreshold = 0.025f;
