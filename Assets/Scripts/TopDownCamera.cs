@@ -126,7 +126,7 @@ namespace Whiskers
         // Casa com interior abre (Interior.Peek) e so a parede do fundo fica translucida; construcao fechada, arvore, moita e poste ficam translucidos.
         // Chao, mar e horizonte ficam de fora pelo tamanho.
         // shortcut: lista fixa feita no Start; objeto criado depois nao entra (recolher quando houver mapa dinamico)
-        sealed class Occluder { public Renderer r; public HouseShell house; public SeeThrough group; public float see; }
+        sealed class Occluder { public Renderer r; public Renderer[] whole; public HouseShell house; public SeeThrough group; public float see; }
         readonly List<Occluder> occluders = new();
         public Shader veilShader;   // ligado na cena: achado so pelo nome, ficaria fora do jogo gerado
 
@@ -135,13 +135,14 @@ namespace Whiskers
             SeeThrough.VeilShader = veilShader;
             foreach (var h in FindObjectsByType<HouseShell>(FindObjectsInactive.Exclude))
                 occluders.Add(new Occluder { house = h, group = h.Interior == null ? new SeeThrough(h.Body()) : null });   // aberta: as paredes do fundo, depois do Start do Interior
+            foreach (var w in FindObjectsByType<FadesWhole>(FindObjectsSortMode.None)) { var all = w.GetComponentsInChildren<Renderer>(); occluders.Add(new Occluder { whole = all, group = new SeeThrough(all) }); }
             foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude))
             {
                 var b = r.bounds;
                 if (r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue;   // so sombra, nao tapa nada
                 if (b.size.y < 1.6f || b.size.x > 25f || b.size.z > 25f) continue;
                 if (System.Array.TrueForAll(r.sharedMaterials, m => m == null || m.shader.name != "Whiskers/Toon")) continue;
-                if (r.GetComponentInParent<HouseShell>() != null || r.GetComponentInParent<Izzy>() != null) continue;
+                if (r.GetComponentInParent<FadesWhole>() != null || r.GetComponentInParent<HouseShell>() != null || r.GetComponentInParent<Izzy>() != null) continue;
                 if (r.GetComponentInParent<Ferry>() != null) continue;   // casco translucido mostrava a agua dentro do barco
                 if (r.GetComponentInParent<HouseCat>() != null || r.GetComponentInParent<StreetCat>() != null) continue;
                 occluders.Add(new Occluder { r = r, group = new SeeThrough(new Renderer[] { r }) });
@@ -153,6 +154,13 @@ namespace Whiskers
         {
             o.see = see;
             o.group?.Set(Ease.InOut(see));
+        }
+
+        static bool Crosses(Renderer r, Ray ray, float len)
+        {
+            var b = r.bounds;
+            b.Expand(new Vector3(0.6f, 0f, 0.6f));   // um pouco de folga: o corpo inteiro dela, nao so o raio
+            return b.IntersectRay(ray, out float d) && d < len;
         }
 
         void UpdateOcclusion(float dt)
@@ -170,12 +178,19 @@ namespace Whiskers
                     var room = o.house.Interior;
                     if (room != null) { room.Peek = hides; o.group ??= new SeeThrough(room.BackWalls, true); }
                 }
+                else if (o.whole != null)
+                {
+                    hides = false;
+                    foreach (float up in new[] { 0.35f, 0.95f, 1.55f })   // perna, peito, cabeca: a tabua pode tapar so o rosto
+                    {
+                        var to = feet + Vector3.up * up - eye;
+                        foreach (var r in o.whole) hides |= r != null && Crosses(r, new Ray(eye, to), to.magnitude - 0.3f);
+                    }
+                }
                 else
                 {
                     if (o.r == null || !o.r.enabled) continue;
-                    var b = o.r.bounds;
-                    b.Expand(new Vector3(0.6f, 0f, 0.6f));   // um pouco de folga: o corpo inteiro dela, nao so o raio
-                    hides = b.IntersectRay(ray, out float d) && d < len;
+                    hides = Crosses(o.r, ray, len);
                 }
                 SetSee(o, Mathf.MoveTowards(o.see, hides ? treeSee : 0f, dt * (o.house != null && o.house.Interior != null ? o.house.Interior.fadeSpeed * treeSee : treeSpeed)));   // parede do fundo no compasso do telhado
             }

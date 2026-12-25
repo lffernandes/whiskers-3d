@@ -108,7 +108,7 @@ namespace Whiskers.EditorTools
         // As que vao pro fundo ficam em cima e as que vem pra camera embaixo: uma nao tapa a outra.
         static void Boards(Transform post, params (string word, string color, Vector3 at)[] places)
         {
-            var font = AssetDatabase.LoadAssetAtPath<Font>("Assets/UI/Fonts/Fredoka.ttf"); float y = 2.75f;   // a de baixo passa por cima da cabeca da Izzy
+            var font = AssetDatabase.LoadAssetAtPath<Font>("Assets/UI/Fonts/Fredoka.ttf"); float y = 2.75f; post.gameObject.AddComponent<FadesWhole>();   // a de baixo passa por cima da cabeca da Izzy
             foreach (var (word, color, at) in places.OrderByDescending(p => (p.at - post.position).normalized.z))
             {
                 var d = at - post.position; float side = d.x < 0f ? -1f : 1f, slant = Mathf.Clamp(Mathf.Atan2(d.z, Mathf.Abs(d.x)) * Mathf.Rad2Deg, -SignSlant, SignSlant);
