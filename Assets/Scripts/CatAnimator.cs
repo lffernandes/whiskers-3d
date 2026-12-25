@@ -67,10 +67,10 @@ namespace Whiskers
                 anim.SetInteger("Action", 0);
                 actionResetAt = 0f;
             }
-            if (!quiet && !moving && stillFor > 3.5f && Time.time >= nextActionAt &&
-                (cat == null || cat.CurrentState == StreetCat.State.Idle) && pose != 3)
+            if (!quiet && !moving && stillFor > 3.5f && Time.time >= nextActionAt && Pose == 1 &&
+                (cat == null || cat.CurrentState == StreetCat.State.Idle))
             {
-                PlayAction(Random.Range(1, 4)); // higiene, brincadeira de pata ou miado
+                PlayAction(Random.Range(1, 4)); // higiene, brincadeira de pata ou miado: os tres clipes sao sentados
                 nextActionAt = Time.time + Random.Range(9f, 17f);
             }
             anim.SetFloat("Speed", speed, 0.1f, dt);
@@ -110,7 +110,7 @@ namespace Whiskers
 
         public void PlayAction(int action)
         {
-            if (anim == null || action < 1 || action > 4) return;
+            if (anim == null || action < 1 || action > 5) return;
             anim.SetInteger("Action", action);
             if (action == 3) voice.Idle(); else if (action == 1) Sound.Play("lambe", 0.2f, this, gap: 3f);
             actionResetAt = Time.time + 0.25f;   // so dispara: o clipe toca ate o fim e nao repete

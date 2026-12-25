@@ -232,6 +232,25 @@ namespace Whiskers
             Pose(-1);
             Voice("trinado", 0.6f);
             for (float t = 0f; t < 0.35f; t += Time.deltaTime) { bowl.transform.localScale = Vector3.one * (1f - t / 0.35f); yield return null; }
+            if (food.id == "catnip") yield return Frolic();
+        }
+
+        // Catnip: deita, rola de costas duas vezes e fica ronronando.
+        IEnumerator Frolic()
+        {
+            Pose(2);
+            Say("*rola de alegria*", 3f);
+            Purr(9f);
+            yield return new WaitForSeconds(0.7f);
+            for (int k = 0; k < 2 && Poser != null; k++)
+            {
+                Poser.PlayAction(5);
+                Hearts(2);
+                yield return new WaitForSeconds(0.4f);   // o clipe entra
+                while (Poser.Busy) yield return null;
+            }
+            yield return new WaitForSeconds(1.2f);
+            Pose(-1);
         }
 
         bool heard;

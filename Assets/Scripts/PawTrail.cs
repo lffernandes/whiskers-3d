@@ -98,7 +98,7 @@ namespace Whiskers
 
         void Clear() { if (route.Count == 0) return; route.Clear(); along.Clear(); mesh.Clear(); Prints = 0; }
 
-        static readonly NavMeshPath path = new();
+        static NavMeshPath path;   // criado no uso: como campo, o Unity recusa e o componente inteiro morre
         /// <summary>Caminho a pe inteiro entre dois pontos, ja arredondado; falso = nao existe.</summary>
         public static bool Walkable(Vector3 from, Vector3 to, List<Vector3> into)
         {
@@ -106,6 +106,7 @@ namespace Whiskers
             var filter = new NavMeshQueryFilter { agentTypeID = 0, areaMask = NavMesh.AllAreas };
             for (int i = 0; i < 32; i++) filter.SetAreaCost(i, i == Atlas.Street ? 1f : 2.2f);
             if (!NavMesh.SamplePosition(from, out var a, 1.2f, filter) || !NavMesh.SamplePosition(to, out var b, 1.2f, filter)) return false;
+            path ??= new();
             if (!NavMesh.CalculatePath(a.position, b.position, filter, path) || path.status != NavMeshPathStatus.PathComplete) return false;
             var c = path.corners;
             // quina vira curva curta; o corte e menor que a folga da malha ate as paredes

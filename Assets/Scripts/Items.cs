@@ -54,7 +54,7 @@ namespace Whiskers
             new Item { id = "graminha_milho", name = "Graminha de milho", icon = "graminha_milho", kind = ItemKind.Consumivel, trust = 15f, food = true, prop = "Comida_graminha",
                        description = "Milho germinado, de folha larga e doce. Um petisco fresco para gato mordiscar." },
             new Item { id = "catnip", name = "Catnip", icon = "catnip", kind = ItemKind.Consumivel, trust = 20f, food = true, prop = "Comida_catnip",
-                       description = "Erva-do-gato fresca, colhida no canteiro. O cheiro chama os gatos de longe." },
+                       description = "Erva-do-gato fresca, colhida no canteiro. Os gatos comem um pouco e rolam de alegria." },
             new Item { id = "semente_trigo", name = "Semente de trigo", icon = "semente_trigo", kind = ItemKind.Consumivel, price = 3, seed = true,
                        description = "Vira graminha de trigo. Plante num canteiro dos gatos, na praça ou em casa, e regue todo dia." },
             new Item { id = "semente_aveia", name = "Semente de aveia", icon = "semente_aveia", kind = ItemKind.Consumivel, price = 3, seed = true,

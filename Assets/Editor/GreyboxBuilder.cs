@@ -318,7 +318,6 @@ namespace Whiskers.EditorTools
         {
             var body = cat.AddComponent<CatBody>();
             body.girth = Girth(cat.transform, "hips", "spine", "chest");
-            body.headGirth = Girth(cat.transform, "head", "Fur_cheek.L_1", "Fur_cheek.L_2", "Fur_cheek.R_1", "Fur_cheek.R_2");
         }
 
         // Meia largura da malha nesses ossos: o Rei e bem mais largo que a Mel.

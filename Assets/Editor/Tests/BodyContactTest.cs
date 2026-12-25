@@ -18,7 +18,20 @@ namespace Whiskers.Tests
             {
                 var skin = go.GetComponentInChildren<SkinnedMeshRenderer>();
                 var clips = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__")).ToArray();
-                Assert.AreEqual(19, clips.Length);
+                Assert.AreEqual(20, clips.Length);
+                var limbs = go.GetComponentsInChildren<Transform>().Where(t => t.name.Contains("_upper.") || t.name.Contains("_lower.") || t.name.Contains("_paw.")).ToArray();
+                Assert.AreEqual(12, limbs.Length);
+                foreach (var clip in clips)   // perna nenhuma da meia volta de um quadro pro outro
+                {
+                    Quaternion[] before = null;
+                    for (int f = 0; f <= Mathf.RoundToInt(clip.length * 30f); f++)
+                    {
+                        clip.SampleAnimation(go, f / 30f);
+                        for (int b = 0; before != null && b < limbs.Length; b++)
+                            Assert.Less(Quaternion.Angle(before[b], limbs[b].localRotation), 100f, $"{clip.name} quadro {f} {limbs[b].name}");
+                        before = limbs.Select(t => t.localRotation).ToArray();
+                    }
+                }
                 foreach (var clip in clips)
                     for (int k = 0; k < 4; k++)
                     {

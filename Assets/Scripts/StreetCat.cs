@@ -121,6 +121,7 @@ namespace Whiskers
 
         void TickIdle(float dt, float dist)
         {
+            body.Coast(curiousApproachSpeed);   // vinha andando e a Izzy se afastou: freia
             // Escoa devagar: recompensa voltar com paciencia em vez de zerar.
             Trust = Mathf.Max(0f, Trust - trustDecayPerSec * dt);
             if (dist <= detectionRadius) { CurrentState = State.Alert; Say("!", 1f); Partner.Voice(temperament == Temperament.Curious ? "trinado" : null, 0.45f); }

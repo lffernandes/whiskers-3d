@@ -20,22 +20,14 @@ namespace Whiskers
         static readonly (string bone, float radius)[] Parts =
         {
             ("front_paw.L", 0.028f), ("front_paw.R", 0.028f), ("back_paw.L", 0.028f), ("back_paw.R", 0.028f),
-            ("hips", 0f), ("spine", 0f), ("chest", 0f),   // tronco usa girth ao rolar; em pe o clipe ja respeita o chao
+            ("hips", 0f), ("spine", 0f), ("chest", 0f),   // o clipe ja respeita o chao
             ("neck", 0.07f), ("head", 0.05f),
         };
 
-        // Cabeca e orelhas so encostam no chao quando ele rola: ponto a partir do osso (eixos do modelo) e raio.
-        static readonly (string bone, Vector3 offset, float radius)[] HeadParts =
-        {
-            ("head", new Vector3(0f, 0.075f, 0.01f), 0.175f),
-            ("ear.L", new Vector3(-0.07f, 0.05f, -0.03f), 0.04f), ("ear.R", new Vector3(0.07f, 0.05f, -0.03f), 0.04f),
-        };
+        static readonly Vector3 HeadMiddle = new(0f, 0.075f, 0.01f);   // a partir do osso da cabeca (eixos do modelo)
 
         [Tooltip("Meia largura do tronco (m), medida na malha pelo GreyboxBuilder.")]
         public float girth = 0.11f;
-        [Tooltip("Meia largura da cabeca com as mechas (m), medida na malha pelo GreyboxBuilder.")]
-        public float headGirth = 0.16f;
-        float rolled;   // 0 em pe, 1 de lado ou de barriga pra cima
 
         static readonly Collider[] hits = new Collider[16];
 
@@ -58,8 +50,9 @@ namespace Whiskers
         StreetCat street;
         CatPartner partner;
         Transform model;
-        Transform[] bones, headBones;
-        Vector3[] headPoints;
+        Transform[] bones;
+        Transform skull;
+        Vector3 skullPoint;
         Quaternion headAxes;   // do osso da cabeca pros eixos do modelo
         Vector3 modelPos;
         Quaternion modelRot;
@@ -89,17 +82,14 @@ namespace Whiskers
             if (model == null) return;
             skin = model.GetComponentInChildren<SkinnedMeshRenderer>();
             bones = new Transform[Parts.Length];
-            headBones = new Transform[HeadParts.Length];
-            headPoints = new Vector3[HeadParts.Length];
             foreach (var t in model.GetComponentsInChildren<Transform>())
             {
                 int i = System.Array.FindIndex(Parts, p => p.bone == t.name);
                 if (i >= 0) bones[i] = t;
-                int h = System.Array.FindIndex(HeadParts, p => p.bone == t.name);
-                if (h < 0) continue;
-                headBones[h] = t;
-                if (h == 0) headAxes = Quaternion.Inverse(t.rotation) * model.rotation;
-                headPoints[h] = t.InverseTransformPoint(t.position + model.rotation * HeadParts[h].offset);
+                if (t.name != "head") continue;
+                skull = t;
+                headAxes = Quaternion.Inverse(t.rotation) * model.rotation;
+                skullPoint = t.InverseTransformPoint(t.position + model.rotation * HeadMiddle);
             }
             GroundY = transform.position.y;
         }
@@ -132,10 +122,10 @@ namespace Whiskers
         /// <summary>Superficie da cabeca, no meio: 0 = topo, positivo vai pra testa, negativo pra nuca (graus).</summary>
         public (Vector3 at, Vector3 normal) Fur(float angle)
         {
-            var n = headBones[0].rotation * headAxes * Quaternion.Euler(angle, 0f, 0f) * Vector3.up;
-            return (headBones[0].TransformPoint(headPoints[0]) + n * Skull, n);
+            var n = skull.rotation * headAxes * Quaternion.Euler(angle, 0f, 0f) * Vector3.up;
+            return (skull.TransformPoint(skullPoint) + n * Skull, n);
         }
-        public Vector3 Muzzle => headBones[0].TransformPoint(headPoints[0]) + transform.forward * 0.15f - Vector3.up * 0.055f;
+        public Vector3 Muzzle => skull.TransformPoint(skullPoint) + transform.forward * 0.15f - Vector3.up * 0.055f;
         public Transform FrontLeg => bones[0] != null ? bones[0].parent : null;
 
         public void IgnoreCollision(Collider other, bool on) { Physics.IgnoreCollision(Shape, other, on); Physics.IgnoreCollision(wall, other, on); }
@@ -237,6 +227,7 @@ namespace Whiskers
             return Mathf.Max(0f, hit.distance - (Nose - Feeler));
         }
 
+        Vector3 shove;
         void Separate()
         {
             int n = Physics.OverlapBoxNonAlloc(transform.TransformPoint(wall.center), wall.size / 2f, hits, transform.rotation, ~0, QueryTriggerInteraction.Ignore);
@@ -256,7 +247,11 @@ namespace Whiskers
                 var push = dir.normalized * depth;
                 if (alive) soft += push; else solid += push;
             }
-            transform.position += solid + Vector3.ClampMagnitude(soft, yieldSpeed * Time.deltaTime);
+            float dt = Mathf.Max(Time.deltaTime, 1e-4f);
+            // cede aos poucos: o empurrao nao comeca nem acaba num quadro so. Fundo mesmo (nasceu dentro de algo) sai na hora.
+            bool deep = solid.sqrMagnitude > 0.09f;
+            shove = Vector3.MoveTowards(shove, Vector3.ClampMagnitude(soft / dt, yieldSpeed) + (deep ? Vector3.zero : Vector3.ClampMagnitude(solid / dt, 1.2f)), 6f * dt);
+            transform.position += shove * dt + (deep ? solid : Vector3.zero);
         }
 
         bool Ground(Vector3 p, out float y)
@@ -295,21 +290,8 @@ namespace Whiskers
             model.GetLocalPositionAndRotation(out modelPos, out modelRot);
             adjusted = true;
             if (Mathf.Abs(pitch) > 0.1f) model.RotateAround(transform.position, transform.right, pitch);
-            float roll = Mathf.DeltaAngle(0f, modelRot.eulerAngles.z);
-            rolled = Mathf.InverseLerp(10f, 45f, Mathf.Abs(roll));
-            // fora da tela o Animator nao reescreve os ossos: girar de novo acumularia
-            bool drawn = skin == null || skin.isVisible;
-            if (drawn && rolled <= 0f) TurnHead();
-            if (drawn && rolled > 0f && headBones[0] != null)
-            {
-                // De barriga pra cima a cabeca (maior que o corpo) fica de lado no chao e o peito sobe com ela.
-                headBones[0].RotateAround(headBones[0].position, model.forward, -roll * 0.5f * rolled);
-                float dy = HeadSink() - BodySink();
-                float reach = Vector3.Dot(headBones[0].position - bones[4].position, transform.forward);
-                if (dy > 0f && reach > 0.1f) model.RotateAround(bones[4].position, transform.right, -Mathf.Atan2(dy, reach) * Mathf.Rad2Deg);
-            }
+            if (skin == null || skin.isVisible) TurnHead();   // fora da tela o Animator nao reescreve os ossos: girar de novo acumularia
             float lift = Mathf.Max(0f, BodySink());
-            if (rolled > 0f) lift = Mathf.Max(lift, HeadSink());
             model.position += Vector3.up * lift;
         }
 
@@ -340,15 +322,7 @@ namespace Whiskers
         {
             float sink = float.MinValue;
             for (int i = 0; i < bones.Length; i++)
-                if (bones[i] != null) sink = Mathf.Max(sink, Sink(bones[i].position, i is >= 4 and <= 6 ? Mathf.Lerp(0.06f, girth * 0.95f, rolled) : Parts[i].radius));
-            return sink;
-        }
-
-        float HeadSink()
-        {
-            float sink = float.MinValue;
-            for (int i = 0; i < headBones.Length; i++)
-                if (headBones[i] != null) sink = Mathf.Max(sink, Sink(headBones[i].TransformPoint(headPoints[i]), i == 0 ? headGirth : HeadParts[i].radius));
+                if (bones[i] != null) sink = Mathf.Max(sink, Sink(bones[i].position, i is >= 4 and <= 6 ? 0.06f : Parts[i].radius));
             return sink;
         }
 

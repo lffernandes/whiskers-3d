@@ -25,6 +25,8 @@ Quatro canteiros de três vagas, todos com regador próprio: `praca_leste` e `pr
 | Milho | 3 | 1 graminha de milho |
 | Catnip | 4 | 1 catnip |
 
+Depois de comer catnip, o gato rola de barriga para cima e deita ronronando (`CatPartner.Frolic`).
+
 Preços das sementes e confiança que cada produto dá ficam em `Items.cs`.
 
 ## Arte
