@@ -190,7 +190,7 @@ namespace Whiskers.Tests
                     Assert.IsTrue(s.options.All(o => o.level is >= 0 and <= 3), $"{s.id}: a casa so conta ate 3 gatos");
                     if (s.source == null) continue;
                     Assert.Less(Far(s.source.GetColor("_BaseColor"), s.options[0].color), 0.005f, $"{s.id}: a opcao do comeco e a cor da cena");
-                    Assert.IsTrue(s.root.GetComponentsInChildren<Renderer>(true).Any(r => r.sharedMaterial == s.source), $"{s.id}: ninguem usa o material");
+                    Assert.IsTrue(s.root.GetComponentsInChildren<Renderer>(true).Any(r => r.sharedMaterials.Contains(s.source)), $"{s.id}: ninguem usa o material");
                 }
                 Decor.Option[] O(string id) => decor.surfaces.First(s => s.id == id).options;
                 foreach (var (wall, floor, rug) in new[] { ("sala_parede", "sala_piso", "sala_tapete"), ("quarto_parede", "quarto_piso", "quarto_tapete") })

@@ -32,16 +32,16 @@ namespace Whiskers.EditorTools
                 Opt("Tijolinho", 1, "#F1D6D0", "Tijolo", 0.45f, 0.6f), Opt("Tábuas", 2, "#EFE4D0", "Madeira", 0.5f, 0.6f), Opt("Azul calmo", 3, "#B9CFE0", "Reboco", 0.5f, 0.45f));
             Surface("terreo", "sala_piso", "Piso", house, "FloorTerreo", Opt("Madeira mel", 0, "#BF8C5C", "Assoalho", 0.5f, 0.8f), Opt("Madeira clara", 0, "#D1B992", "Assoalho", 0.5f, 0.8f),
                 Opt("Cerâmica", 1, "#B47C68", "Ceramica", 0.55f, 0.7f), Opt("Madeira café", 2, "#93684C", "Assoalho", 0.5f, 0.8f), Opt("Ladrilho verde", 3, "#7FA897", "Ceramica", 0.55f, 0.7f));
-            Surface("terreo", "sala_tapete", "Tapete da sala", house, "TapeteSala", Opt("Terracota", 0, "#C05A43"), Opt("Verde folha", 0, "#5F9468"), Opt("Lilás", 1, "#B48FB5"), Opt("Azul mar", 2, "#7FA6C9"));
-            Surface("terreo", "sala_sofa", "Sofá", house, "SofaCasa", Opt("Azul", 0, "#7FA6C9"), Opt("Rosa", 0, "#DE9AA6"), Opt("Verde", 1, "#8FB08A"), Opt("Mostarda", 2, "#DDA544"));
+            Surface("terreo", "sala_tapete", "Tapete da sala", house, "TapeteSala", Opt("Terracota", 0, "#C05A43", "Tecido", 1.4f, 0.7f), Opt("Verde folha", 0, "#5F9468", "Tecido", 1.4f, 0.7f), Opt("Lilás", 1, "#B48FB5", "Tecido", 1.4f, 0.7f), Opt("Azul mar", 2, "#7FA6C9", "Tecido", 1.4f, 0.7f));
+            Surface("terreo", "sala_sofa", "Sofá", house, "SofaCasa", Opt("Azul", 0, "#7FA6C9", "Tecido", 1.4f, 0.7f), Opt("Rosa", 0, "#DE9AA6", "Tecido", 1.4f, 0.7f), Opt("Verde", 1, "#8FB08A", "Tecido", 1.4f, 0.7f), Opt("Mostarda", 2, "#DDA544", "Tecido", 1.4f, 0.7f));
             var down = house.Find("Terreo");
             Surface("terreo", "sala_quadro", "Quadro", null, null, Opt("Paisagem", 0, "#6A9FD4", thing: Picture(down, 0)), Opt("Farol", 0, "#F2C89B", thing: Picture(down, 1)), Opt("Gatinho", 1, "#B9A3D6", thing: Picture(down, 2)));
 
             Surface("quarto", "quarto_parede", "Paredes", house, "ParedeQuarto", Opt("Rosa claro", 0, "#E9D3DA", "Reboco", 0.5f, 0.45f), Opt("Creme", 0, "#F3E4C6", "Reboco", 0.5f, 0.45f),
                 Opt("Lavanda", 1, "#D3C6E4", "Reboco", 0.5f, 0.45f), Opt("Tábuas", 2, "#EFE3D3", "Madeira", 0.5f, 0.6f), Opt("Verde água", 3, "#C2DEDA", "Reboco", 0.5f, 0.45f));
             Surface("quarto", "quarto_piso", "Piso", house, "FloorQuarto", Opt("Madeira clara", 0, "#D1B992", "Assoalho", 0.5f, 0.8f), Opt("Madeira mel", 0, "#BC8656", "Assoalho", 0.5f, 0.8f), Opt("Madeira café", 2, "#93684C", "Assoalho", 0.5f, 0.8f));
-            Surface("quarto", "quarto_colcha", "Colcha", house, "ColchaIzzy", Opt("Rosa antigo", 0, "#C9788A"), Opt("Azul", 0, "#7FA6C9"), Opt("Verde", 1, "#8FB08A"), Opt("Lilás", 2, "#A98BC0"));
-            Surface("quarto", "quarto_tapete", "Tapete", house, "TapeteQuarto", Opt("Lilás", 0, "#B48FB5"), Opt("Menta", 0, "#9CC7B4"), Opt("Terracota", 1, "#C05A43"));
+            Surface("quarto", "quarto_colcha", "Colcha", house, "ColchaIzzy", Opt("Rosa antigo", 0, "#C9788A", "Tecido", 1.4f, 0.7f), Opt("Azul", 0, "#7FA6C9", "Tecido", 1.4f, 0.7f), Opt("Verde", 1, "#8FB08A", "Tecido", 1.4f, 0.7f), Opt("Lilás", 2, "#A98BC0", "Tecido", 1.4f, 0.7f));
+            Surface("quarto", "quarto_tapete", "Tapete", house, "TapeteQuarto", Opt("Lilás", 0, "#B48FB5", "Tecido", 1.4f, 0.7f), Opt("Menta", 0, "#9CC7B4", "Tecido", 1.4f, 0.7f), Opt("Terracota", 1, "#C05A43", "Tecido", 1.4f, 0.7f));
 
             var praca = GameObject.Find("Praca").transform;
             Surface("praca", "praca_piso", "Piso", praca, "Caminho", Opt("Pedra clara", 0, "#D9C6A5", "Caminho", 0.6f, 0.9f), Opt("Pedra rosada", 0, "#DDB9A6", "Caminho", 0.6f, 0.9f),

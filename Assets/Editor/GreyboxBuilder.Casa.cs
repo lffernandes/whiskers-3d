@@ -125,7 +125,7 @@ namespace Whiskers.EditorTools
         {
             foreach (var c in level.GetComponentsInChildren<Collider>())
             {
-                if (c is not BoxCollider and not CapsuleCollider and not MeshCollider || c.name.StartsWith("Laje") || c.name is "Escada" or "Rampa" or "Guarda-corpo" or "Morador") continue;
+                if (c.GetComponent<MeshFilter>() == null || c is not BoxCollider and not CapsuleCollider and not MeshCollider || c.name.StartsWith("Laje") || c.name is "Escada" or "Rampa" or "Guarda-corpo" or "Morador") continue;
                 float high = (c.bounds.max.y - level.position.y) / IzzyScale - floor;
                 if (high > 1f) continue;
                 var t = c.transform;
@@ -255,52 +255,35 @@ namespace Whiskers.EditorTools
         static void Downstairs(Transform p)
         {
             const float f = Ground2;
-            var pau = Mat("CasaMadeira", "#A9714B"); var claro = Mat("CasaMadeiraClara", "#C99B6D"); var branco = Mat("Caixilho", "#F4EEE2");
+            var branco = Mat("Caixilho", "#F4EEE2");
             var ferro = Mat("Pole", "#4A4550");
 
             // ---------- sala ----------
-            Cyl(p, "Tapete", Mat("TapeteSala", "#C05A43"), new Vector3(-1.35f, f + 0.012f, -0.75f), new Vector3(2.1f, 0.012f, 2.1f));
-            Cyl(p, "Tapete borda", branco, new Vector3(-1.35f, f + 0.006f, -0.75f), new Vector3(2.26f, 0.008f, 2.26f));
-            var sofa = Mat("SofaCasa", "#7FA6C9");
-            Part(p, "Sofa", sofa, new Vector3(-1.8f, f + 0.2f, -1.85f), new Vector3(1.7f, 0.32f, 0.72f));
-            Part(p, "Sofa encosto", sofa, new Vector3(-1.8f, f + 0.46f, -2.14f), new Vector3(1.7f, 0.5f, 0.2f), false);
-            foreach (float s in new[] { -1f, 1f })
-            {
-                Part(p, "Sofa braco", sofa, new Vector3(-1.8f + s * 0.8f, f + 0.32f, -1.86f), new Vector3(0.17f, 0.36f, 0.74f), false);
-                Part(p, "Sofa almofada", sofa, new Vector3(-1.8f + s * 0.36f, f + 0.4f, -1.8f), new Vector3(0.68f, 0.12f, 0.58f), false);
-            }
-            Tilt(Part(p, "Almofada", Mat("AlmofadaMostarda", "#EEA324"), new Vector3(-2.3f, f + 0.6f, -1.88f), new Vector3(0.36f, 0.34f, 0.12f), false), -18f, 12f, 8f);
-            Tilt(Part(p, "Almofada", Mat("AlmofadaVinho", "#C9463D"), new Vector3(-1.35f, f + 0.6f, -1.88f), new Vector3(0.34f, 0.32f, 0.12f), false), -18f, -14f, -6f);
-            Cyl(p, "Mesa de centro", claro, new Vector3(-1.35f, f + 0.27f, -0.7f), new Vector3(0.75f, 0.03f, 0.75f), true);
-            Cyl(p, "Mesa de centro pe", pau, new Vector3(-1.35f, f + 0.13f, -0.7f), new Vector3(0.16f, 0.13f, 0.16f));
-            Cyl(p, "Caneca", Mat("CanecaCasa", "#C9463D"), new Vector3(-1.52f, f + 0.35f, -0.62f), new Vector3(0.09f, 0.05f, 0.09f));
-            Part(p, "Livro", Mat("LivroAzul", "#6A9FD4"), new Vector3(-1.2f, f + 0.325f, -0.78f), new Vector3(0.26f, 0.05f, 0.19f), false);
+            Movel(p, "TapeteSala", new Vector3(-1.35f, f, -0.75f));
+            Movel(p, "SofaIzzy", new Vector3(-1.8f, f, -1.85f), 0f, new Vector2(1.72f, 0.74f));
+            Movel(p, "MesaCentro", new Vector3(-1.35f, f, -0.7f), 0f, new Vector2(0.66f, 0.66f));
+            Abajur(p, "AbajurMesa", new Vector3(-1.47f, f + 0.3f, -0.53f), 0.35f, 1.3f);   // de pe, deste lado, tapava a Izzy
+            Movel(p, "Passadeira", new Vector3(0.35f, f, 1.7f));
 
             // mesa do notebook, encostada na parede do norte: a tela olha pra camera
-            Part(p, "Mesa do notebook", claro, new Vector3(2.42f, f + 0.52f, -1.35f), new Vector3(0.66f, 0.06f, 1.35f));
-            foreach (float sx in new[] { -0.27f, 0.27f }) foreach (float sz in new[] { -0.6f, 0.6f })
-                Part(p, "Perna", pau, new Vector3(2.42f + sx, f + 0.25f, -1.35f + sz), new Vector3(0.06f, 0.5f, 0.06f), false);
+            Movel(p, "MesaNotebook", new Vector3(2.42f, f, -1.35f), -90f, new Vector2(1.35f, 0.66f));
             var note = Child(p, "Notebook"); note.localPosition = new Vector3(2.36f, f + 0.55f, -1.3f); note.localRotation = Quaternion.Euler(0f, 90f, 0f);
             Part(note, "Base", ferro, new Vector3(0f, 0.012f, 0f), new Vector3(0.46f, 0.024f, 0.3f), false);
             Part(note, "Teclas", Mat("TeclasCasa", "#CFC7BD"), new Vector3(0f, 0.027f, 0.02f), new Vector3(0.4f, 0.008f, 0.16f), false);
             Tilt(Part(note, "Tampa", ferro, new Vector3(0f, 0.17f, 0.19f), new Vector3(0.46f, 0.32f, 0.02f), false), 14f, 0f, 0f);
             Tilt(Part(note, "Tela do notebook", MatUnlit("TelaNotebook", "#BFE3E8"), new Vector3(0f, 0.17f, 0.176f), new Vector3(0.42f, 0.28f, 0.006f), false), 14f, 0f, 0f);
-            Cyl(p, "Banquinho", Mat("SofaCasa", "#7FA6C9"), new Vector3(1.72f, f + 0.34f, -1.95f), new Vector3(0.42f, 0.05f, 0.42f), true);
-            Cyl(p, "Banquinho pe", pau, new Vector3(1.72f, f + 0.15f, -1.95f), new Vector3(0.1f, 0.15f, 0.1f));
-            Lamp(p, new Vector3(2.5f, f + 0.55f, -1.85f), 0.3f);
+            Movel(p, "BanquinhoSala", new Vector3(1.72f, f, -1.95f), 0f, new Vector2(0.37f, 0.37f));
+            Abajur(p, "AbajurMesa", new Vector3(2.52f, f + 0.55f, -1.85f), 0.35f);
             Plant(p, new Vector3(2.6f, f, -0.46f), 0.62f, true);
 
             Place<DecorStation>(p, "Melhorias da casa", new Vector3(1.75f, f, -1.25f), 0.95f);
 
-            // estante de livros ao lado da porta
-            Part(p, "Estante", pau, new Vector3(1.35f, f + 0.75f, -2.12f), new Vector3(0.5f, 1.5f, 0.32f));   // longe do pe da escada
-            for (int i = 0; i < 15; i++)
-                Part(p, "Livro", Mat("LivroCasa" + i % 5, livros[i % 5]), new Vector3(1.17f + i % 5 * 0.09f, f + 0.42f + i / 5 * 0.42f, -1.95f), new Vector3(0.075f, 0.24f + i * 7 % 3 * 0.03f, 0.05f), false);
+            Movel(p, "EstanteLivros", new Vector3(1.35f, f, -2.12f), 0f, new Vector2(0.52f, 0.34f));   // longe do pe da escada
 
             // ---------- canto dos gatos: bacia de banho, prateleira de curativos, caminha, potes ----------
             Cyl(p, "Tapete dos gatos", Mat("TapeteGatos", "#A8D1C8"), new Vector3(-2.0f, f + 0.01f, 1.95f), new Vector3(1.5f, 0.01f, 1.9f));
             var bacia = Child(p, "Bacia"); bacia.localPosition = new Vector3(-2.25f, f, 1.6f);
-            Cyl(bacia, "Bacia", Mat("BaciaCasa", "#EFE6D6"), new Vector3(0f, 0.15f, 0f), new Vector3(0.78f, 0.15f, 0.78f), true);
+            Movel(bacia, "Bacia", Vector3.zero, 0f, new Vector2(0.72f, 0.72f));
             Cyl(bacia, "Agua da bacia", Mat("AguaBacia", "#8FD0E8"), new Vector3(0f, 0.285f, 0f), new Vector3(0.68f, 0.02f, 0.68f));
             foreach (var (bx, bz, s) in new[] { (-0.16f, 0.1f, 0.17f), (0.02f, 0.18f, 0.13f), (-0.2f, -0.06f, 0.12f), (0.17f, -0.14f, 0.1f) }) Ball(bacia, "Espuma", branco, new Vector3(bx, 0.32f, bz), s);
             Ball(bacia, "Esponja", Mat("AlmofadaMostarda", "#EEA324"), new Vector3(0.3f, 0.33f, 0.16f), 0.11f);
@@ -308,54 +291,25 @@ namespace Whiskers.EditorTools
             canto.tub = Child(p, "Gato no banho"); canto.tub.localPosition = new Vector3(-2.08f, f + 0.12f, 1.6f);
             canto.floor = Child(p, "Gato no curativo"); canto.floor.localPosition = new Vector3(-0.75f, f, 1.9f);
             canto.foam = bacia.Cast<Transform>().Where(x => x.name == "Espuma").ToArray();
-            Part(p, "Armario dos curativos", branco, new Vector3(-2.6f, f + 0.4f, 2.5f), new Vector3(0.38f, 0.8f, 0.6f));
-            var cruz = Mat("CruzCasa", "#C9463D");
-            Part(p, "Cruz", cruz, new Vector3(-2.4f, f + 0.52f, 2.5f), new Vector3(0.02f, 0.2f, 0.07f), false);
-            Part(p, "Cruz", cruz, new Vector3(-2.4f, f + 0.52f, 2.5f), new Vector3(0.02f, 0.07f, 0.2f), false);
-            Part(p, "Toalha", Mat("ToalhaCasa", "#E3B5C4"), new Vector3(-2.6f, f + 0.84f, 2.42f), new Vector3(0.28f, 0.08f, 0.26f), false);
-            Part(p, "Toalha", Mat("ToalhaCasa2", "#A9C4CC"), new Vector3(-2.6f, f + 0.91f, 2.43f), new Vector3(0.26f, 0.07f, 0.24f), false);
-            Cyl(p, "Caminha", Mat("CaminhaCasa", "#C9746A"), new Vector3(-1.55f, f + 0.06f, 2.55f), new Vector3(0.66f, 0.06f, 0.66f));
-            Cyl(p, "Caminha miolo", branco, new Vector3(-1.55f, f + 0.1f, 2.55f), new Vector3(0.46f, 0.03f, 0.46f));
-            foreach (float dz in new[] { 0f, 0.27f }) Cyl(p, "Pote", Mat("Racao", "#6A9FD4"), new Vector3(-2.7f, f + 0.04f, 3.0f + dz), new Vector3(0.2f, 0.04f, 0.2f));
+            Movel(p, "ArmarioGatos", new Vector3(-2.58f, f, 2.5f), 90f, new Vector2(0.6f, 0.4f));
+            Movel(p, "CaminhaGato", new Vector3(-1.55f, f, 2.55f));
+            Movel(p, "PotesGato", new Vector3(-2.6f, f, 3.16f), 90f);
+            Movel(p, "ArranhadorCasa", new Vector3(-2.5f, f, 0.62f), 90f, new Vector2(0.42f, 0.42f));
 
             // ---------- cozinha: bancada nos fundos, fogao, pia, geladeira e a mesa ----------
-            var armario = Mat("ArmarioCozinha", "#8FB3A6"); var tampo = Mat("TampoCozinha", "#EDE3D2");
-            Part(p, "Bancada", armario, new Vector3(-1.45f, f + 0.33f, 4.8f), new Vector3(2.6f, 0.66f, 0.56f));
-            Part(p, "Tampo", tampo, new Vector3(-1.45f, f + 0.69f, 4.78f), new Vector3(2.66f, 0.06f, 0.64f), false);
-            for (int i = 0; i < 5; i++) Part(p, "Porta de armario", tampo, new Vector3(-2.5f + i * 0.52f, f + 0.36f, 4.51f), new Vector3(0.46f, 0.5f, 0.02f), false);
-            Part(p, "Pia", Mat("MetalClaro", "#B9BDC2"), new Vector3(-2.1f, f + 0.725f, 4.78f), new Vector3(0.6f, 0.02f, 0.42f), false);
-            Part(p, "Torneira", ferro, new Vector3(-2.1f, f + 0.85f, 5.0f), new Vector3(0.04f, 0.26f, 0.04f), false);
-            Part(p, "Torneira", ferro, new Vector3(-2.1f, f + 0.97f, 4.92f), new Vector3(0.04f, 0.04f, 0.18f), false);
-            Part(p, "Fogao", ferro, new Vector3(-0.75f, f + 0.725f, 4.78f), new Vector3(0.62f, 0.03f, 0.5f), false);
-            foreach (float bx in new[] { -0.15f, 0.15f }) foreach (float bz in new[] { -0.11f, 0.11f })
-                Cyl(p, "Boca", Mat("BocaFogao", "#2F2B33"), new Vector3(-0.75f + bx, f + 0.75f, 4.78f + bz), new Vector3(0.18f, 0.01f, 0.18f));
-            Cyl(p, "Chaleira", Mat("CanecaCasa", "#C9463D"), new Vector3(-0.9f, f + 0.85f, 4.89f), new Vector3(0.2f, 0.09f, 0.2f));
-            Part(p, "Geladeira", Mat("GeladeiraCasa", "#F2D3A2"), new Vector3(0.28f, f + 0.75f, 4.78f), new Vector3(0.66f, 1.5f, 0.6f));
-            Part(p, "Puxador", ferro, new Vector3(0.05f, f + 0.95f, 4.46f), new Vector3(0.03f, 0.3f, 0.04f), false);
-            Part(p, "Emenda", ferro, new Vector3(0.28f, f + 0.62f, 4.476f), new Vector3(0.64f, 0.015f, 0.01f), false);
-            Part(p, "Prateleira", pau, new Vector3(-1.5f, 1.55f, 4.97f), new Vector3(1.9f, 0.05f, 0.24f), false);
-            for (int i = 0; i < 6; i++) Cyl(p, "Pote de mantimento", Mat("Produto" + i % 5, ProductHex[i % 5]), new Vector3(-2.3f + i * 0.32f, 1.66f, 4.97f), new Vector3(0.16f, 0.09f, 0.16f));
-            Cyl(p, "Mesa da cozinha", claro, new Vector3(-1.75f, f + 0.52f, 3.6f), new Vector3(0.85f, 0.03f, 0.85f), true);
-            Cyl(p, "Mesa pe", pau, new Vector3(-1.75f, f + 0.25f, 3.6f), new Vector3(0.14f, 0.25f, 0.14f), true);
+            Movel(p, "Cozinha", new Vector3(-1.45f, f, 4.79f), 180f, new Vector2(2.62f, 0.6f));
+            Movel(p, "GeladeiraIzzy", new Vector3(0.28f, f, 4.79f), 180f, new Vector2(0.66f, 0.6f));
+            Movel(p, "PrateleiraCozinha", new Vector3(-1.5f, 1.6f, 4.96f), 180f);
+            Movel(p, "MesaCozinha", new Vector3(-1.75f, f, 3.6f), 180f, new Vector2(0.75f, 0.75f));
             Cyl(p, "Vasinho", Mat("Vaso", "#B5654A"), new Vector3(-1.75f, f + 0.6f, 3.6f), new Vector3(0.14f, 0.06f, 0.14f));
             Flowers(p, new Vector3(-1.75f, f + 0.64f, 3.6f), new Vector2(0.05f, 0.05f), 4, 77, 0, 1, 0.14f);
-            foreach (float x in new[] { -2.4f, -1.1f })
-            {
-                Cyl(p, "Banco da cozinha", Mat("AlmofadaMostarda", "#EEA324"), new Vector3(x, f + 0.32f, 3.55f), new Vector3(0.36f, 0.035f, 0.36f), true);
-                Cyl(p, "Banco pe", pau, new Vector3(x, f + 0.15f, 3.55f), new Vector3(0.09f, 0.15f, 0.09f));
-            }
+            foreach (float x in new[] { -2.4f, -1.1f }) Movel(p, "BancoCozinha", new Vector3(x, f, 3.55f), 0f, new Vector2(0.32f, 0.32f));
 
             // ---------- bau embaixo da parte alta da escada ----------
             var bau = Child(p, "Bau"); bau.localPosition = new Vector3(2.15f, f, 2.85f); bau.localRotation = Quaternion.Euler(0f, 90f, 0f);   // a frente do bau olha pra sala
-            Part(bau, "Caixa", pau, new Vector3(0f, 0.2f, 0f), new Vector3(0.9f, 0.4f, 0.55f));
+            Movel(bau, "BauCaixa", Vector3.zero, 180f, new Vector2(0.92f, 0.57f));
             var tampa = Child(bau, "Tampa"); tampa.localPosition = new Vector3(0f, 0.4f, 0.27f);
-            Part(tampa, "Tampa", claro, new Vector3(0f, 0.07f, -0.27f), new Vector3(0.94f, 0.14f, 0.59f), false);
-            foreach (float bx in new[] { -0.32f, 0.32f })
-            {
-                Part(bau, "Cinta", ferro, new Vector3(bx, 0.2f, -0.28f), new Vector3(0.07f, 0.4f, 0.02f), false);
-                Part(tampa, "Cinta", ferro, new Vector3(bx, 0.075f, -0.27f), new Vector3(0.075f, 0.15f, 0.61f), false);
-            }
-            Part(tampa, "Fecho", Mat("Beacon", "#F2C74D"), new Vector3(0f, 0.0f, -0.575f), new Vector3(0.13f, 0.14f, 0.03f), false);
+            Movel(tampa, "BauTampa", Vector3.zero, 180f);
             Place<Chest>(p, "Abrir bau", new Vector3(1.45f, f, 2.85f), 0.9f).lid = tampa;
 
             // ---------- estacao do morador: mesa em L no fundo norte ----------
@@ -370,7 +324,7 @@ namespace Whiskers.EditorTools
             var mouse = Part(p, "Mouse", Mat("TeclasCasa", "#CFC7BD"), new Vector3(2.03f, top + 0.018f, 4.485f), new Vector3(0.07f, 0.035f, 0.11f), false);
             Part(p, "Gabinete", ferro, new Vector3(2.62f, f + 0.25f, 4.2f), new Vector3(0.26f, 0.5f, 0.5f));
             Part(p, "Luz do gabinete", MatUnlit("LuzGabinete", "#8FE0C8"), new Vector3(2.62f, f + 0.25f, 3.945f), new Vector3(0.05f, 0.34f, 0.01f), false);
-            Cyl(p, "Caneca", Mat("AlmofadaMostarda", "#EEA324"), new Vector3(1.1f, top + 0.05f, 4.62f), new Vector3(0.09f, 0.05f, 0.09f));
+            Movel(p, "EstacaoItens", new Vector3(1.82f, top, 4.75f), 180f);
             const float cx = 1.78f, cz = 4.27f;
             Cyl(p, "Cadeira", Mat("CadeiraCasa", "#5B6470"), new Vector3(cx, f + 0.215f, cz), new Vector3(0.46f, 0.04f, 0.46f), true);
             Cyl(p, "Cadeira pe", ferro, new Vector3(cx, f + 0.1f, cz), new Vector3(0.07f, 0.09f, 0.07f));
@@ -381,8 +335,8 @@ namespace Whiskers.EditorTools
             PointLight(p, "Luz dos monitores", "#9CC8E8", new Vector3(1.8f, 1.1f, 4.4f), 0.7f, 1.8f);
 
             // luz de fundo quente, uma por metade da casa
-            PointLight(p, "Luz da sala", "#FFC98A", new Vector3(-0.4f, 2.15f, -0.6f), 1.1f, 5f);
-            PointLight(p, "Luz da cozinha", "#FFD7A0", new Vector3(-0.6f, 2.15f, 3.3f), 1.1f, 5f);
+            PointLight(p, "Luz da sala", "#FFC98A", new Vector3(-0.4f, 2.15f, -0.6f), 1.3f, 5f);
+            PointLight(p, "Luz da cozinha", "#FFD7A0", new Vector3(-0.9f, 2.15f, 3.3f), 1.6f, 5f);
         }
 
         // Monitor: a tela tem material proprio (Dweller anima).
@@ -421,21 +375,13 @@ namespace Whiskers.EditorTools
         static void Upstairs(Transform p)
         {
             const float f = Floor2;
-            var pau = Mat("CasaMadeira", "#A9714B"); var claro = Mat("CasaMadeiraClara", "#C99B6D"); var branco = Mat("Caixilho", "#F4EEE2");
-            var colcha = Mat("ColchaIzzy", "#C9788A"); var lencol = Mat("Lencol", "#EDE3D2");
-            Cyl(p, "Tapete do quarto", Mat("TapeteQuarto", "#B48FB5"), new Vector3(-0.35f, f + 0.012f, 2.3f), new Vector3(2.0f, 0.012f, 2.0f));
-            Cyl(p, "Tapete borda", branco, new Vector3(-0.35f, f + 0.006f, 2.3f), new Vector3(2.16f, 0.008f, 2.16f));
+            var branco = Mat("Caixilho", "#F4EEE2");
+            Movel(p, "TapeteQuarto", new Vector3(-0.35f, f, 2.3f));
 
             // cama: cabeceira nos fundos, de frente pra quem chega pela escada
-            Part(p, "Cama base", pau, new Vector3(-1.45f, f + 0.16f, 4.02f), new Vector3(1.6f, 0.2f, 2.1f));
-            Part(p, "Colchao", lencol, new Vector3(-1.45f, f + 0.35f, 4.02f), new Vector3(1.5f, 0.2f, 2.0f), false);
-            Part(p, "Coberta", colcha, new Vector3(-1.45f, f + 0.41f, 3.7f), new Vector3(1.56f, 0.16f, 1.42f), false);
-            Part(p, "Coberta dobra", lencol, new Vector3(-1.45f, f + 0.5f, 4.32f), new Vector3(1.57f, 0.05f, 0.24f), false);
-            foreach (float s in new[] { -1f, 1f }) Tilt(Part(p, "Travesseiro", branco, new Vector3(-1.45f + s * 0.36f, f + 0.52f, 4.74f), new Vector3(0.62f, 0.15f, 0.38f), false), -14f, s * 4f, 0f);
-            Part(p, "Cabeceira", pau, new Vector3(-1.45f, f + 0.5f, 5.06f), new Vector3(1.7f, 0.95f, 0.08f), false);
-            Part(p, "Gato de pano", Mat("AlmofadaMostarda", "#EEA324"), new Vector3(-1.95f, f + 0.6f, 4.42f), new Vector3(0.2f, 0.2f, 0.14f), false);
-            Part(p, "Criado-mudo", claro, new Vector3(-0.32f, f + 0.24f, 4.84f), new Vector3(0.46f, 0.48f, 0.42f));
-            Lamp(p, new Vector3(-0.32f, f + 0.48f, 4.86f), 0.26f);
+            Movel(p, "CamaIzzy", new Vector3(-1.45f, f, 4.0f), 180f, new Vector2(1.6f, 2.1f)).name = "Cama base";
+            Movel(p, "CriadoMudo", new Vector3(-0.3f, f, 4.86f), 180f, new Vector2(0.46f, 0.42f));
+            Abajur(p, "AbajurMesa", new Vector3(-0.38f, f + 0.48f, 4.9f), 0.35f);
             // fio vermelho da casa, aqui em varal de fotos em cima da cabeceira
             var fio = Mat("FioVermelho", "#C23A33", painted: false);
             Part(p, "Varal", fio, new Vector3(-1.45f, f + 1.5f, 5.06f), new Vector3(1.9f, 0.025f, 0.02f), false);
@@ -446,26 +392,21 @@ namespace Whiskers.EditorTools
                 Tilt(Part(p, "Foto", Mat("FotoCasa" + i, livros[i]), new Vector3(x, f + 1.37f, 5.04f), new Vector3(0.17f, 0.16f, 0.012f), false), 0f, 0f, i % 2 * 8f - 4f);
             }
 
-            // guarda-roupa e penteadeira (a Izzy e vaidosa, GDD 19.1), na metade da frente
-            Part(p, "Comoda", claro, new Vector3(2.45f, f + 0.42f, -1.2f), new Vector3(0.55f, 0.84f, 1.4f));
-            for (int i = 0; i < 6; i++) Part(p, "Gaveta", branco, new Vector3(2.165f, f + 0.2f + i / 2 * 0.25f, -1.54f + i % 2 * 0.68f), new Vector3(0.02f, 0.21f, 0.62f), false);
-            for (int i = 0; i < 6; i++) Ball(p, "Puxador", pau, new Vector3(2.15f, f + 0.2f + i / 2 * 0.25f, -1.54f + i % 2 * 0.68f), 0.05f);
-            Part(p, "Penteadeira", pau, new Vector3(-2.42f, f + 0.48f, -0.2f), new Vector3(0.55f, 0.06f, 1.2f));
-            foreach (float z in new[] { -0.74f, 0.34f }) Part(p, "Perna", pau, new Vector3(-2.42f, f + 0.23f, z), new Vector3(0.48f, 0.46f, 0.06f), false);
-            Cyl(p, "Banquinho", colcha, new Vector3(-1.85f, f + 0.3f, -0.2f), new Vector3(0.42f, 0.05f, 0.42f), true);
-            Cyl(p, "Banquinho pe", pau, new Vector3(-1.85f, f + 0.13f, -0.2f), new Vector3(0.1f, 0.13f, 0.1f));
-            for (int i = 0; i < 4; i++) Cyl(p, "Vidrinho", Mat("Vidrinho" + i, livros[i]), new Vector3(-2.5f + i % 2 * 0.14f, f + 0.57f, -0.6f + i * 0.17f), new Vector3(0.07f, 0.06f, 0.07f));
-            Cyl(p, "Caminha", Mat("CaminhaCasa", "#C9746A"), new Vector3(0.75f, f + 0.06f, -1.75f), new Vector3(0.7f, 0.06f, 0.7f));
-            Cyl(p, "Caminha miolo", branco, new Vector3(0.75f, f + 0.1f, -1.75f), new Vector3(0.5f, 0.03f, 0.5f));
-            Plant(p, new Vector3(-0.95f, f, -1.95f), 0.9f, true);
+            // comoda e penteadeira (a Izzy e vaidosa, GDD 19.1), na metade da frente
+            Movel(p, "ComodaIzzy", new Vector3(2.48f, f, -1.2f), -90f, new Vector2(1.42f, 0.57f));
+            Movel(p, "Passadeira", new Vector3(1.55f, f, -1.2f));
+            Movel(p, "PenteadeiraIzzy", new Vector3(-2.42f, f, -0.2f), 90f, new Vector2(1.2f, 0.55f));
+            Movel(p, "BanquinhoQuarto", new Vector3(-1.85f, f, -0.2f), 0f, new Vector2(0.37f, 0.37f));
+            Movel(p, "CaminhaGato", new Vector3(0.6f, f, -0.95f));
+            Movel(p, "CestoMantas", new Vector3(-2.5f, f, 2.5f), 0f, new Vector2(0.4f, 0.4f));
+            Plant(p, new Vector3(-1.3f, f, -1.95f), 0.9f, true);
             Plant(p, new Vector3(2.5f, f, 4.85f), 0.7f, true);
             // cantinho de leitura na janela da frente
-            var polt = Mat("PoltronaCasa", "#EEC27A");
-            Part(p, "Poltrona", polt, new Vector3(-0.15f, f + 0.2f, -1.75f), new Vector3(0.75f, 0.32f, 0.7f));
-            Part(p, "Poltrona encosto", polt, new Vector3(-0.15f, f + 0.52f, -2.08f), new Vector3(0.75f, 0.6f, 0.16f), false);
-            foreach (float s in new[] { -1f, 1f }) Part(p, "Poltrona braco", polt, new Vector3(-0.15f + s * 0.36f, f + 0.36f, -1.75f), new Vector3(0.14f, 0.32f, 0.7f), false);
-            Tilt(Part(p, "Almofada", Mat("AlmofadaVinho", "#C9463D"), new Vector3(-0.15f, f + 0.5f, -1.93f), new Vector3(0.34f, 0.32f, 0.12f), false), -16f, 10f, 0f);
-            PointLight(p, "Luz do quarto", "#FFC9A0", new Vector3(-0.2f, f + 1.8f, 1.6f), 1.5f, 6f);
+            Movel(p, "PoltronaIzzy", new Vector3(-0.15f, f, -1.75f), 0f, new Vector2(0.78f, 0.72f));
+            Abajur(p, "AbajurChao", new Vector3(-0.78f, f, -2.02f), 1.3f, 1.4f, new Vector2(0.24f, 0.24f));
+            Movel(p, "PilhaLivros", new Vector3(0.42f, f, -2.08f), 15f);
+            Movel(p, "CestoLas", new Vector3(-0.78f, f, -1.42f), 0f, new Vector2(0.34f, 0.34f));
+            PointLight(p, "Luz do quarto", "#FFC9A0", new Vector3(-0.2f, f + 1.8f, 1.6f), 2f, 6.5f);
         }
 
         static GameObject Ball(Transform p, string name, Material m, Vector3 at, float size)

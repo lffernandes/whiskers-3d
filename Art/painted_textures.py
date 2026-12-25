@@ -568,7 +568,22 @@ def folhagem():
     save("Folhagem", canvas, H, 1.0)
 
 
-ALL = (paralelepipedo, calcada, caminho, tijolo, telha, madeira, reboco, grama, asfalto, deck, patina, areia, folhagem)
+# ---------------------------------------------------------------- pano: fios trancados e lavagem irregular
+def tecido():
+    n = 48
+    fx, fy = X * n, Y * n
+    over = (np.floor(fx) + np.floor(fy)) % 2 == 0                      # quem passa por cima neste ponto
+    warp = np.sqrt(np.clip(1 - ((fx % 1) * 2 - 1) ** 2, 0, 1))
+    weft = np.sqrt(np.clip(1 - ((fy % 1) * 2 - 1) ** 2, 0, 1))
+    height = np.where(over, warp, weft)
+    rng = np.random.default_rng(141)
+    fio = np.where(over, rng.uniform(-1, 1, n)[np.floor(fx).astype(int) % n], rng.uniform(-1, 1, n)[np.floor(fy).astype(int) % n])
+    big = posterize(fbm(4, 3, 142), 5, 0.4)
+    v = 0.44 + height * 0.12 + fio * 0.03 + (big - 0.5) * 0.12
+    save("Tecido", warm(v, (big - 0.5) * 1.2), height, 0.35)
+
+
+ALL = (tecido, paralelepipedo, calcada, caminho, tijolo, telha, madeira, reboco, grama, asfalto, deck, patina, areia, folhagem)
 only = sys.argv[sys.argv.index("--") + 2:]   # opcional: so estas (ex.: caminho asfalto deck)
 for fn in ALL:
     if not only or fn.__name__ in only:

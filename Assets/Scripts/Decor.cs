@@ -43,7 +43,7 @@ namespace Whiskers
                 if (s.source != null)
                 {
                     s.mine = new Material(s.source) { name = s.source.name };   // o nome diz o som do passo (Footsteps)
-                    foreach (var r in s.root.GetComponentsInChildren<Renderer>(true)) if (r.sharedMaterial == s.source) r.sharedMaterial = s.mine;
+                    foreach (var r in s.root.GetComponentsInChildren<Renderer>(true)) if (Array.IndexOf(r.sharedMaterials, s.source) >= 0) r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, m => m == s.source ? s.mine : m);
                 }
                 Apply(s);
             }

@@ -720,6 +720,10 @@ namespace Whiskers.EditorTools
             if (name is "BarraVet" or "BarraMercado") return ("Ceramica", 0.9f, 0.7f);
             if (name is "BarraPet" or "BarraCida" || name.StartsWith("Porta") || name.StartsWith("Veneziana")) return ("Madeira", 0.8f, 0.45f);
             if (name is "Counter" or "Shelf" or "Banco" or "MesaCafe") return ("Madeira", 0.7f, 0.55f);
+            if (name is "IntCarvalho" or "IntMel" or "IntNogal") return ("Madeira", 0.9f, 0.5f);
+            if (name is "IntSalvia" or "IntCreme") return ("Reboco", 1.2f, 0.4f);   // movel pintado a mao
+            if (name.StartsWith("IntPano") || name.StartsWith("Tapete") || name is "SofaCasa" or "ColchaIzzy" or "IntPoltrona") return ("Tecido", 1.4f, 0.7f);
+            if (name is "IntVime" or "IntSisal") return ("Tecido", 2.2f, 1f);
             if (name == "ChamineTijolo") return ("Tijolo", 0.7f, 0.6f);
             if (name == "MeioFio") return ("Caminho", 0.6f, 0.9f);   // mesma pedra do caminho das casas
             if (name is "Caminho" or "Pedra") return ("Caminho", 0.6f, 0.9f);

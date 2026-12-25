@@ -59,3 +59,16 @@ A casa da Izzy segue a mesma regra, com a arandela dela no lugar do lampião. Pr
 - Dá para entrar: de fora a casa é sólida. Se ela tapa a Izzy, abre igual a quando ela entra e mostra os móveis do térreo; só a parede do fundo fica translúcida (`HouseShell` + `TopDownCamera` + `Interior.Peek`).
 - Telhado e paredes do lado da câmera clareiam até sumir, em pouco mais de meio segundo, sem borda nem granulado. Sombra do telhado, luz de dentro, placa e parede do fundo vão no mesmo compasso (`Interior`, `SeeThrough`).
 - Não dá para entrar: a construção inteira fica translúcida (70%), igual a árvore, moita e poste, e deixa ver o chão. `WhiskersVeil` desenha antes só a profundidade: ela vira uma camada única, sem o miolo aparecer. Material usado em construção precisa de um shader com `_See` (Toon, Glow ou Sign).
+
+## Interiores
+
+Móveis e produtos: `Art/interior_build.py` gera `Assets/Art/Interiores`, e `GreyboxBuilder.Interiores.cs` (lojas) e `GreyboxBuilder.Casa.cs` (casa) põem no lugar. A cor vem do nome do material. Antes e depois: `docs/direcao/provas/interiores-antes-depois.jpg`.
+
+- Um ponto de destaque por lugar: bancada de frutas no mercado, estante de brinquedos e torre de gato no pet shop, armário de vidro e mesa de exame no veterinário, sala e canto dos gatos na casa, cama no quarto.
+- O produto fica na parede que olha para a câmera. No pet shop é a do norte: encostada no fundo, a estante aparecia de lado.
+- Nada alto entre a câmera e o chão onde a Izzy anda. Luz de sala é abajur de mesa.
+- O pet shop mostra o que vende. No mercado, só a ração é compra: frutas, pães e latas são decoração.
+- O balcão guarda o ponto de compra. Mudar a posição dele muda o mapa e a distância de uso.
+- Móvel barra na altura da cintura (`Movel`), senão a Izzy sobe nele como degrau.
+- Sofá, colcha e tapetes têm material próprio (`SofaCasa`, `ColchaIzzy`, `TapeteSala`, `TapeteQuarto`), trocado pela personalização. O resto do móvel não muda.
+- Pano usa a textura `Tecido`; madeira usa `Madeira`; móvel pintado usa `Reboco` leve.

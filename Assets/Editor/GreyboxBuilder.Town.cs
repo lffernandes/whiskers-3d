@@ -1018,44 +1018,6 @@ namespace Whiskers.EditorTools
         // Balcao que tambem atende gato no colo.
         static void Care(Shop shop, CareMenu.Place at) { shop.offersCare = true; shop.careAt = at; }
 
-        static void FurnishMercado(Transform p)
-        {
-            Shelf(p, new Vector3(-1.2f, 0f, 2.0f), 2.6f, 1.5f);
-            Shelf(p, new Vector3(1.6f, 0f, 2.0f), 1.8f, 1.5f);
-            Shelf(p, new Vector3(-1.75f, 0f, 0.3f), 1.5f, 1.0f);
-            Sell(Part(p, "Balcao do caixa", Mat("Counter", "#8C5A3C"), new Vector3(1.85f, 0.5f, -0.9f), new Vector3(1.3f, 1f, 0.7f)), "Mercado", "racao");
-            Part(p, "Caixa registradora", Mat("Register", "#5B5F6B"), new Vector3(1.85f, 1.12f, -0.9f), new Vector3(0.45f, 0.25f, 0.35f), false);
-            Part(p, "Cesto de frutas", Mat("Produto0", ProductHex[0]), new Vector3(1.6f, 0.35f, 0.6f), new Vector3(0.9f, 0.7f, 0.9f));
-        }
-
-        static void FurnishPetShop(Transform p)
-        {
-            var sack = Mat("Racao", "#D9B26F");
-            for (int k = 0; k < 3; k++)
-                Part(p, "Saco de racao", sack, new Vector3(-2.2f + k * 0.55f, 0.4f, 2.0f), new Vector3(0.45f, 0.8f, 0.35f));
-            Shelf(p, new Vector3(0.2f, 0f, 2.0f), 1.4f, 1.3f);
-            var sisal = Mat("Sisal", "#C8A27A"); var felt = Mat("Feltro", "#B9A3D6");
-            Part(p, "Arranhador base", felt, new Vector3(1.9f, 0.08f, 1.6f), new Vector3(0.9f, 0.16f, 0.9f));
-            Part(p, "Arranhador poste", sisal, new Vector3(1.9f, 0.8f, 1.6f), new Vector3(0.2f, 1.4f, 0.2f));
-            Part(p, "Arranhador plataforma", felt, new Vector3(1.9f, 1.55f, 1.6f), new Vector3(0.7f, 0.12f, 0.7f), false);
-            Care(Sell(Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.6f), new Vector3(1.3f, 1f, 0.8f)), "Pet Shop", "caixa", "racao", "sache", "semente_trigo", "semente_aveia", "semente_milho", "semente_catnip", "bolinha", "ratinho", "varinha", "curativo"), CareMenu.Place.PetShop);
-            Part(p, "Aquario", Mat("Aquario", "#8FD0E8"), new Vector3(-1.85f, 1.25f, -0.6f), new Vector3(0.9f, 0.5f, 0.45f), false);
-            Part(p, "Potes", Mat("Produto3", ProductHex[3]), new Vector3(1.7f, 0.08f, -0.4f), new Vector3(0.6f, 0.16f, 0.3f), false);
-        }
-
-        static void FurnishVet(Transform p)
-        {
-            var white = Mat("Armario", "#E8EEF0");
-            Part(p, "Mesa de exame", Mat("MesaExame", "#BFD3E0"), new Vector3(1.2f, 0.45f, 0.9f), new Vector3(1.4f, 0.9f, 0.7f));
-            Part(p, "Armario", white, new Vector3(-1.4f, 0.9f, 2.05f), new Vector3(2.2f, 1.8f, 0.45f));
-            Care(Sell(Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.9f), new Vector3(1.3f, 1f, 0.7f)), "Veterinário", "curativo"), CareMenu.Place.Veterinario);
-            Part(p, "Computador", Mat("Register", "#5B5F6B"), new Vector3(-1.85f, 1.2f, -0.8f), new Vector3(0.5f, 0.4f, 0.1f), false);
-            var chair = Mat("CadeiraVet", "#6FA8C9");
-            for (int k = 0; k < 3; k++)
-                Part(p, "Cadeira de espera", chair, new Vector3(2.4f, 0.25f, -1.7f + k * 0.6f), new Vector3(0.5f, 0.5f, 0.5f));
-            Part(p, "Caixa de transporte", Mat("Transporte", "#E3B5C4"), new Vector3(1.2f, 1.05f, 0.9f), new Vector3(0.5f, 0.3f, 0.35f), false);
-        }
-
         static void FurnishCafe(Transform p)
         {
             Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(0.3f, 0.5f, 1.95f), new Vector3(3.6f, 1f, 0.6f));
