@@ -16,6 +16,8 @@ namespace Whiskers
         public static event Action<Period> PeriodChanged;
 
         public Light sun;
+        /// <summary>Claridade do periodo (0,3 de noite a 1 de dia), pra particula sem luz propria nao brilhar no escuro.</summary>
+        public static float Daylight => Instance == null || Instance.sun == null ? 1f : Mathf.Lerp(0.3f, 1f, Mathf.InverseLerp(0.15f, 0.9f, Instance.sun.intensity));
 
         public int Day { get; private set; } = 1;
         public Period Current { get; private set; } = Period.Manha;

@@ -12,6 +12,7 @@ namespace Whiskers
         public float length = 7f, beam = 2f;
         public float heel;               // graus que aderna com o vento (vela)
         public float roll = 2f;
+        public Wake wake;
         public float draft;              // quanto o casco afunda (m)
         public Transform sail;           // gira no mastro conforme o vento
         public static readonly Vector3 Wind = new Vector3(0.45f, 0f, 0.9f).normalized;   // pra onde ele sopra
@@ -21,6 +22,7 @@ namespace Whiskers
 
         void Start()
         {
+            if (wake != null) wake.force = Mathf.Clamp(speed / 2.6f, 0.6f, 1f);
             along = new float[route.Length + 1];
             for (int i = 0; i < route.Length; i++) along[i + 1] = along[i] + Vector3.Distance(route[i], route[(i + 1) % route.Length]);
             var (_, dir) = At(start * along[^1] + Time.time * speed);

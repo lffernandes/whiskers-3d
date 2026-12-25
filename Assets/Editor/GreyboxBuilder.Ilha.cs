@@ -156,7 +156,7 @@ namespace Whiskers.EditorTools
 
             // gramado do nordeste: pomar de quatro macieiras com os caixotes da colheita
             var o = At(10.6f, 28.6f, 4.6f);
-            foreach (var (x, z, k) in new[] { (-2f, -1.9f, 1), (2.1f, -1.6f, 2), (-1.8f, 2.1f, 3), (2f, 2.3f, 4) })
+            foreach (var (x, z, k) in new[] { (-0.9f, -2.6f, 1), (2.4f, -2.2f, 2), (-0.6f, 1.6f, 3) })
             {
                 var p = o + new Vector3(x, 0f, z); var a = Tree(p, trunk, leaf, "Arvore_Redonda", Mat("Leaf", "#8DBF7A")); a.transform.SetParent(root, true); a.transform.localScale *= 0.82f;
                 // maca presa na folhagem de verdade: o ponto mais de fora da copa em cada direcao
@@ -169,7 +169,7 @@ namespace Whiskers.EditorTools
                     var tip = crown.OrderByDescending(v => Vector3.Dot((v - mid).normalized, dir)).Take(12).OrderByDescending(v => (v - mid).sqrMagnitude).First();
                     parts.Add(Ball(fruit, "Maca", Mat("Maca", "#D2473C"), mid + (tip - mid) * 0.8f, 0.14f));
                 }
-                Merge(fruit, parts, false);
+                Merge(fruit, parts, false); fruit.SetParent(a.transform, true);   // some junto se a arvore for retirada
             }
             foreach (var (x, z, turn) in new[] { (0.1f, 0.1f, 12f), (0.75f, -0.35f, -20f) })
             {

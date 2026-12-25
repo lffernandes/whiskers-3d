@@ -29,7 +29,7 @@ namespace Whiskers.EditorTools
             fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; fr.receiveShadows = false;
             foam.transform.SetParent(ship, false);
             spot.ring = fr;
-            spot.wake = Wake(ship, 5.5f, 2f);
+            spot.wake = Trail(ship, 5.5f, 2f);
 
             SeaModel("Barco", boat);
             const float deckY = 0.32f;

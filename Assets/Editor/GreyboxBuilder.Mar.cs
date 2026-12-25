@@ -14,7 +14,7 @@ namespace Whiskers.EditorTools
         {
             ["MarAzul"] = "#3F6FA3", ["MarVinho"] = "#A8483F", ["MarCreme"] = "#F1E8D6", ["MarVerde"] = "#5E9C8C", ["MarOcre"] = "#C98F4A", ["MarMostarda"] = "#E3A92F", ["MarMadeira"] = "#A97B50",
             ["MarEscura"] = "#6E4E38", ["MarVela"] = "#FBF6EC", ["MarVidro"] = "#35566B", ["MarRede"] = "#7FA08C", ["MarBoia"] = "#E8734F", ["MarFerro"] = "#4A4550",
-            ["MarGaivota"] = "#F7F4EC", ["MarAsa"] = "#A9B4BE", ["MarPreto"] = "#2E2C33", ["MarBico"] = "#EBA33C", ["MarGolfinho"] = "#6E8CA3", ["MarBarriga"] = "#DCE6EA", ["MarPeixe"] = "#8FB7C4",
+            ["MarGaivota"] = "#F7F4EC", ["MarAsa"] = "#A9B4BE", ["MarPreto"] = "#2E2C33", ["MarBico"] = "#EBA33C", ["MarGolfinho"] = "#6D9CBE", ["MarBarriga"] = "#DCE6EA", ["MarPeixe"] = "#8FB7C4", ["MarGolfinhoDorso"] = "#46708F",
         };
 
         /// <summary>Modelo de varias pecas com os materiais trocados pelos do jogo (cor pelo nome).</summary>
@@ -33,6 +33,7 @@ namespace Whiskers.EditorTools
                     return t;
                 }).ToArray();
             g.transform.SetParent(parent, false);
+            foreach (var a in g.GetComponentsInChildren<Animator>()) Object.DestroyImmediate(a);   // quem move os ossos sao os scripts
             return g.transform;
         }
         static Transform SeaModel(string name, Transform parent) => Model($"Assets/Art/Mar/{name}.fbx", parent, SeaColors);
@@ -65,18 +66,12 @@ namespace Whiskers.EditorTools
             return m;
         }
 
-        // Faixa deitada atras da proa, com pontos bastante pra acompanhar a onda.
-        static Renderer Wake(Transform boat, float length, float beam)
+        static Wake Trail(Transform boat, float length, float beam)
         {
-            const int along = 14, across = 6;
-            float z0 = length * 0.46f, z1 = -length * 2.4f, half = beam * 1.5f + length * 0.18f;
-            var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
-            for (int i = 0; i <= along; i++)
-                for (int j = 0; j <= across; j++) { float a = i / (float)along, x = j / (float)across * 2f - 1f; v.Add(new Vector3(x * half, 0f, Mathf.Lerp(z0, z1, a))); uv.Add(new Vector2(x, a)); }
-            for (int i = 0; i < along; i++)
-                for (int j = 0; j < across; j++) { int a = i * (across + 1) + j, b = a + across + 1; t.AddRange(new[] { a, a + 1, b, b, a + 1, b + 1 }); }
-            var g = MeshObject("Rastro", WakeMat(), v, t, uv); g.transform.SetParent(boat, false);
-            return g.GetComponent<Renderer>();
+            var g = new GameObject("Rastro"); g.transform.SetParent(boat, false); g.AddComponent<MeshFilter>();
+            var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = WakeMat(); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+            var w = g.AddComponent<Wake>(); w.boat = boat; w.length = length; w.beam = beam;
+            return w;
         }
 
         static Vessel Ship(Transform root, string model, float length, float beam, float speed, float start, float draft, IEnumerable<Vector3> route)
@@ -88,7 +83,7 @@ namespace Whiskers.EditorTools
             var v = b.gameObject.AddComponent<Vessel>();
             v.route = route.ToArray(); v.speed = speed; v.start = start; v.length = length; v.beam = beam; v.draft = draft;
             v.sail = b.GetComponentsInChildren<Transform>().FirstOrDefault(x => x.name == "Vela");
-            Wake(b, length, beam);
+            v.wake = Trail(b, length, beam);
             return v;
         }
 
@@ -108,7 +103,32 @@ namespace Whiskers.EditorTools
             var em = ps.emission; em.enabled = false;
             var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 34f; sh.radius = 0.15f; sh.rotation = new Vector3(-90f, 0f, 0f);
             var so = ps.sizeOverLifetime; so.enabled = true; so.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0f));
-            var pr = sp.GetComponent<ParticleSystemRenderer>(); pr.renderMode = ParticleSystemRenderMode.Mesh; pr.mesh = Resources.GetBuiltinResource<Mesh>("Sphere.fbx"); pr.sharedMaterial = MatUnlit("GotaMar", "#F3FAF7");
+            var pr = sp.GetComponent<ParticleSystemRenderer>(); pr.renderMode = ParticleSystemRenderMode.Mesh; pr.mesh = Resources.GetBuiltinResource<Mesh>("Sphere.fbx"); pr.sharedMaterial = PuffMat("GotaMar", Texture2D.whiteTexture);   // aceita a cor da gota, que escurece de noite
+            return ps;
+        }
+
+        // Anel de onda deitado na agua, que abre e some.
+        static ParticleSystem Rings(Transform root)
+        {
+            const string path = "Assets/Greybox/Meshes/Anel.asset"; var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (tex == null)
+            {
+                const int n = 128; tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "Anel", wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f, a = Mathf.Atan2(v, u), r = Mathf.Sqrt(u * u + v * v) + 0.025f * Mathf.Sin(a * 3f) + 0.015f * Mathf.Sin(a * 7f + 1f);
+                        float line = Mathf.Max(1f - Mathf.Abs(r - 0.84f) / 0.09f, 0.55f * (1f - Mathf.Abs(r - 0.55f) / 0.06f));
+                        tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(line))));
+                    }
+                tex.Apply(true); AssetDatabase.CreateAsset(tex, path);
+            }
+            var g = new GameObject("Aneis"); g.transform.SetParent(root, false); var ps = g.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main; main.playOnAwake = false; main.loop = false; main.startLifetime = new ParticleSystem.MinMaxCurve(1.3f, 1.8f); main.startSpeed = 0f; main.simulationSpace = ParticleSystemSimulationSpace.World; main.maxParticles = 40;
+            var em = ps.emission; em.enabled = false; var sh = ps.shape; sh.enabled = false;
+            var so = ps.sizeOverLifetime; so.enabled = true; so.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.15f, 0f, 2.4f), new Keyframe(1f, 1f, 0.2f, 0f)));
+            var co = ps.colorOverLifetime; co.enabled = true; var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.55f, 0.4f), new GradientAlphaKey(0f, 1f) }); co.color = gr;
+            var pr = g.GetComponent<ParticleSystemRenderer>(); pr.renderMode = ParticleSystemRenderMode.HorizontalBillboard; pr.sharedMaterial = PuffMat("Anel", tex); pr.shadowCastingMode = ShadowCastingMode.Off; pr.receiveShadows = false; pr.maxParticleSize = 5f;
             return ps;
         }
 
@@ -124,32 +144,37 @@ namespace Whiskers.EditorTools
             NightGlow(v.transform, (new Vector3(0f, 5.0f, 0.75f), Vector3.one * 0.22f), (new Vector3(0f, 1.95f, 0.2f), new Vector3(1.4f, 0.5f, 0.03f)), (new Vector3(0f, 1.95f, -1f), new Vector3(1.8f, 0.45f, 1.5f)));
             v = Ship(root, "Balsa", 24f, 6.2f, 4.2f, 0.12f, 0.3f, R((225, -180), (222, 0), (228, 180), (250, 195), (258, 0), (250, -195))); v.roll = 0.6f;
             NightGlow(v.transform, (new Vector3(0f, 2.45f, -1.6f), new Vector3(4.78f, 0.6f, 12.6f)), (new Vector3(0f, 4.4f, -0.4f), new Vector3(3.98f, 0.5f, 8.2f)), (new Vector3(0f, 8.7f, 3f), Vector3.one * 0.3f));
+            // duas gaivotas usam o pier e trocam de mourao; uma so voa. Voltas do pier altas e afastadas: por cima do mastro do barco e longe dos telhados
+            var spots = GameObject.Find("Pier").GetComponentsInChildren<Transform>().Where(x => x.name == "Pouso").ToArray();
+            Wildlife(root, spots, (20f, -6f, 10f, 6.5f, 5f, true), (24f, 7f, 12f, 7.5f, 5.4f, true), (46f, 12f, 19f, 11f, 6f, false));
+        }
+
+        // Golfinhos e gaivotas em frente ao pier do lugar. birds: frente, lado, raio, altura, velocidade, pousa.
+        static void Wildlife(Transform root, Transform[] spots, params (float f, float s, float radius, float h, float speed, bool lands)[] birds)
+        {
+            var side = Vector3.Cross(Vector3.up, pierDir).normalized;
+            Vector3 P(float f, float s) => pierStart + pierDir * f + side * s;
             var ps = Spray(root, "Espirro", 80);   // um so pra todos os saltos
 
-            void Leap(string model, Vector3 c, Vector2 area, float h, float reach, float sec, Vector2 every, int jumps, float follow, float size)
+            Object.FindAnyObjectByType<Sea>().ring = Rings(root);
+
+            // Tres golfinhos: dois juntos e um mais solto. O primeiro puxa.
+            Dolphin first = null;
+            for (int i = 0; i < 3; i++)
             {
-                var g = Child(root, model); g.position = c + Vector3.down * 2f; var body = SeaModel(model, g);
-                var l = g.gameObject.AddComponent<Leaper>();
-                l.center = c; l.area = area; l.across = side; l.height = h; l.reach = reach; l.seconds = sec; l.every = every; l.jumps = jumps; l.follow = follow; l.size = size;
-                l.model = body; l.tail = g.GetComponentsInChildren<Transform>().First(x => x.name == "Rabo"); l.splash = ps;
+                var g = Child(root, "Golfinho"); g.position = P(44f, i * 3f) + Vector3.down * 2f; var body = SeaModel("Golfinho", g); body.localScale *= 1f - i * 0.07f;
+                var d = g.gameObject.AddComponent<Dolphin>(); d.center = P(46f, 0f); d.across = side; d.lead = first; d.splash = ps; if (first == null) first = d;
             }
-            // dois golfinhos em grupo
-            Leap("Golfinho", P(40f, 4f), new Vector2(16f, 5f), 1.7f, 4.6f, 1.35f, new Vector2(12f, 26f), 3, 0f, 2.4f);
-            Leap("Golfinho", P(43f, 4f), new Vector2(16f, 5f), 1.5f, 4.3f, 1.3f, new Vector2(12f, 26f), 3, 0.7f, 2.2f);
 
             void Bird(Vector3 c, float radius, float h, float speed, Transform[] perches)
             {
                 var g = Child(root, "Gaivota"); g.position = c;
                 SeaModel("Gaivota", g);
-                var all = g.GetComponentsInChildren<Transform>(); Transform T(string n) => all.First(x => x.name == n);
                 var b = g.gameObject.AddComponent<Gull>();
                 b.center = c; b.radius = radius; b.height = h; b.speed = speed; b.perches = perches;
-                b.arm = new[] { T("Asa.L"), T("Asa.R") }; b.hand = new[] { T("Mao.L"), T("Mao.R") }; b.feet = T("Patas");
+                b.splash = ps; b.fish = SeaModel("Peixinho", root); b.fish.name = "Peixe da gaivota"; b.fish.position = c; b.fish.gameObject.SetActive(false);
             }
-            // poucas e bem colocadas: duas no ceu, uma no pier
-            // duas usam o pier e trocam de mourao; uma so voa. Voltas do pier altas e afastadas: por cima do mastro do barco e longe dos telhados
-            var spots = GameObject.Find("Pier").GetComponentsInChildren<Transform>().Where(x => x.name == "Pouso").ToArray();
-            Bird(P(20f, -6f), 10f, 6.5f, 5f, spots); Bird(P(24f, 7f), 12f, 7.5f, 5.4f, spots); Bird(P(46f, 12f), 19f, 11f, 6f, null);
+            foreach (var b in birds) Bird(P(b.f, b.s), b.radius, b.h, b.speed, b.lands ? spots : null);
         }
 
         const float PostOut = 0.2f, PostR = 0.1f, RailGap = 0.3f;   // eixo do mourao pra fora da borda do piso; raio; recuo da parede invisivel

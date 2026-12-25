@@ -114,9 +114,7 @@ namespace Whiskers
         }
         static void Puff(ParticleSystem p, int n, Vector3 at, Vector3 push, float spread)
         {
-            // material sem luz propria: o periodo do dia escurece por aqui (senao a poeira brilhava de noite)
-            var sun = GameTime.Instance != null ? GameTime.Instance.sun : null;
-            float day = sun == null ? 1f : Mathf.Lerp(0.3f, 1f, Mathf.InverseLerp(0.15f, 0.9f, sun.intensity));
+            float day = GameTime.Daylight;
             var c = p.main.startColor.colorMax; var e = new ParticleSystem.EmitParams { position = at, startColor = new Color(c.r * day, c.g * day, c.b * day, c.a) };
             for (int i = 0; i < n; i++)
             {

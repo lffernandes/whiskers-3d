@@ -16,7 +16,7 @@ def mat(name):
     return m
 COLORS = {"MarAzul": "#3F6FA3", "MarVinho": "#A8483F", "MarCreme": "#F1E8D6", "MarVerde": "#5E9C8C", "MarOcre": "#D9A441", "MarMostarda": "#E3A92F", "MarMadeira": "#A97B50",
           "MarEscura": "#6E4E38", "MarVela": "#FBF6EC", "MarVidro": "#35566B", "MarRede": "#7FA08C", "MarBoia": "#E8734F", "MarFerro": "#4A4550",
-          "MarGaivota": "#F7F4EC", "MarAsa": "#A9B4BE", "MarPreto": "#2E2C33", "MarBico": "#EBA33C", "MarGolfinho": "#6E8CA3", "MarBarriga": "#DCE6EA", "MarPeixe": "#8FB7C4"}
+          "MarGaivota": "#F7F4EC", "MarAsa": "#A9B4BE", "MarPreto": "#2E2C33", "MarBico": "#EBA33C", "MarGolfinho": "#6E8CA3", "MarBarriga": "#DCE6EA", "MarPeixe": "#8FB7C4", "MarGolfinhoDorso": "#53697D"}
 
 class Peca:
     """Junta pecas simples num objeto so, um material por peca."""
@@ -194,44 +194,154 @@ def lisa(perfil, k=4):
     for i in range(1, len(P) - 2):
         for j in range(k):
             t = j / k; a, b, c, d = P[i - 1:i + 3]
-            out.append(tuple(max(0.002, v) if q == 1 else v for q, v in enumerate(0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t ** 3) for n in range(3))))
+            out.append(tuple(max(0.002, v) if q == 1 and len(b) == 3 else v for q, v in enumerate(0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t ** 3) for n in range(len(b)))))
     return out + [perfil[-1]]
 
+def armar(ossos, partes, nome="Corpo"):
+    """Junta as partes numa malha so com esqueleto. ossos: nome -> (cabeca, pai); partes: (objeto, f(v) -> {osso: peso})."""
+    for ob, f in partes:
+        for v in ob.data.vertices:
+            for o, w in f(v.co).items():
+                if w > 0.001: (ob.vertex_groups.get(o) or ob.vertex_groups.new(name=o)).add([v.index], w, "REPLACE")
+    bpy.ops.object.select_all(action="DESELECT"); [ob.select_set(True) for ob, _ in partes]; bpy.context.view_layer.objects.active = partes[0][0]; bpy.ops.object.join()
+    corpo = bpy.context.view_layer.objects.active; corpo.name = nome
+    ad = bpy.data.armatures.new("Esqueleto"); arm = bpy.data.objects.new("Esqueleto", ad); bpy.context.collection.objects.link(arm)
+    bpy.ops.object.select_all(action="DESELECT"); arm.select_set(True); bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode="EDIT")
+    for n, (h, pai) in ossos.items():
+        e = ad.edit_bones.new(n); e.head = h; e.tail = Vector(h) + Vector((0, 0.08, 0)); e.parent = ad.edit_bones[pai] if pai else None
+    bpy.ops.object.mode_set(mode="OBJECT"); corpo.parent = arm; corpo.modifiers.new("e", "ARMATURE").object = arm
+
+def cadeia(pontos):
+    """Peso macio ao longo do corpo: pontos = [(y do osso, osso)], do nariz pro rabo; no meio do caminho os dois dividem."""
+    def f(v):
+        y = v.y
+        if y <= pontos[0][0]: return {pontos[0][1]: 1}
+        for (a, oa), (b, ob) in zip(pontos, pontos[1:]):
+            if y <= b: u = (y - a) / (b - a); u = u * u * (3 - 2 * u); return {oa: 1 - u, ob: u}
+        return {pontos[-1][1]: 1}
+    return f
+
+def corpo_em_aneis(p, perfil, limites, cores, partes=(4, 6, 4)):
+    """perfil: (y, meia largura, topo, barriga) em metros. limites(y) -> angulos (0 = dorso, 180 = barriga) onde a cor troca:
+    a malha passa em cima da divisa, entao ela sai lisa. cores = (dorso, lado, barriga)."""
+    vs = []; mats = []
+    for y, w, t, b in perfil:
+        A, B = limites(y); meio = [A * k / partes[0] for k in range(partes[0])] + [A + (B - A) * k / partes[1] for k in range(partes[1])] + [B + (180 - B) * k / partes[2] for k in range(partes[2])]
+        ang = meio + [180] + [360 - a for a in reversed(meio[1:])]
+        vs.append([p.bm.verts.new((w * math.sin(math.radians(a)), y, (t + b) / 2 + (t - b) / 2 * math.cos(math.radians(a)))) for a in ang])
+    lado = [cores[0]] * partes[0] + [cores[1]] * partes[1] + [cores[2]] * partes[2]; mats = lado + lado[::-1]; n = len(mats)
+    for i in range(len(vs) - 1):
+        for j in range(n):
+            f = p.bm.faces.new([vs[i][j], vs[i][(j + 1) % n], vs[i + 1][(j + 1) % n], vs[i + 1][j]]); f.smooth = True; f.material_index = p.slot(mats[j])
+    for r in (vs[0], vs[-1]): f = p.bm.faces.new(r); f.material_index = p.slot(cores[1]); f.smooth = True
+
+def pena(p, a, b, w, m, cima=(0, 0, 1), g=0.006, ponta=None, corte=0.62):
+    """Pena: lamina fina de a ate b, ponta redonda. ponta = material do fim da pena (a partir de corte)."""
+    a, b = Vector(a), Vector(b); d = b - a; lado = d.cross(Vector(cima)).normalized(); up = lado.cross(d).normalized()
+    def sec(u):
+        k = (0.55 + 0.45 * min(1, u / 0.3)) * (1 if u < 0.72 else math.sqrt(max(0.004, 1 - ((u - 0.72) / 0.28) ** 2)))
+        c = a + d * u + up * (0.02 * math.sin(math.pi * u)) * d.length
+        return [c + lado * (w / 2 * k * math.cos(t)) + up * (g / 2 * math.sin(t)) for t in [q * math.tau / 6 for q in range(6)]]
+    us = [0, 0.3, corte, 0.72, 0.88, 0.97, 1.0] if ponta else [0, 0.35, 0.72, 0.9, 1.0]
+    if ponta:
+        i = us.index(corte); p.loft([sec(u) for u in us[:i + 1]], m, caps=False); p.loft([sec(u) for u in us[i:]], ponta)
+    else: p.loft([sec(u) for u in us], m)
+
 def gaivota():
-    p = Peca(); O = lisa([(0.40, 0.004, 0.03), (0.3, 0.06, 0.03), (0.12, 0.118, 0.0), (-0.05, 0.135, 0.0), (-0.19, 0.115, 0.03), (-0.29, 0.082, 0.078), (-0.375, 0.088, 0.108), (-0.45, 0.07, 0.104), (-0.505, 0.012, 0.09)], 3)
-    p.loft([[(rr * math.cos(a), yy, zz + rr * 0.94 * math.sin(a)) for a in [k * math.tau / 18 for k in range(18)]] for yy, rr, zz in O], "MarGaivota", caps=False)
-    bico = lisa([(-0.48, 0.03, 0.092), (-0.55, 0.021, 0.088), (-0.6, 0.017, 0.082), (-0.635, 0.003, 0.066)], 3)
-    p.loft([[(rr * 0.8 * math.cos(a), yy, zz + rr * math.sin(a)) for a in [k * math.tau / 10 for k in range(10)]] for yy, rr, zz in bico], "MarBico", caps=False)
-    for sx in (-1, 1): p.ball((sx * 0.073, -0.412, 0.128), 0.0145, "MarPreto", 12, 8)
-    # leque do rabo: secoes que abrem pra tras
-    p.loft([[(w * math.cos(a), yy, 0.04 + g * math.sin(a)) for a in [k * math.tau / 14 for k in range(14)]] for yy, w, g in ((0.24, 0.05, 0.03), (0.34, 0.07, 0.016), (0.46, 0.105, 0.009), (0.52, 0.1, 0.006), (0.535, 0.06, 0.002))], "MarGaivota")
-    p.done("Corpo", 70)
-    pt = Peca()
+    """Gaivota com esqueleto: pescoco, bico que abre, rabo em leque, asas de braco/mao/ponta com penas soltas, pernas e pes de membrana."""
+    partes = []
+    p = Peca()
+    # peito cheio, dorso cinza que termina no meio do lado, pescoco curto e cabeca redonda numa superficie so
+    per = lisa([(0.40, 0.018, 0.058, 0.03), (0.3, 0.062, 0.088, -0.022), (0.14, 0.116, 0.118, -0.095), (-0.04, 0.14, 0.136, -0.142), (-0.18, 0.126, 0.146, -0.13), (-0.275, 0.092, 0.158, -0.068), (-0.33, 0.076, 0.178, -0.002), (-0.39, 0.081, 0.196, 0.026), (-0.45, 0.074, 0.19, 0.03), (-0.495, 0.049, 0.158, 0.046), (-0.515, 0.022, 0.128, 0.068)], 3)
+    corpo_em_aneis(p, per, lambda y: (max(3, 56 * (1 - ((y - 0.05) / 0.27) ** 2)), 120), ("MarAsa", "MarGaivota", "MarGaivota"), (3, 4, 4))
+    partes.append((p.done("tronco", 60), cadeia([(-0.42, "Cabeca"), (-0.33, "Pescoco"), (-0.2, "Corpo"), (0.24, "Corpo"), (0.36, "Rabo")])))
+    q = Peca()
     for sx in (-1, 1):
-        pt.cyl((sx * 0.045, 0.02, -0.1), (sx * 0.045, 0.0, -0.27), 0.01, "MarBico", n=8)
-        for d in (-0.035, 0, 0.035): pt.cyl((sx * 0.045, 0.0, -0.27), (sx * 0.045 + d, -0.075, -0.273), 0.009, "MarBico", 0.006, 6)
-    pt.done("Patas")
-    for sx, nome in ((1, "Asa.L"), (-1, "Asa.R")):   # braco e mao, cada um com seu pivo; planta curva e ponta arredondada
-        q = Peca(); q.lamina([((sx * x, y, 0.07 + 0.02 * math.sin(math.pi * (x - 0.03) / 0.5)), c, g) for x, y, c, g in ((0.03, -0.03, 0.27, 0.05), (0.14, -0.045, 0.265, 0.042), (0.26, -0.075, 0.25, 0.034), (0.38, -0.105, 0.23, 0.028), (0.485, -0.12, 0.215, 0.024))], "MarAsa", (0, 0, 1), 14)
-        a = q.done(nome, 70, (sx * 0.08, -0.04, 0.07))
-        q = Peca(); q.lamina([((sx * x, y, z), c, g) for x, y, z, c, g in ((0.465, -0.12, 0.071, 0.216, 0.025), (0.56, -0.105, 0.07, 0.195, 0.021), (0.68, -0.07, 0.066, 0.16, 0.017), (0.80, -0.02, 0.06, 0.122, 0.013))], "MarAsa", (0, 0, 1), 14)
-        q.lamina([((sx * x, y, z), c, g) for x, y, z, c, g in ((0.80, -0.02, 0.06, 0.122, 0.013), (0.90, 0.032, 0.054, 0.085, 0.01), (0.97, 0.072, 0.05, 0.05, 0.007), (1.01, 0.095, 0.048, 0.008, 0.002))], "MarPreto", (0, 0, 1), 14)
-        b = q.done(nome.replace("Asa", "Mao"), 70, (sx * 0.47, -0.11, 0.07))
-        b.parent = a; b.matrix_parent_inverse = Matrix.Translation(-a.location)
+        q.ball((sx * 0.066, -0.447, 0.128), (0.012, 0.017, 0.017), "MarOcre", 12, 8); q.ball((sx * 0.0735, -0.449, 0.128), (0.0085, 0.0125, 0.0125), "MarPreto", 12, 8); q.ball((sx * 0.081, -0.4545, 0.1335), 0.0036, "MarVela", 8, 6)
+    # bico de cima com gancho e narina
+    q.loft([[(w * math.cos(a), y, z + h * math.sin(a)) for a in [k * math.tau / 12 for k in range(12)]] for y, w, h, z in lisa([(-0.495, 0.026, 0.021, 0.104), (-0.55, 0.019, 0.017, 0.1), (-0.605, 0.014, 0.014, 0.096), (-0.64, 0.0095, 0.012, 0.087), (-0.652, 0.004, 0.006, 0.076)], 3)], "MarBico")
+    for sx in (-1, 1): q.ball((sx * 0.0165, -0.555, 0.108), (0.003, 0.009, 0.003), "MarEscura", 6, 4)
+    partes.append((q.done("rosto", 60), lambda v: {"Cabeca": 1}))
+    q = Peca(); q.loft([[(w * math.cos(a), y, z + h * math.sin(a)) for a in [k * math.tau / 10 for k in range(10)]] for y, w, h, z in ((-0.49, 0.022, 0.011, 0.083), (-0.55, 0.0165, 0.01, 0.08), (-0.6, 0.012, 0.0095, 0.077), (-0.628, 0.0055, 0.005, 0.078))], "MarBico")
+    q.ball((0, -0.607, 0.071), (0.0105, 0.012, 0.007), "MarVinho", 10, 6)   # pinta vermelha
+    partes.append((q.done("bico", 60), lambda v: {"Bico": 1}))
+    # rabo: sete penas em leque
+    q = Peca()
+    for k in (3, -3, 2, -2, 1, -1, 0): a = math.radians(k * 8.5); q_a = Vector((k * 0.011, 0.27, 0.045 - abs(k) * 0.004)); pena(q, q_a, q_a + Vector((math.sin(a), math.cos(a), -0.1)) * 0.27, 0.085, "MarGaivota", g=0.008)
+    partes.append((q.done("rabo", 60), lambda v: {"Rabo": 1}))
+    # pernas: calcao de penas, canela, tres dedos com membrana e o de tras
+    for sx, lado in ((1, "L"), (-1, "R")):
+        q = Peca(); x = sx * 0.055
+        q.loft([[(x + r * math.cos(a), y + r * math.sin(a), z) for a in [k * math.tau / 10 for k in range(10)]] for z, r, y in ((-0.05, 0.04, 0.03), (-0.115, 0.04, 0.03), (-0.155, 0.024, 0.026), (-0.17, 0.011, 0.024))], "MarGaivota")
+        partes.append((q.done("coxa" + lado, 60), lambda v, l=lado: {"Perna." + l: 1}))
+        q = Peca(); q.cyl((x, 0.024, -0.15), (x, 0.0, -0.262), 0.0095, "MarBico", 0.0085, 8); q.ball((x, 0.0, -0.262), 0.0125, "MarBico", 8, 6)
+        partes.append((q.done("canela" + lado, 60), lambda v, l=lado: {"Perna." + l: 1}))
+        q = Peca(); dedos = [Vector((x + sx * d, -yy, -0.27)) for d, yy in ((-0.052, 0.082), (0.0, 0.105), (0.056, 0.078))]; c = Vector((x, 0.002, -0.266))
+        for d in dedos: q.cyl(c, d, 0.0085, "MarBico", 0.005, 6); q.ball(d, 0.0058, "MarEscura", 6, 4)
+        for d0, d1 in zip(dedos, dedos[1:]):
+            m = (d0 + d1) / 2 * 0.88 + c * 0.12; q.add([c, d0, m, d1], [(0, 1, 2), (0, 2, 3)], "MarBico"); q.add([v + Vector((0, 0, 0.003)) for v in (c, d0, m, d1)], [(2, 1, 0), (3, 2, 0)], "MarBico")
+        q.cyl(c, (x, 0.03, -0.268), 0.006, "MarBico", 0.003, 6)
+        partes.append((q.done("pe" + lado, 60, normals=False), lambda v, l=lado: {"Pe." + l: 1}))
+        # asa: cobertura curva (ombro, cotovelo, punho) por cima; secundarias no fio de tras; primarias saindo da mao
+        q = Peca()
+        q.lamina([((sx * xx, y, z), c, g) for xx, y, z, c, g in lisa([(0.03, -0.03, 0.082, 0.22, 0.05), (0.16, -0.06, 0.098, 0.2, 0.042), (0.3, -0.1, 0.104, 0.175, 0.034), (0.42, -0.135, 0.098, 0.155, 0.028), (0.52, -0.135, 0.09, 0.13, 0.024), (0.64, -0.105, 0.082, 0.095, 0.018), (0.74, -0.07, 0.076, 0.055, 0.011), (0.79, -0.05, 0.073, 0.012, 0.004)], 2)], "MarAsa", (0, 0, 1), 12)
+        for k in range(8):   # secundarias: ponta branca, formam a faixa clara de tras
+            u = k / 7; xx = 0.07 + 0.37 * u; y0 = 0.02 - 0.09 * u
+            pena(q, (sx * xx, y0 - 0.07, 0.088 + 0.012 * math.sin(u * 3)), (sx * (xx + 0.012 + 0.03 * u), y0 + 0.21 - 0.02 * u, 0.066), 0.092, "MarAsa", ponta="MarGaivota", corte=0.72)
+        for k in range(8):   # primarias: abrem em leque, as de fora mais compridas, ponta preta com pinta branca
+            u = k / 7; ang = math.radians(86 - 74 * u); base = Vector((sx * (0.47 + 0.29 * u), -0.125 + 0.05 * u, 0.082 - 0.006 * u)); L = 0.25 + 0.03 * u + 0.04 * math.sin(u * math.pi)
+            fim = base + Vector((sx * math.cos(ang), math.sin(ang), -0.05)) * L
+            pena(q, base, fim, 0.074 - 0.018 * u, "MarAsa", ponta="MarPreto", corte=0.66 - 0.24 * u, g=0.005)
+            if k > 4: q.ball(base.lerp(fim, 0.93) + Vector((0, 0, 0.0035)), (0.011, 0.011, 0.003), "MarGaivota", 8, 4)
+        def peso(v, l=lado):
+            x = abs(v.x); s = lambda a, b: (lambda t: t * t * (3 - 2 * t))(max(0, min(1, (x - a) / (b - a))))
+            c, m, t = 1 - s(0.03, 0.11), s(0.4, 0.52), s(0.66, 0.8)
+            return {"Corpo": c, "Asa." + l: (1 - c) * (1 - m), "Mao." + l: m * (1 - t), "Ponta." + l: m * t}
+        partes.append((q.done("asa" + lado, 60), peso))
+    o = {"Corpo": ((0, 0, 0.02), None), "Pescoco": ((0, -0.26, 0.06), "Corpo"), "Cabeca": ((0, -0.38, 0.1), "Pescoco"), "Bico": ((0, -0.5, 0.088), "Cabeca"), "Boca": ((0, -0.615, 0.084), "Cabeca"), "Rabo": ((0, 0.29, 0.045), "Corpo")}
+    for sx, l in ((1, "L"), (-1, "R")):
+        o["Asa." + l] = ((sx * 0.07, -0.05, 0.085), "Corpo"); o["Mao." + l] = ((sx * 0.46, -0.11, 0.092), "Asa." + l); o["Ponta." + l] = ((sx * 0.72, -0.06, 0.077), "Mao." + l)
+        o["Perna." + l] = ((sx * 0.055, 0.03, -0.09), "Corpo"); o["Pe." + l] = ((sx * 0.055, 0.0, -0.262), "Perna." + l)
+    armar(o, partes)
+
+def peixinho():
+    """Peixe pequeno que a gaivota pega. Origem no meio do corpo; o rabo tem pivo."""
+    p = Peca(); corpo_em_aneis(p, lisa([(-0.1, 0.004, 0.004, -0.004), (-0.085, 0.011, 0.014, -0.013), (-0.045, 0.019, 0.029, -0.028), (0.0, 0.019, 0.031, -0.031), (0.05, 0.011, 0.017, -0.017), (0.085, 0.004, 0.007, -0.007)], 2), lambda y: (50, 95), ("MarPeixe", "MarPeixe", "MarBarriga"), (2, 2, 3))
+    for sx in (-1, 1): p.ball((sx * 0.013, -0.072, 0.006), 0.0055, "MarPreto", 8, 6)
+    p.lamina([((0, 0.0, 0.026), 0.06, 0.004), ((0, 0.015, 0.045), 0.03, 0.003), ((0, 0.022, 0.052), 0.006, 0.002)], "MarPeixe", (1, 0, 0), 8); p.done("Corpo", 60)
+    q = Peca()
+    for sg in (-1, 1): q.lamina([((0, 0.082, 0.0), 0.02, 0.005), ((0, 0.1, sg * 0.02), 0.028, 0.004), ((0, 0.122, sg * 0.042), 0.01, 0.002)], "MarPeixe", (1, 0, 0), 8)
+    q.done("Rabo", 60, (0, 0.08, 0))
 
 def golfinho():
-    L = 2.4; n = 22; p = Peca(); angs = [k * math.tau / n + math.pi / n for k in range(n)]
-    pf = lisa([(0.0, 0.012, -0.03), (0.03, 0.045, -0.028), (0.075, 0.058, -0.02), (0.105, 0.115, 0.025), (0.17, 0.2, 0.045), (0.3, 0.275, 0.05), (0.45, 0.28, 0.05), (0.62, 0.215, 0.06), (0.78, 0.125, 0.07), (0.9, 0.062, 0.07), (0.98, 0.03, 0.07)], 3)
-    p.loft([[(rr * math.cos(a) * 0.86, (u - 0.5) * L, zz + rr * math.sin(a)) for a in angs] for u, rr, zz in pf], "MarGolfinho", caps=False,
-           mats=["MarBarriga" if math.sin(a + math.pi / n) < -0.35 else "MarGolfinho" for a in angs])
-    # dorsal curvada pra tras, nadadeiras do peito e cauda em meia-lua
-    p.lamina([((0, 0.05, 0.27), 0.46, 0.07), ((0, 0.12, 0.38), 0.33, 0.052), ((0, 0.21, 0.48), 0.2, 0.034), ((0, 0.3, 0.55), 0.09, 0.02), ((0, 0.35, 0.575), 0.012, 0.004)], "MarGolfinho", (1, 0, 0), 12)
-    for sx in (-1, 1): p.lamina([((sx * 0.14, -0.4, -0.08), 0.24, 0.06), ((sx * 0.27, -0.33, -0.16), 0.2, 0.045), ((sx * 0.38, -0.22, -0.23), 0.13, 0.03), ((sx * 0.46, -0.1, -0.28), 0.015, 0.006)], "MarGolfinho", (0.5 * sx, 0, 0.86), 12)
-    for sx in (-1, 1): p.ball((sx * 0.158, -0.8, 0.075), 0.022, "MarPreto", 12, 8)
-    p.done("Corpo", 70)
+    """Golfinho nariz-de-garrafa com esqueleto: a cauda bate de cima pra baixo e o corpo inteiro acompanha."""
+    partes = []; p = Peca()
+    # y, meia largura, dorso, barriga: bico curto, testa redonda, peito cheio, pedunculo fino de lado e alto
+    per = lisa([(-1.2, 0.014, -0.028, -0.058), (-1.175, 0.034, -0.006, -0.08), (-1.1, 0.048, 0.008, -0.095), (-1.03, 0.062, 0.026, -0.112), (-0.985, 0.1, 0.122, -0.132), (-0.9, 0.15, 0.206, -0.162), (-0.74, 0.2, 0.258, -0.2), (-0.5, 0.236, 0.29, -0.236), (-0.2, 0.248, 0.306, -0.25), (0.1, 0.226, 0.296, -0.212), (0.4, 0.172, 0.262, -0.138), (0.7, 0.104, 0.208, -0.052), (0.92, 0.054, 0.158, 0.0), (1.08, 0.032, 0.118, 0.034), (1.16, 0.022, 0.094, 0.052)], 3)
+    # manto escuro que desce atras da dorsal; barriga clara que sobe no peito e some no rabo
+    lim = lambda y: (50 + 24 * math.exp(-((y - 0.15) / 0.3) ** 2) - 22 * max(0, min(1, (-y - 0.7) / 0.35)), min(177, 118 + 52 * max(0, y - 0.1) / 0.7 - 10 * math.exp(-((y + 0.65) / 0.35) ** 2)))
+    corpo_em_aneis(p, per, lim, ("MarGolfinhoDorso", "MarGolfinho", "MarBarriga"), (4, 5, 4))
+    esp = cadeia([(-0.95, "Cabeca"), (-0.6, "Corpo"), (0.0, "Corpo"), (0.38, "Meio"), (0.72, "Tras"), (1.0, "Pedunculo"), (1.12, "Rabo")])
+    partes.append((p.done("tronco", 70), esp))
     q = Peca()
-    for sx in (-1, 1): q.lamina([((0, 1.13, 0.07), 0.19, 0.055), ((sx * 0.12, 1.18, 0.07), 0.2, 0.045), ((sx * 0.25, 1.27, 0.07), 0.15, 0.03), ((sx * 0.37, 1.38, 0.07), 0.07, 0.016), ((sx * 0.42, 1.44, 0.07), 0.01, 0.004)], "MarGolfinho", (0, 0, 1), 12)
-    q.done("Rabo", 70, (0, 1.08, 0.07))
+    for sx in (-1, 1):
+        # olho pequeno, com palpebra escura, brilho; boca que sorri ate embaixo dele
+        q.ball((sx * 0.139, -0.862, -0.022), (0.013, 0.03, 0.022), "MarGolfinhoDorso", 12, 8); q.ball((sx * 0.147, -0.864, -0.02), (0.0125, 0.017, 0.0155), "MarPreto", 12, 8); q.ball((sx * 0.1575, -0.8705, -0.0135), 0.0042, "MarVela", 8, 6)
+        boca = lisa([(-1.192, sx * 0.02, -0.045, 0), (-1.13, sx * 0.0455, -0.052, 0), (-1.04, sx * 0.0635, -0.058, 0), (-0.985, sx * 0.0965, -0.064, 0), (-0.93, sx * 0.131, -0.052, 0)], 3)
+        for a, b in zip(boca, boca[1:]): q.cyl((a[1], a[0], a[2]), (b[1], b[0], b[2]), 0.0045, "MarGolfinhoDorso", n=6)
+    q.ball((0, -0.86, 0.218), (0.02, 0.012, 0.004), "MarPreto", 10, 6)   # respiradouro
+    partes.append((q.done("rosto", 60), lambda v: {"Cabeca": 1}))
+    # dorsal em foice, macia na raiz
+    q = Peca(); q.lamina([((0, y, z), c, g) for y, z, c, g in lisa([(0.02, 0.255, 0.5, 0.085), (0.075, 0.34, 0.37, 0.058), (0.145, 0.43, 0.255, 0.04), (0.225, 0.505, 0.15, 0.026), (0.295, 0.55, 0.066, 0.014), (0.335, 0.566, 0.01, 0.004)], 3)], "MarGolfinhoDorso", (1, 0, 0), 16)
+    partes.append((q.done("dorsal", 70), esp))
+    for sx, l in ((1, "L"), (-1, "R")):
+        q = Peca(); q.lamina([((sx * x, y, z), c, g) for x, y, z, c, g in lisa([(0.15, -0.5, -0.12, 0.22, 0.07), (0.25, -0.455, -0.185, 0.215, 0.052), (0.35, -0.375, -0.24, 0.165, 0.036), (0.435, -0.27, -0.282, 0.09, 0.02), (0.475, -0.2, -0.3, 0.012, 0.005)], 3)], "MarGolfinhoDorso", (0.5 * sx, 0, 0.86), 14)
+        partes.append((q.done("peito" + l, 70), lambda v, l=l: (lambda t: {"Corpo": 1 - t, "Peito." + l: t})(max(0, min(1, (abs(v.x) - 0.16) / 0.08)))))
+        # lobo da cauda: deitado, fio de tras concavo, corte no meio
+        q = Peca(); q.lamina([((sx * x, y, z), c, g) for x, y, z, c, g in lisa([(0.0, 1.13, 0.075, 0.2, 0.06), (0.07, 1.155, 0.075, 0.23, 0.05), (0.17, 1.2, 0.075, 0.2, 0.036), (0.28, 1.27, 0.075, 0.135, 0.022), (0.365, 1.345, 0.075, 0.066, 0.012), (0.41, 1.4, 0.075, 0.01, 0.004)], 3)], "MarGolfinhoDorso", (0, 0, 1), 14)
+        partes.append((q.done("cauda" + l, 70), lambda v: {"Rabo": 1}))
+    armar({"Corpo": ((0, -0.3, 0.03), None), "Cabeca": ((0, -0.78, 0.03), "Corpo"), "Meio": ((0, 0.2, 0.05), "Corpo"), "Tras": ((0, 0.56, 0.07), "Meio"), "Pedunculo": ((0, 0.86, 0.08), "Tras"), "Rabo": ((0, 1.09, 0.076), "Pedunculo"),
+           "Peito.L": ((0.17, -0.48, -0.13), "Corpo"), "Peito.R": ((-0.17, -0.48, -0.13), "Corpo")}, partes)
 
 def cabine():
     """Cabine do barco do pier. Origem no conves, frente = proa. Medidas iguais as luzes do GreyboxBuilder.Barco."""
@@ -386,24 +496,24 @@ def barco():
     p.cyl(P(0.42, 0.24, Z0 + 0.02), P(0.42, 0.24, Z0 - 0.07), 0.045, "MarFerro", n=14)
     p.done("Casco", 34, normals=False)
 
-FEITOS = {"Veleiro": veleiro, "Traineira": traineira, "Balsa": balsa, "Gaivota": gaivota, "Golfinho": golfinho, "Cabine": cabine, "Covo": covo, "Pesca": pesca, "Barco": barco}
+FEITOS = {"Veleiro": veleiro, "Traineira": traineira, "Balsa": balsa, "Gaivota": gaivota, "Golfinho": golfinho, "Peixinho": peixinho, "Cabine": cabine, "Covo": covo, "Pesca": pesca, "Barco": barco}
 show = []
 for nome, f in FEITOS.items():
     if SO and nome not in SO: continue
     before = set(bpy.data.objects); f(); obs = [o for o in bpy.data.objects if o not in before]
     bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = obs[0]
-    tris = sum(len(p.vertices) - 2 for o in obs for p in o.data.polygons); print(f"[mar] {nome}: {len(obs)} objetos, {tris} tris")
-    bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, nome + ".fbx"), use_selection=True, axis_forward="-Z", axis_up="Y", bake_space_transform=True, apply_scale_options="FBX_SCALE_ALL", mesh_smooth_type="FACE", add_leaf_bones=False, bake_anim=False)
+    tris = sum(len(p.vertices) - 2 for o in obs if o.type == "MESH" for p in o.data.polygons); print(f"[mar] {nome}: {len(obs)} objetos, {tris} tris")
+    bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, nome + ".fbx"), use_selection=True, axis_forward="-Z", axis_up="Y", bake_space_transform=not any(o.type == "ARMATURE" for o in obs), apply_scale_options="FBX_SCALE_ALL", mesh_smooth_type="FACE", add_leaf_bones=False, bake_anim=False)
     for o in obs: o.name = nome + "_" + o.name   # libera Casco, Vela, Rabo... pro proximo modelo
     show.append(obs)
 # previa: cada um numa vaga, escala parecida
 xs = 0
 for obs in show:
-    pts = [o.matrix_world @ Vector(c) for o in obs for c in o.bound_box]; size = max(max(q[i] for q in pts) - min(q[i] for q in pts) for i in range(3)); k = 5 / size
+    pts = [o.matrix_world @ Vector(c) for o in obs if o.type == "MESH" for c in o.bound_box]; size = max(max(q[i] for q in pts) - min(q[i] for q in pts) for i in range(3)); k = 5 / size
     mx = Matrix.Translation(((show.index(obs) % 4) * 6.2, -(show.index(obs) // 4) * 8.5, 0)) @ Matrix.Rotation(math.radians(55), 4, "Z") @ Matrix.Scale(k, 4)
     for o in obs:
         if o.parent is None: o.matrix_world = mx @ o.matrix_world
 sc = bpy.context.scene; cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); sc.collection.objects.link(cam); sc.camera = cam
-cam.data.type = "ORTHO"; cam.data.ortho_scale = 27; d = Vector((0, -1, 0.75)).normalized(); cam.location = Vector((9.3, -3.2, 1.6)) + d * 40; cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+cam.data.type = "ORTHO"; cam.data.ortho_scale = 27 if len(show) > 4 else 8 + 5 * len(show); d = Vector((0, -1, 0.75)).normalized(); cam.location = Vector((9.3, -3.2, 1.6) if len(show) > 4 else (3.1 * (len(show) - 1), 0, 0.5)) + d * 40; cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
 w = bpy.data.worlds.new("w"); w.color = (0.35, 0.55, 0.62); sc.world = w; sc.view_settings.view_transform = "Standard"; sc.render.engine = "BLENDER_WORKBENCH"; sc.display.shading.light = "STUDIO"; sc.display.shading.color_type = "MATERIAL"; sc.display.shading.show_cavity = True; sc.display.shading.show_backface_culling = True
 sc.render.resolution_x, sc.render.resolution_y = 1700, 1000; sc.render.filepath = PREVIEW; bpy.ops.render.render(write_still=True)

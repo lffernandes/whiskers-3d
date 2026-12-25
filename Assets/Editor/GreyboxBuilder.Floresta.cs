@@ -48,6 +48,7 @@ namespace Whiskers.EditorTools
             foreach (var (x, z, size) in new[] { (-6.2f, 2.6f, 1.2f), (-7.1f, 1.9f, 0.7f), (7.4f, 3.4f, 1.5f), (8.6f, 2.8f, 0.8f) })   // pedras marcam a boca da praia
                 Rock(beach + new Vector3(x, 0f, z), size, Hash(x, z), true).transform.SetParent(map, true);
 
+            Wildlife(map, null, (24f, -8f, 13f, 8f, 5.4f, false), (40f, 12f, 18f, 11f, 6f, false));
             Place("Floresta", map, sun, ForestPier(map, beach, dock, trunk));
         }
 
@@ -180,6 +181,7 @@ namespace Whiskers.EditorTools
             }
             for (float x = -31f; x <= 31f; x += 6.2f)   // arvores de rua entre a calcada e a agua, longe da camera do desembarque
                 if (Mathf.Abs(x) > 10f && InIsland(new Vector3(x, 0f, -15f), 4f)) Tree(new Vector3(x, 0f, -14.5f), trunk, leaf).transform.SetParent(map, true);
+            Wildlife(map, null, (24f, -8f, 13f, 8f, 5.4f, false), (40f, 12f, 18f, 11f, 6f, false));
             Place("Cidade", map, sun, ferry);
         }
 

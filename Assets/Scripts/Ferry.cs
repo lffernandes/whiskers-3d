@@ -16,7 +16,7 @@ namespace Whiskers
         public Transform boat, hull;         // boat anda no plano; hull (filho) sobe, desce e joga com a agua
         public Transform[] lines;            // cordas: a raiz fica amarrada no poste, a malha vai ate z = 1
         public Vector3[] cleats;             // cunhos do barco (referencial do hull), um por corda
-        public Renderer wake, ring;          // rastro e espuma em volta do casco
+        public Wake wake; public Renderer ring;   // rastro e espuma em volta do casco
         public ParticleSystem spray;
         /// <summary>O que muda de um lugar pro outro.</summary>
         [Serializable] public struct Dock
@@ -42,7 +42,7 @@ namespace Whiskers
         static void ResetStatics() { Sailing = Coming = false; }
 
         Vector3 berth; Quaternion dockTurn; float phase, tied = 1f;
-        Animator anim; TopDownCamera view; Material trail, foam;
+        Animator anim; TopDownCamera view; Material foam;
         Vector3 was; float speed, force, yaw, nose, lean, drops;
 
         // ---------- escolher o destino ----------
@@ -154,19 +154,18 @@ namespace Whiskers
         void Awake()
         {
             berth = was = boat.position; dockTurn = boat.rotation; yaw = boat.eulerAngles.y; phase = berth.x * 0.37f + berth.z * 0.11f;
-            trail = wake.material; foam = ring.material; Splash();
+            foam = ring.material; Splash();
         }
-        void OnDestroy() { Destroy(trail); Destroy(foam); }
+        void OnDestroy() => Destroy(foam);
 
         // Esteira, onda da proa e respingo seguem a velocidade: parado nao tem nada disso.
         void Splash()
         {
-            wake.enabled = force > 0.02f;
-            trail.SetFloat("_Forca", force); foam.SetFloat("_Forca", force);
+            wake.force = force; wake.thrust = Mathf.Clamp01(nose * 0.35f);   // acelerando, a helice bate mais espuma na popa
+            foam.SetFloat("_Forca", force);
             drops += Mathf.Max(0f, force - 0.35f) * 34f * Time.deltaTime;
             if (drops < 1f) return;
-            var at = spray.transform.position; at.y = Sea.Height(at); spray.transform.position = at;
-            spray.Emit(new ParticleSystem.EmitParams { startSize = UnityEngine.Random.Range(0.03f, 0.075f), applyShapeToPosition = true }, (int)drops);
+            Sea.Drops(spray, spray.transform.position, (int)drops, UnityEngine.Random.Range(0.02f, 0.05f));
             drops %= 1f;
         }
 
@@ -279,6 +278,7 @@ namespace Whiskers
                 yield return null;
             }
             boat.SetPositionAndRotation(berth, dockTurn);
+            for (int i = -1; i <= 1; i++) Sea.Ring(boat.position + boat.forward * i * 1.7f + boat.right * 0.9f, 1.3f);   // encostou: a agua entre o casco e o pier se espalha
             Steer(false);
             Sound.Play("roupa", 0.3f);
             anim.CrossFadeInFixedTime("Levantar", 0.3f, 0, 0f);

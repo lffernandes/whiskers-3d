@@ -16,9 +16,11 @@ namespace Whiskers
         public static Vector3 Center;
         public static Vector2 Radius = Vector2.one;
         public Vector3 center;
+        public ParticleSystem ring;   // anel que abre na agua
+        static Sea now;
         public Vector2 radius = new(28f, 46f);
 
-        void Awake() { Center = center; Radius = radius; Shader.SetGlobalVector(IslandId, new Vector4(center.x, center.z, radius.x, radius.y)); Update(); }
+        void Awake() { now = this; Center = center; Radius = radius; Shader.SetGlobalVector(IslandId, new Vector4(center.x, center.z, radius.x, radius.y)); Update(); }
         void Update() => Shader.SetGlobalFloat(TimeId, Time.time);
 
         /// <summary>Metros ate a praia (ilha arredondada; a ondulacao da beira nao muda nada aqui).</summary>
@@ -42,6 +44,21 @@ namespace Whiskers
             float series = 0.78f + 0.22f * Mathf.Sin(p.x * 0.021f + p.z * 0.034f - time * 0.19f);
             return h * series * Step(4f, 34f, shore) * (1f - Step(110f, 190f, shore));
         }
+        /// <summary>Anel que abre na agua: focinho, bico, casco que encosta.</summary>
+        public static void Ring(Vector3 p, float size)
+        {
+            if (now == null || now.ring == null) return;
+            p.y = Height(p) + 0.03f; float day = GameTime.Daylight;
+            now.ring.Emit(new ParticleSystem.EmitParams { position = p, startSize = size, rotation = Random.Range(0f, 360f), startColor = new Color(day, day, day, 0.75f) }, 1);
+        }
+
+        /// <summary>Gotas que saltam da agua (respingo), na claridade do periodo.</summary>
+        public static void Drops(ParticleSystem p, Vector3 at, int n, float size)
+        {
+            float day = GameTime.Daylight; at.y = Height(at);
+            if (p != null && n > 0) p.Emit(new ParticleSystem.EmitParams { position = at, applyShapeToPosition = true, startSize = size, startColor = new Color(0.95f * day, 0.98f * day, 0.97f * day, 1f) }, n);
+        }
+
         static float Step(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return Ease.InOut(x); }
     }
 }
