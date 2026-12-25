@@ -41,6 +41,9 @@ namespace Whiskers
         [Tooltip("Meia espessura da mecha contra a caixa de transporte.")]
         public float thickness = 0.02f;
 
+        [Tooltip("Quanto a mecha acompanha as vizinhas, por passo: sem isso uma fura a outra na virada (0 = cada uma por si).")]
+        [Range(0f, 1f)] public float cling;
+
         const float Step = 1f / 60f;
 
         class Node
@@ -51,11 +54,23 @@ namespace Whiskers
             public float length, stiff, maxAngle, windK, hang;
             public Vector3 rel, relPrev;                       // ponta em relacao a raiz da mecha (eixos do mundo), nos dois ultimos passos
             public Vector3 root, rest, tickRoot, tickMove;     // raiz e repouso no quadro passado; raiz e deslocamento no ultimo passo
-            public float inertia;
+            public float inertia, beyond;    // beyond: quanto de mecha sobra depois da ponta simulada
+            public Node[] beside;            // as duas vizinhas na mesma altura
+            public int depth;
             public float[] minDist;   // distancia de repouso a cada colisor: colisor nunca empurra a pose de repouso
         }
 
-        struct Collider { public Transform bone; public float radius; }
+        struct Collider
+        {
+            public Transform bone, end; public float radius;   // end: capsula ate este osso (braco); nulo = esfera
+            public Vector3 Nearest(Vector3 p)
+            {
+                var a = bone.position;
+                if (end == null) return a;
+                var ab = end.position - a;
+                return a + ab * Mathf.Clamp01(Vector3.Dot(p - a, ab) / ab.sqrMagnitude);
+            }
+        }
 
         readonly List<Node> nodes = new();
         readonly List<Collider> colliders = new();
@@ -73,13 +88,13 @@ namespace Whiskers
             if (headRadius > 0f && anim != null && anim.isHuman)
             {
                 if (head == null) head = anim.GetBoneTransform(HumanBodyBones.Head);
-                void Add(HumanBodyBones b, float r) { var t = anim.GetBoneTransform(b); if (t != null) colliders.Add(new Collider { bone = t, radius = r }); }
+                void Add(HumanBodyBones b, float r, HumanBodyBones to = HumanBodyBones.LastBone) { var t = anim.GetBoneTransform(b); if (t != null) colliders.Add(new Collider { bone = t, radius = r, end = to == HumanBodyBones.LastBone ? null : anim.GetBoneTransform(to) }); }
                 Add(HumanBodyBones.Head, headRadius);
                 Add(HumanBodyBones.UpperChest, 0.17f);
                 Add(HumanBodyBones.Chest, 0.17f);
                 Add(HumanBodyBones.Spine, 0.16f);
-                Add(HumanBodyBones.LeftUpperArm, 0.07f);
-                Add(HumanBodyBones.RightUpperArm, 0.07f);
+                Add(HumanBodyBones.LeftUpperArm, 0.07f, HumanBodyBones.LeftLowerArm);
+                Add(HumanBodyBones.RightUpperArm, 0.07f, HumanBodyBones.RightLowerArm);
             }
             else if (head != null && headRadius > 0f) colliders.Add(new Collider { bone = head, radius = headRadius });
 
@@ -101,13 +116,13 @@ namespace Whiskers
                     bone = t, restLocal = t.localRotation, localTipRest = tipLocal, length = tipLocal.magnitude,
                     stiff = Mathf.Lerp(stiffness, stiffness * tipStiffness, k) * (1f + front),
                     maxAngle = Mathf.Lerp(maxAngleRoot, maxAngleTip, k) * (1f - 0.4f * front),
-                    windK = 0.3f + 0.7f * k, inertia = fullLength > 0f ? Mathf.Clamp01(tipLocal.magnitude / fullLength) : 1f,
+                    depth = depth, beyond = t.childCount > 0 ? 0f : tipLocal.magnitude * 0.4f, windK = 0.3f + 0.7f * k, inertia = fullLength > 0f ? Mathf.Clamp01(tipLocal.magnitude / fullLength) : 1f,
                 };
                 var tipWorld = t.TransformPoint(tipLocal);
                 Settle(n);
                 n.minDist = new float[colliders.Count];
                 for (int c = 0; c < colliders.Count; c++)
-                    n.minDist[c] = Mathf.Min(colliders[c].radius, Vector3.Distance(tipWorld, colliders[c].bone.position) * 0.97f);
+                    n.minDist[c] = Mathf.Min(colliders[c].radius, Vector3.Distance(tipWorld, colliders[c].Nearest(tipWorld)) * 0.97f);
                 if (hang > 0f && head != null && t.IsChildOf(head))   // cada osso da mecha leva a sua parte: ela verga em curva
                 {
                     int links = 1;
@@ -117,6 +132,14 @@ namespace Whiskers
                 }
                 nodes.Add(n);
             }
+            if (cling > 0f)
+                foreach (var n in nodes)
+                    if (n.hang > 0f || head != null && Vector3.Dot(n.bone.position - head.position, fwd) < 0f)
+                    {
+                        var near = nodes.FindAll(o => o != n && o.depth == n.depth && (o.bone.position - n.bone.position).sqrMagnitude < 0.2f * 0.2f);
+                        near.Sort((a, b) => (a.bone.position - n.bone.position).sqrMagnitude.CompareTo((b.bone.position - n.bone.position).sqrMagnitude));
+                        n.beside = near.GetRange(0, Mathf.Min(2, near.Count)).ToArray();
+                    }
             lastRoot = transform.position;
         }
 
@@ -170,6 +193,10 @@ namespace Whiskers
                 var rest = n.bone.TransformPoint(n.localTipRest) - root;
                 var restDir = rest / n.length;
 
+                var along = Vector3.zero;   // o quanto as vizinhas sairam da pose
+                bool clings = n.beside != null && n.beside.Length > 0;
+                if (clings) { foreach (var o in n.beside) along += o.rel - o.rest; along /= n.beside.Length; }
+
                 for (int s = 0; s < steps; s++)
                 {
                     // onde a raiz e o repouso estavam na hora deste passo: sem isso a ponta treme fora de 60 fps
@@ -187,7 +214,9 @@ namespace Whiskers
                     var w = new Vector3(Mathf.Sin(ts * 0.9f + ph) + 0.4f * Mathf.Sin(ts * 2.1f + ph * 1.7f), 0f, 0.6f * Mathf.Cos(ts * 0.7f + ph * 1.3f));
                     n.relPrev = n.rel;
                     n.rel += vel + (Vector3.down * gravity + w * (blow * n.windK)) * (Step * Step);
-                    n.rel = Vector3.Lerp(n.rel, Vector3.Slerp(n.rest, rest, u), Mathf.Clamp01(n.stiff));
+                    var home = Vector3.Slerp(n.rest, rest, u);
+                    n.rel = Vector3.Lerp(n.rel, home, Mathf.Clamp01(n.stiff));
+                    if (clings) n.rel = Vector3.Lerp(n.rel, home + along, cling);
                 }
                 n.root = root; n.rest = rest;
 
@@ -202,11 +231,11 @@ namespace Whiskers
                     var from = tip;
                     for (int c = 0; c < colliders.Count; c++)
                     {
-                        var cp = colliders[c].bone.position;
+                        var cp = colliders[c].Nearest(tip);
                         var away = tip - cp;
                         if (away.magnitude < n.minDist[c]) tip = cp + away.normalized * n.minDist[c];
                     }
-                    if (boxed) tip = AroundBox(tip);
+                    if (boxed) { var end = tip + dir * n.beyond; tip += Vector3.ClampMagnitude(AroundBox(end, root + n.relPrev + end - tip) - end, dt); }   // no maximo 1 m/s: a caixa empurra, nao arremessa
                     if (tip == from) break;
                     wall += tip - from;
                     dir = (tip - root).normalized;
@@ -237,14 +266,18 @@ namespace Whiskers
             }
         }
 
-        // Caixa nas costas: a ponta que cairia dentro dela pousa no topo.
-        Vector3 AroundBox(Vector3 world)
+        // Caixa nas costas: a ponta que entraria nela sai pela face de onde veio (topo, lado, ou a que encosta nas costas).
+        Vector3 AroundBox(Vector3 world, Vector3 before)
         {
             var p = box.transform.InverseTransformPoint(world);
             var v = Carrier.Volume;
-            float top = v.max.y + thickness;
-            if (p.y >= top || p.y < v.center.y || Mathf.Abs(p.x) > v.extents.x + thickness || p.z < v.min.z || p.z > v.max.z) return world;
-            p.y = top;
+            float top = v.max.y + thickness, side = v.extents.x + thickness, front = v.min.z;
+            if (p.y >= top || p.y < v.min.y || Mathf.Abs(p.x) >= side || p.z <= front || p.z > v.max.z) return world;
+            var was = box.transform.InverseTransformPoint(before);
+            float up = was.y - top, out_ = Mathf.Abs(was.x) - side, fwd = front - was.z;
+            if (up >= out_ && up >= fwd) p.y = top;
+            else if (fwd >= out_) p.z = front;
+            else p.x = side * Mathf.Sign(was.x);
             return box.transform.TransformPoint(p);
         }
     }

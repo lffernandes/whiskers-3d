@@ -50,3 +50,11 @@ Nos três: 126 ossos, 17 shape keys, até 4 influências por vértice (média 1,
 Scripts por quadro (só a Izzy): cabelo 0,069 ms, saia 0,062 ms, mãos 0,006 ms, pés 0,002 ms, rosto 0,001 ms, sem lixo de memória.
 
 Não medido: nenhum Switch. O perfil Mobile é só a aproximação mais próxima que existe no projeto.
+
+### Cabelo em todas as ações (25/12)
+Medido quadro a quadro, a 30 fps, nas ações reais, com e sem a caixa: andar, correr, virar, agachar, carinho, comida, brinquedos, curativo, caixa, banho, banco, horta, celular, foto, cama, barco e entrega.
+- `cling` (HairSpring): cada mecha puxa um pouco as duas vizinhas. Sem isso uma furava a outra na virada.
+- A camada de baixo é funda e presa meio a meio às duas mechas que cobre.
+- O braço, do ombro ao cotovelo, é obstáculo. O antebraço não: esfregando o gato, batia na mecha da orelha.
+- A caixa empurra a ponta a no máximo 1 m/s. A ponta ainda encosta alguns centímetros na armação quando ela se agacha.
+- No cuidado em casa o gato contorna a Izzy pelo lado para sair e voltar à caixa.

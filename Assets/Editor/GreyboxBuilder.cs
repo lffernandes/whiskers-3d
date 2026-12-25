@@ -226,7 +226,7 @@ namespace Whiskers.EditorTools
         public static void TuneHair(HairSpring h, Animator anim)
         {
             h.head = anim.GetBoneTransform(HumanBodyBones.Head);
-            h.stiffness = 0.12f; h.tipStiffness = 0.6f; h.damping = 0.34f; h.air = 0.14f; h.fullLength = 0.2f; h.hang = 0.6f;
+            h.stiffness = 0.12f; h.tipStiffness = 0.6f; h.damping = 0.34f; h.air = 0.14f; h.fullLength = 0.2f; h.hang = 0.6f; h.cling = 0.3f;
             h.maxAngleRoot = 20f; h.maxAngleTip = 30f; h.maxSpeed = 3f;   // tres ossos por mecha: o limite soma
         }
 

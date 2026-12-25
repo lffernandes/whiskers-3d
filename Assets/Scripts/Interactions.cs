@@ -608,14 +608,29 @@ namespace Whiskers
             cat.Engage();
             try
             {
-                yield return cat.Hop(place.position);
+                yield return HopAround(cat, place.position);
                 if (bath) yield return Wash(corner, street);
-                else { yield return TreatFlow(Items.Get(CatCorner.Cure)); hands.LookAt(null); }
+                else yield return TreatFlow(Items.Get(CatCorner.Cure));
+                hands.LookAt(null);   // ele vai pular pras costas dela: seguindo com os olhos, a cabeca girava pra tras
                 yield return Wait(0.5f);
                 cat.FaceIzzy(false);
-                yield return cat.Hop(box.seat.position);
+                yield return HopAround(cat, box.seat.position);
             }
             finally { if (!cat.Boxed) cat.EnterBox(); }
+        }
+
+        // Das costas dela pro chao e de volta: em linha reta o gato atravessava a cabeca dela.
+        IEnumerator HopAround(CatPartner cat, Vector3 to)
+        {
+            foreach (float s in new[] { 1f, -1f })
+            {
+                var side = transform.position + transform.right * (0.7f * s) - transform.forward * 0.15f;
+                side.y = GroundAt(side, transform.position.y);
+                if (!CatBody.Free(side)) continue;
+                yield return cat.Hop(side);
+                break;
+            }
+            yield return cat.Hop(to);
         }
 
         IEnumerator Wash(CatCorner corner, StreetCat street)
@@ -845,9 +860,9 @@ namespace Whiskers
                     if (!spot.Thirsty) continue;
                     var soil = spot.transform.position;
                     var stand = soil + side * 0.72f; stand.y = transform.position.y;
+                    hands.LookAt(() => soil);   // antes de andar: olhando o vaso que ficou pra tras a cabeca tombava
                     if (FlatDist(stand) > 0.22f) yield return StepTo(stand);
                     izzy.ActFace = -side;
-                    hands.LookAt(() => soil);
                     hands.ReachFor(() => soil + side * 0.40f + Vector3.up * 0.60f);
                     yield return Wait(0.3f);
                     var down = Flat(soil - transform.position);

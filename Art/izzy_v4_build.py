@@ -592,7 +592,11 @@ for LOD in LODS:
         OUT = N([(-1, 0), (-0.80, 0.52), (-0.50, 0.86), (-0.16, 0.90), (0.02, 0.76), (0.30, 1.0), (0.62, 0.80), (0.86, 0.44), (1, 0)], [(-1, 0), (-0.70, 0.66), (-0.20, 0.90), (0.04, 0.76), (0.34, 1.0), (0.76, 0.62), (1, 0)], [(-1, 0), (-0.50, 0.86), (0.25, 1.0), (1, 0)])
         SECTION = OUT + N([(0.45, -0.42), (-0.45, -0.42)], [(0, -0.45)], [(0, -0.45)]); CREASE = N((0, 2, 4, 5, 8), (0, 3, 4, 6), (0, 3))
         def spring_w(name, z0=None):
-            """Peso pela altura nas juntas da mecha: tudo que balanca junto (dorso, pontas, camada de baixo) dobra na mesma linha."""
+            """Peso pela altura nas juntas da mecha: tudo que balanca junto (dorso, pontas, camada de baixo) dobra na mesma linha. "a+b" segue meio a meio duas mechas."""
+            if "+" in name:
+                wa, wb = map(spring_w, name.split("+"))
+                def both(i, v): A, B = wa(i, v), wb(i, v); return {k: (A.get(k, 0) + B.get(k, 0)) / 2 for k in {**A, **B}}
+                return both
             def w(i, v):
                 js = SPRINGS[name]; names = ["DEF-head"] + [f"Hair_{name}_{k + 1}" for k in range(len(js) - 1)]
                 if v.z >= js[0].z: return HEAD
@@ -608,7 +612,7 @@ for LOD in LODS:
                 d = (P[min(j + 1, n - 1)] - P[max(j - 1, 0)]).normalized(); axis = Vector((0, HC.y, min(c.z, HC.z)))
                 o = c - axis; o = (o - d * o.dot(d)).normalized(); sd = d.cross(o).normalized(); o, sd = o * math.cos(cr) + sd * math.sin(cr), sd * math.cos(cr) - o * math.sin(cr); FR.append((d, o, sd))
                 rings.append([c + sd * (x + skew * y * 0.4 + (rnd - 0.5) * 0.16 * (1 - x * x)) * W[j] + o * y * W[j] * thick for x, y in SECTION])
-            if spring and spring not in SPRINGS: SPRINGS[spring] = [P[int((n - 1) * q)] for q in joints] + [P[-1]]
+            if spring and "+" not in spring and spring not in SPRINGS: SPRINGS[spring] = [P[int((n - 1) * q)] for q in joints] + [P[-1]]
             ob = loft(rings, mat, spring_w(spring) if spring else HEAD, smooth_=True); me = ob.data; m_ = len(SECTION)
             tone = me.color_attributes.new("Tom", "FLOAT_COLOR", "POINT")   # onde a pincelada le: ao longo da mecha, atraves dela, qual mecha
             for i in range(len(me.vertices)): j, k = divmod(i, m_); tone.data[i].color = (f0 + (1 - f0) * j / (n - 1), (SECTION[k][0] + 1) / 2 if k < len(OUT) else 0.0, rnd, 1.0)
@@ -639,12 +643,17 @@ for LOD in LODS:
         TONE = ("Cabelo", "CabeloC", "CabeloB")
         def part(e, k=1.10): e = math.radians(e); return HC + Vector((PX * (1 - 0.5 * smooth(1.2, 2.0, e)), math.cos(e) * HR.y * k, math.sin(e) * HR.z * k))   # a risca, da testa (40) ao redemoinho (115)
         # costas: 7 mechas largas que saem do redemoinho e descem inteiras, em onda; comprimento desigual, pontas soltas
+        low = []
         for k in (3, 1, 5, 0, 6, 2, 4):
             a = 108 + 24 * k; ln = (0.985, 0.935, 0.965, 0.915, 0.955, 0.925, 0.975)[k]; tw = (7, -6, 8, -7, 6, -8, -6)[k]; up = 0.034 * (k % 2)
             lock([part(100 + 4 * (3 - abs(k - 3)), 1.04 + up), on(lerp(180, a, 0.85), 64, 1.165 + up), on(a - tw * 0.6, 30, 1.255 + up), fall(a + tw * 0.5, 0.300 + up, 1.355), fall(a - tw, 0.322 + up, 1.235), fall(a + tw * 0.5, 0.276 + up, 1.105), fall(a + tw * 1.3, 0.300 + up * 0.5, ln)],
                  [0.026, 0.088, 0.126, 0.126, 0.126, 0.100, 0.022], 0.40 if k % 2 else 0.30, TONE[k % 3], f"lg{a}", n=15, skew=0.3 if k % 2 else -0.3, joints=(0.42, 0.62, 0.82),
                  forks=((0.62, 0.46, 0.50, 0.012, 0.016), (-0.58, 0.42, 0.58, -0.030, 0.022)))
-            lock([on(a + 12, 40, 1.10), fall(a + 12, 0.258, 1.32), fall(a + 12, 0.266, 1.17), fall(a + 12, 0.242, 1.02)], [0.10, 0.115, 0.110, 0.040], 0.30, "CabeloB", f"lg{a}", n=9)   # camada de baixo fecha as frestas
+            SEED[0] += 1; low.append((a, SEED[0]))
+        # camada de baixo fecha as frestas: funda, e puxada pelas duas mechas que cobre (presa a uma so, furava a outra na virada)
+        seed = SEED[0]
+        for a, s in low: SEED[0] = s - 1; lock([on(a + 12, 40, 1.06), fall(a + 12, 0.236, 1.32), fall(a + 12, 0.226, 1.17), fall(a + 12, 0.208, 1.02)], [0.10, 0.115, 0.110, 0.040], 0.30, "CabeloB", f"lg{a}+lg{a + 24}" if a < 252 else f"lg{a}", n=9)
+        SEED[0] = seed
         # lados: massa ondulada por cima do ombro
         for sx in (-1, 1):
             m = "m" if sx < 0 else ""
