@@ -105,7 +105,7 @@ namespace Whiskers.EditorTools
             var g = new GameObject(name);
             g.AddComponent<MeshFilter>().sharedMesh = mesh;
             g.AddComponent<MeshRenderer>().sharedMaterial = m;
-            if (y > 0.03f) g.AddComponent<MeshCollider>().sharedMesh = mesh;   // calcada e meio-fio: pisa em cima, nao dentro
+            g.AddComponent<MeshCollider>().sharedMesh = mesh;   // rua tambem: e o piso que o passo le (som e poeira)
             return g;
         }
 
@@ -322,22 +322,6 @@ namespace Whiskers.EditorTools
             Flowers(null, c, new Vector2(0.55f, 0.5f), 5 + h % 5, h, h % FlowerKinds.Length, (h / 7 + 1) % FlowerKinds.Length, 0.32f);
         }
 
-        // Cerca de ripas entre dois pontos locais (paralela ao x local); colisao numa caixa so, invisivel.
-        static void Fence(Transform root, Vector3 from, Vector3 to)
-        {
-            var m = Mat("Cerca", "#F3EBDD");
-            var d = to - from;
-            int n = Mathf.Max(1, Mathf.RoundToInt(d.magnitude / 0.4f));
-            for (int i = 0; i <= n; i++)
-                Part(root, "Cerca", m, from + d * (i / (float)n) + Vector3.up * 0.32f, new Vector3(0.09f, 0.64f, 0.07f), false);
-            var mid = (from + to) / 2f;
-            var size = new Vector3(Mathf.Abs(d.x) + 0.09f, 0.06f, Mathf.Abs(d.z) + 0.05f);
-            Part(root, "Cerca", m, mid + Vector3.up * 0.22f, size, false);
-            Part(root, "Cerca", m, mid + Vector3.up * 0.5f, size, false);
-            var block = Part(root, "Cerca colisao", m, mid + Vector3.up * 0.5f, new Vector3(Mathf.Max(size.x, 0.2f), 1f, Mathf.Max(size.z, 0.2f)));
-            block.GetComponent<Renderer>().enabled = false;
-        }
-
         // Miolo entre as ruas: arvore, arbusto, pedra e flor onde sobra espaco, sorteado pela posicao (mesmo mapa a cada build).
         static void Scatter(IList<Via> vias, Material trunk, Material leaf)
         {
@@ -356,7 +340,7 @@ namespace Whiskers.EditorTools
                     // arvore e moita moram perto das casas e da rua; a beira da praia fica com os coqueiros
                     bool interior = InIsland(p, 8.5f);
                     if (roll < 18 && clear > 2.4f && clear < 8f && interior) g = Tree(p, trunk, leaf);
-                    else if (roll < 36 && clear < 6f && interior) g = Tree(p, trunk, leaf, "Arbusto", bushLeaf[h % 3]);
+                    else if (roll < 42 && clear < 6f && interior) g = Tree(p, trunk, leaf, "Arbusto", bushLeaf[h % 3]);
                     else if (roll < 36)
                     {
                         // grupinho: uma pedra grande com 1 ou 2 menores encostadas
@@ -365,7 +349,7 @@ namespace Whiskers.EditorTools
                         Rock(p + Quaternion.Euler(0f, h % 360, 0f) * new Vector3(big * 0.6f, 0f, 0.1f), big * 0.4f, h / 7, true).transform.SetParent(root, true);
                         if (h % 2 == 0) Rock(p + Quaternion.Euler(0f, h % 360 + 130f, 0f) * new Vector3(big * 0.55f, 0f, 0f), big * 0.28f, h / 13, true).transform.SetParent(root, true);
                     }
-                    else if (roll < 52) FlowerPatch(p, h);
+                    else if (roll < 74) FlowerPatch(p, h);
                     if (g != null) g.transform.SetParent(root, true);
                 }
             // flores soltas ficam na raiz da cena; junta tudo no mesmo grupo

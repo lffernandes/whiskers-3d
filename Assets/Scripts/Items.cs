@@ -57,7 +57,7 @@ namespace Whiskers
             new Item { id = "caixa", name = "Caixa de transporte", icon = "inventory_2", kind = ItemKind.Ferramenta, price = 35, uses = 6,
                        description = "Vai nas costas da Izzy. Sem ela não dá pra levar gato. Cada vez que um gato entra gasta 1 uso; no último, ela quebra quando o gato sair." },
             new Item { id = "curativo", name = "Cura leve", icon = "healing", kind = ItemKind.Consumivel, price = 12, heals = Injury.Leve, prop = "Gaze",
-                       description = "Gaze e faixa pra ferimento leve. Ferimento médio precisa de uma cura média ou do veterinário." },
+                       description = "Gaze e faixa pra ferimento leve. Trate no canto dos gatos, em casa, ou ali mesmo na rua. Ferimento médio é com o veterinário, na cidade." },
             // Ainda sem loja (price 0): a regra ja vale quando ela aparecer na mochila.
             new Item { id = "cura_media", name = "Cura média", icon = "medical_services", kind = ItemKind.Consumivel, heals = Injury.Medio, prop = "Gaze",
                        description = "Trata ferimento médio, e leve também." },

@@ -7,6 +7,11 @@ namespace Whiskers.Tests
     {
         [TestCase("Ground", Footsteps.Surface.Grama)]
         [TestCase("Canteiro", Footsteps.Surface.Grama)]
+        [TestCase("Areia", Footsteps.Surface.Areia)]
+        [TestCase("CalcadaLoja", Footsteps.Surface.Pedra)]
+        [TestCase("Estacionamento", Footsteps.Surface.Pedra)]
+        [TestCase("Caminho", Footsteps.Surface.Pedra)]
+        [TestCase("MeioFio", Footsteps.Surface.Pedra)]
         [TestCase("Road", Footsteps.Surface.Pedra)]
         [TestCase("Calcada", Footsteps.Surface.Pedra)]
         [TestCase("FloorTile", Footsteps.Surface.Pedra)]

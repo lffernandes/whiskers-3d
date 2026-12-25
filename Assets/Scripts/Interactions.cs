@@ -100,7 +100,7 @@ namespace Whiskers
             {
                 var cure = CureFor(level, inv);
                 list.Add(new Option { id = "cuidar", icon = "healing", label = "Cuidar de ferimento", detail = cure != null ? $"Usa 1 {cure.name.ToLower()} (tem {inv.Count(cure.id)})" : null,
-                    reason = cure == null ? (level > Injury.Leve ? $"Este ferimento precisa de uma {Items.CureName(level)}" : "Falta uma cura leve. Compre no veterinário")
+                    reason = cure == null ? (level > Injury.Leve ? $"Este ferimento precisa de uma {Items.CureName(level)}" : "Falta uma cura leve. Compre no pet shop")
                            : scared ?? (cat.Trusts(70f) ? null : "Só deixa tratar quem já ganhou a confiança"), run = () => Treat(cat, cure) });
             }
 
@@ -188,7 +188,7 @@ namespace Whiskers
             if (wary)   // cheira a mao antes; as vezes ainda nao e hora
             {
                 Cat.Pose(7);
-                Sound.Play("fareja", 0.35f, Cat);
+                Sound.Play("fareja", 0.7f, Cat);
                 hands.ReachFor(() => Cat.Body.Muzzle + Cat.transform.forward * 0.13f);   // na frente do focinho, sem encostar
                 yield return Wait(1.3f);
                 if (UnityEngine.Random.value < 0.35f * (1f - street.Trust / 70f) * 2f)
@@ -213,9 +213,14 @@ namespace Whiskers
             stroke = Time.time;
             face.Show(Mood.Feliz);
             Cat.Pose(6);
-            Sound.Play("pelo", 0.35f);   // o ronrom vem do gato enquanto dura a pose (CatVoice)
+            Cat.Voice("trinado");   // o ronrom vem do gato enquanto dura a pose (CatVoice)
             Cat.Hearts(3);
-            yield return On("solta", 4f);
+            for (float t = 0f, rub = 0f; t < 4f && !fired.Contains("solta"); t += Time.deltaTime)
+            {
+                if (t >= rub) { rub += 1.2f; Sound.Play("pelo", 0.75f, Cat, gap: 0.5f); }   // um deslizar por passada da mao
+                yield return null;
+            }
+            Cat.Purr(4f);
             float touched = Time.time - stroke;
             hands.ReachFor(null);
             // Mesmo ritmo de ficar calma perto dele: ganho por segundo de contato, so no fim e so se ele ficou.
@@ -235,7 +240,7 @@ namespace Whiskers
             var bowl = hands.Hold(Props.Spawn("Pote"), Grip.Aberta, 0.03f);
             face.Show(Mood.Acolhedora);
             Props.Spawn(food.prop, bowl.transform).transform.localPosition = Vector3.zero;
-            Sound.Play(food.id == "sache" ? "sache" : "racao", 0.4f);
+            Sound.Play(food.id == "sache" ? "sache" : "racao", 0.8f);
             hands.ReachFor(() => spot + Vector3.up * 0.07f);
             yield return On("oferece", 1.6f);
             bowl = hands.Release();
@@ -258,7 +263,7 @@ namespace Whiskers
             for (float t = 0f; t < 1f && g != null; t += Time.deltaTime * 3.5f) { g.transform.SetPositionAndRotation(Vector3.Lerp(g.transform.position, to, t), Quaternion.identity); yield return null; }
             if (g == null) yield break;
             g.transform.position = to;
-            Sound.Play("pote", 0.4f, g.transform);
+            Sound.Play("pote", 0.8f, g.transform);
         }
 
         IEnumerator ThrowFlow(Item item)
@@ -268,7 +273,7 @@ namespace Whiskers
             face.Show(Mood.Concentrada);
             hands.ReachFor(() => transform.TransformPoint(0.22f, 1.0f, 0.32f));
             hands.LookAt(() => aim.Point);
-            Sound.Play("pega", 0.3f);
+            Sound.Play("pega", 0.6f);
             izzy.ActFace = Flat(Cat.transform.position - transform.position);
             yield return Aiming(item.toy, true);
             var target = aim.Point;
@@ -282,7 +287,7 @@ namespace Whiskers
             State = Phase.EmAndamento;
             reserved = null;   // daqui em diante quem devolve e o proprio brinquedo
             var toy = ToyItem.Throw(held, item, inv, Aim.Launch(held.transform.position, target + Vector3.up * item.toy.radius, item.toy.throwSpeed));
-            Sound.Play("arremesso", 0.35f);
+            Sound.Play("arremesso", 0.7f);
             hands.LookAt(() => toy != null ? toy.transform.position : target);
             handed = true;
             Cat.StartChase(toy, inv);
@@ -354,7 +359,7 @@ namespace Whiskers
             var side = transform.position + transform.right * 0.42f + transform.forward * 0.28f;
             side.y = GroundAt(side, transform.position.y);
             extra.transform.SetPositionAndRotation(side, Quaternion.LookRotation(-transform.right + transform.forward * 0.6f));
-            Sound.Play("estojo", 0.4f);
+            Sound.Play("estojo", 0.8f);
             hands.Hold(Props.Spawn(cure.prop), Grip.Pinca, 0.015f);
             hands.ReachFor(() => extra != null ? extra.transform.position + Vector3.up * 0.15f : hands.Palm);
             yield return On("aplica", 1.8f);
@@ -364,11 +369,12 @@ namespace Whiskers
             settle = () => street.Heal(cure.heals);   // gastou: o curativo vale mesmo se parar no meio
             var paw = Cat.HurtPaw;
             hands.ReachFor(() => paw.position - Vector3.up * 0.03f + toMe * 0.03f + new Vector3(Mathf.Sin(Time.time * 7f), Mathf.Cos(Time.time * 5f), 0f) * 0.018f);
-            Sound.Play("gaze", 0.45f);
+            Sound.Play("gaze", 0.9f);
             yield return Wait(1.1f);
             yield return On("faixa", 3f);
             Cat.Bandage();
-            Sound.Play("fita", 0.4f);
+            Cat.Voice("trinado");
+            Sound.Play("fita", 0.8f);
             yield return On("tratar_fim", 2f);
             Settle();
             Cat.Hearts(2);
@@ -391,6 +397,7 @@ namespace Whiskers
             if (!inv.BoxIn(Cat)) throw new Stop(null);   // ja avisou o motivo
             State = Phase.EmAndamento;
             Cat.EnterBox();
+            Cat.Voice();
             Cat.Say($"*{Cat.Name} confiou em você!*", 2.5f);
             box.Door(false);
             yield return Wait(0.45f);
@@ -416,6 +423,7 @@ namespace Whiskers
             yield return cat.StepOut(box, exit);
             cat.FaceIzzy(true);
             cat.Say("*se espreguiça*");
+            Sound.Play("espreguica", 0.7f, cat, group: Sound.Group.Voz);
             cat.Pose(4);
             box.Door(false);
             yield return BoxUp();
@@ -429,9 +437,9 @@ namespace Whiskers
             Act("Caixa");
             yield return On("tira", 0.8f);
             Grab();
-            Sound.Play("caixa_pega", 0.4f);
+            Sound.Play("caixa_pega", 0.8f);
             yield return box.ToGround(at, Quaternion.LookRotation(dir), 0.75f);
-            Sound.Play("caixa_chao", 0.45f);
+            Sound.Play("caixa_chao", 0.9f);
             LetGo();
         }
 
@@ -441,7 +449,7 @@ namespace Whiskers
             Grab();
             yield return On("levanta", 0.7f);
             box.ToBack(0.8f);
-            Sound.Play("caixa_pega", 0.4f);
+            Sound.Play("caixa_pega", 0.8f);
             yield return Wait(0.3f);
             LetGo();
             yield return On("costas", 1f);
@@ -617,12 +625,13 @@ namespace Whiskers
             hands.Shape(Grip.Tocar);
             hands.ReachFor(() => Cat.Body.Crown + new Vector3(Mathf.Sin(Time.time * 6f), 0.2f, Mathf.Cos(Time.time * 5f)) * 0.06f);
             State = Phase.EmAndamento;
+            Cat.Voice("resmungo", 0.5f);   // banho ninguem ama
             var rest = Array.ConvertAll(corner.foam, f => f.localScale);
             try
             {
                 for (float t = 0f, drop = 0f; t < 3.2f; t += Time.deltaTime)
                 {
-                    if (t >= drop) { drop += 0.8f; Cat.Hearts(2, "water_drop", "icon--sky"); Sound.Play("agua", 0.4f, Cat, gap: 3f); }
+                    if (t >= drop) { drop += 0.8f; Cat.Hearts(2, "water_drop", "icon--sky"); Sound.Play("agua", 0.8f, Cat, gap: 3f); }
                     if (t > 2.2f && street.dirty) { street.Clean(); Cat.Hearts(3, "auto_awesome", "icon--honey"); }
                     float puff = 1f + 0.9f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 3.2f));
                     for (int i = 0; i < rest.Length; i++) corner.foam[i].localScale = rest[i] * (puff + 0.12f * Mathf.Sin(Time.time * 5f + i * 2f));
@@ -743,7 +752,7 @@ namespace Whiskers
             hands.Shape(Grip.Agarrar);
             if (toy != null)
             {
-                Sound.Play("guarda", 0.4f);
+                Sound.Play("guarda", 0.8f);
                 Ui.Toast(toy.item.icon, $"{toy.item.name} de volta na mochila.");
                 toy.Return();
             }
@@ -855,6 +864,7 @@ namespace Whiskers
             pushing = 0f;
             settle = null;
             last = transform.position;
+            if (cat != null) cat.Voice(cat.Trusts(70f) ? "trinado" : null, 0.6f);   // responde a quem chegou perto
             izzy.Acting = true;
             izzy.ActGoal = null;
             izzy.ActFace = transform.forward;

@@ -41,10 +41,10 @@ namespace Whiskers
             last = transform.position;
         }
 
-        /// <summary>Uma vocalizacao por vez no bairro: "trinado", "bufo", "resmungo" ou, sem nome, o miado dele.</summary>
-        public void Say(string sound = null, float volume = 0.6f)
+        /// <summary>Uma vocalizacao por vez no bairro (answer: reacao a Izzy, sai mesmo assim): "trinado", "bufo", "resmungo" ou, sem nome, o miado dele.</summary>
+        public void Say(string sound = null, float volume = 0.6f, bool answer = false)
         {
-            if (Time.time < quietUntil || Far > 12f) return;
+            if (!answer && Time.time < quietUntil || Far > 12f) return;
             quietUntil = Time.time + 1.8f;
             Sound.Play(sound ?? who.meow, volume, this, who.pitch, 0.5f, Sound.Group.Voz);
         }

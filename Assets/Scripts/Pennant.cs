@@ -9,6 +9,9 @@ namespace Whiskers
         public Vector3 axis = Vector3.forward;       // em volta do que gira (local do pano)
         public float rest = 6f, swing = 14f;         // graus: inclinacao da brisa e balanco
 
+        /// <summary>Pano de varal: o eixo da peca ja e a borda de cima, e o fio corre em x.</summary>
+        public void Hang() { hinge = Vector3.zero; axis = Vector3.right; rest = 4f; swing = 9f; }
+
         Transform[] cloth; Vector3[] at; Quaternion[] rot;
 
         void Start()

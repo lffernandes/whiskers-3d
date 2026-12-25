@@ -21,7 +21,7 @@ namespace Whiskers
         public CatBody Body => body != null ? body : body = GetComponent<CatBody>();
         CatVoice voice;
         /// <summary>Vocalizacao dele (CatVoice.Say); sem nome, o miado proprio.</summary>
-        public void Voice(string sound = null, float volume = 0.6f) { if (voice != null || TryGetComponent(out voice)) voice.Say(sound, volume); }
+        public void Voice(string sound = null, float volume = 0.6f) { if (voice != null || TryGetComponent(out voice)) voice.Say(sound, volume, true); }
         public void Purr(float seconds) { if (voice != null || TryGetComponent(out voice)) voice.PurrFor(seconds); }
         CatAnimator Poser => poser != null ? poser : poser = GetComponent<CatAnimator>();
         Izzy Player => izzy != null ? izzy : izzy = FindAnyObjectByType<Izzy>();
@@ -170,7 +170,7 @@ namespace Whiskers
             for (float t = 0f; t < total; t += Time.deltaTime) { transform.position = Perch.Arc(from, land, t, out _); yield return null; }
             transform.position = land;
             Body.airborne = false;
-            Sound.Play("salto", 0.4f, this);
+            Sound.Play("salto", 0.76f, this);
             if (Poser != null) Poser.Pace = 1f;
         }
 
@@ -180,7 +180,7 @@ namespace Whiskers
             yield return Glide(box.Entry, 0.6f, 0.05f, 4f, box.FloorAt);
             yield return Glide(box.seat.position + box.seat.forward * 0.11f, 0.42f, 0.02f, 4f, box.FloorAt);   // focinho antes do fundo
             Pose(10);
-            Sound.Play("acomoda", 0.4f, this);
+            Sound.Play("acomoda", 0.76f, this);
             for (float t = 0f; t < 1.6f && Body.Face(box.seat.forward, 230f) > 3f; t += Time.deltaTime)
             {
                 transform.position = Vector3.MoveTowards(transform.position, box.seat.position, 0.13f * Time.deltaTime);
@@ -215,12 +215,12 @@ namespace Whiskers
             yield return Glide(at + side.normalized * 0.44f, Trusts(70f) ? 0.55f : 0.3f);
             for (float t = 0f; t < 0.8f && Body.Face(at - transform.position) > 5f; t += Time.deltaTime) yield return null;
             Pose(7);
-            Sound.Play("fareja", 0.35f, this);
+            Sound.Play("fareja", 0.66f, this);
             yield return Until("cheirou", 1.9f);
             Pose(8);
             yield return Until("mordida", 1.2f);
             Ate = true;
-            Sound.Play(food.id == "sache" ? "mastiga_umido" : "mastiga_seco", 0.5f, this);
+            Sound.Play(food.id == "sache" ? "mastiga_umido" : "mastiga_seco", 0.95f, this);
             Offer(food.trust, $"*come {food.name.ToLower()}*");
             Hearts(2);
             var stuff = bowl.transform.childCount > 0 ? bowl.transform.GetChild(bowl.transform.childCount - 1) : null;
@@ -230,6 +230,7 @@ namespace Whiskers
                 yield return null;
             }
             Pose(-1);
+            Voice("trinado", 0.6f);
             for (float t = 0f; t < 0.35f; t += Time.deltaTime) { bowl.transform.localScale = Vector3.one * (1f - t / 0.35f); yield return null; }
         }
 
@@ -283,7 +284,7 @@ namespace Whiskers
             }
             toy = thrown;
             toy.Catch(this);
-            Sound.Play("patada", 0.4f, this);
+            Sound.Play("patada", 0.76f, this);
             inv.Played(this, thrown.item);
             Hearts(2);
             void Tap(string e) { if (e.StartsWith("patada") && toy != null) toy.Nudge(e.EndsWith("E") ? -1f : 1f); }
@@ -327,7 +328,7 @@ namespace Whiskers
         {
             faceIzzy = false;
             Taps = 0;
-            void Tap(string e) { if (e.StartsWith("patada") && Flat(lure.position) < 0.62f) { Taps++; Sound.Play("pena", 0.35f, this); } }
+            void Tap(string e) { if (e.StartsWith("patada") && Flat(lure.position) < 0.62f) { Taps++; Sound.Play("pena", 0.66f, this); } }
             AnimEvent += Tap;
             bool near = false;
             try

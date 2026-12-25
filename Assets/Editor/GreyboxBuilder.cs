@@ -19,7 +19,7 @@ namespace Whiskers.EditorTools
             Floresta(); Cidade();   // antes: a ilha e a cena que fica aberta no fim
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             treeShade.Clear(); LoadBoxes();
-            Shape(new Vector3(0f, 0f, 1f), 28f, 46f, PierHalf + 0.1f);
+            Shape(new Vector3(0f, 0f, 1f), IslandRX, IslandRZ, PierHalf + 0.1f);
 
             // Paleta warm cozy do GDD §14.3 (sombra nunca preto puro).
             var ground = Mat("Ground", "#94C47A");
@@ -151,6 +151,7 @@ namespace Whiskers.EditorTools
             cc.radius = 0.35f;
             izzy.AddComponent<Izzy>();
             izzy.AddComponent<Footsteps>();
+            KickUp(izzy);
             izzy.AddComponent<PhotoMode>();
             izzy.AddComponent<ViewMode>();
             izzy.AddComponent<Whiskbook>();
@@ -673,7 +674,7 @@ namespace Whiskers.EditorTools
                 m.SetFloat("_DetailNormalScale", tex switch { "Tijolo" => 0.45f, "Reboco" => 0.6f, "Madeira" => 0.7f, _ => 1f });   // parede pintada, nao rocha: relevo so sugerido
                 m.SetFloat("_DetailSwap", name == "RoadAv" ? 1f : 0f);
                 // nivel aparente no chao (parallax): pedra e tabua "saltam", junta afunda
-                m.SetFloat("_DetailParallax", name switch { "Caminho" => 0.035f, "Estacionamento" => 0.01f, "Calcada" => 0.03f, "MeioFio" => 0.015f, _ => name.StartsWith("Road") ? 0.05f : 0f });
+                m.SetFloat("_DetailParallax", name switch { "Caminho" => 0.035f, "Calcada" => 0.03f, "MeioFio" => 0.015f, _ => name.StartsWith("Road") ? 0.05f : 0f });
                 m.SetFloat("_WorldDetail", 1f);
                 m.EnableKeyword("_WORLD_DETAIL");
             }
@@ -726,7 +727,6 @@ namespace Whiskers.EditorTools
             if (name == "Rocha") return ("Reboco", 0.9f, 0.6f);
             if (name == "Cobre") return ("Patina", 1.6f, 1f);
             if (name == "PedraFonte") return ("Reboco", 0.8f, 0.7f);
-            if (name == "Estacionamento") return ("Asfalto", 0.35f, 1f);
             if (name == "PisoPier") return ("Deck", 0.28f, 0.85f);
             if (name is "FarolBranco" or "FarolVermelho") return ("Reboco", 0.7f, 0.8f);
             if (name == "FarolTelhado") return ("Telha", 0.8f, 0.9f);

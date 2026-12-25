@@ -108,8 +108,8 @@ namespace Whiskers
                 if (inv == null || inv.Money < price) { Debug.Log($"[Care] sem dinheiro pra {action}"); return; }
                 inv.Money -= price;
             }
-            if (action == "banho") { cat.Clean(); Sound.Play("agua", 0.5f); }
-            else if (action == "consulta") { cat.Cure(); Sound.Play("gaze", 0.45f); }
+            if (action == "banho") { cat.Clean(); Sound.Play("agua", 0.85f); }
+            else if (action == "consulta") { cat.Cure(); Sound.Play("gaze", 0.77f); }
             Debug.Log($"[Care] {cat.catName}: {action} -> {cat.HealthLabel}");
             if (!CanTreat(place, cat)) Close();
         }
@@ -134,7 +134,7 @@ namespace Whiskers
             }
             // O que este lugar nao resolve: diz pra onde levar (guia o jogador sem popup).
             if (place != Place.PetShop && cat.dirty) Pending("water_drop", cat.dirt == Dirt.Leve ? "Um pouco suja: banho em casa ou no pet shop" : "Muito suja: banho só no pet shop");
-            if (place != Place.Veterinario && cat.sick) Pending("medical_services", "Doente: leve ao veterinário");
+            if (place != Place.Veterinario && cat.sick) Pending("medical_services", "Doente: leve ao veterinário, na cidade");
             Button first = null;
             foreach (var b in screen.body.Children()) if (b is Button bt && bt.enabledSelf) { first = bt; break; }
             var target = first;

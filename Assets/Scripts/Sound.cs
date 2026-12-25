@@ -79,7 +79,7 @@ namespace Whiskers
             rooms = FindObjectsByType<Interior>();
             var p = GameObject.Find("Praca dos Gatos");
             plaza = p != null ? p.transform.position : null;
-            coast = scene.name == Worlds.City ? new Vector3(46f, 30f, 0f) : scene.name == SaveGame.Game ? new Vector3(28f, 46f, 1f) : new Vector3(40f, 40f, 0f);
+            coast = scene.name == Worlds.City ? new Vector3(46f, 30f, 0f) : scene.name == SaveGame.Game ? new Vector3(25.5f, 42f, 1f) : new Vector3(40f, 40f, 0f);
             foreach (var b in birds) b.at = Time.time + Random.Range(b.min * 0.3f, b.max);
             scenery = scene.name;
             place = null;
@@ -223,7 +223,7 @@ namespace Whiskers
         bool Inside { get { foreach (var r in rooms) if (r != null && r.IzzyInside) return true; return false; } }
 
         // 0 no miolo, 1 na beira da agua. coast: raios em x e z e o centro em z, os mesmos do GreyboxBuilder.Shape de cada cena.
-        Vector3 coast = new(28f, 46f, 1f);
+        Vector3 coast = new(25.5f, 42f, 1f);
         public static float Shore(Vector3 p, Vector3 coast) => Mathf.InverseLerp(0.5f, 0.95f, new Vector2(p.x / coast.x, (p.z - coast.z) / coast.y).magnitude);
 
         /// <summary>Musica do lugar: dentro de casa, floresta, cidade; na ilha, noite, praca e o resto.</summary>
@@ -286,8 +286,8 @@ namespace Whiskers
         void Update()
         {
             AudioListener.pause = Menus.Paused;   // musica, ambiente e interface ignoram: passos e gatos param no meio e continuam
-            bool talk = Dialogue.IsOpen;
-            Slide(ref duck, phrase.isPlaying ? 0.3f : talk ? 0.45f : Menus.Paused ? 0.5f : 1f);
+            bool talk = Dialogue.IsOpen, caring = izzy != null && izzy.Acting;   // mexendo com um gato, a musica da licenca
+            Slide(ref duck, phrase.isPlaying ? 0.3f : talk ? 0.45f : caring ? 0.6f : Menus.Paused ? 0.5f : 1f);
             Slide(ref ambientDuck, talk ? 0.55f : Menus.Paused ? 0.4f : 1f);
             Where();
             Music();

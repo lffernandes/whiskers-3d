@@ -143,11 +143,21 @@ namespace Whiskers.EditorTools
             for (int i = 0; i < 5; i++)
             {
                 bool hers = i == 3;
+                if (i == 1)   // o veterinario da regiao: quem adoece ou se machuca feio vem de barco pra ca
+                {
+                    var v = Building("Veterinario", new Vector3(-10f, 0f, 3f), 0f, Mat("WallVet", "#E4EEF4"), Mat("RoofVet", "#5E7F9E"), true, Kind.Loja, "Veterinário", "#7FA6C9", Mat("FloorTile", "#E9E4D8"));
+                    FurnishVet(v); v.SetParent(map, true); continue;
+                }
                 string label = hers ? "Casa da Dona Cida" : null;
                 int look = hers ? 1 : i + 2;
                 var b = Building(label ?? "Casa", new Vector3(-20f + i * 10f, 0f, 3f), 0f, Pick("WallCasa", HouseWalls, look), Pick("RoofCasa", HouseRoofs, look), hers, Kind.Casa, label, null, wood);
                 if (hers) { FurnishHome(b); DonaCida(b); }
                 b.SetParent(map, true);
+            }
+            foreach (float x in new[] { -10f, 10f })   // caminho de pedra ate as duas portas que abrem
+            {
+                var path = new Via(x < 0f ? 1.3f : 0.7f, 1f, new(x, -4.3f), new(x, -2f), new(x, 0.6f));
+                Ribbon("Via Caminho", Mat("Caminho", "#D9C6A5"), path, -path.half, path.half, 0.035f, _ => false, holes: false).transform.SetParent(map, true);
             }
             var trunk = Mat("Trunk", "#8A6A4F"); var leaf = Mat("Leaf", "#8DBF7A");
             // atras das casas, os predios altos: e uma cidade grande. Ali nao se anda

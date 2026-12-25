@@ -27,7 +27,7 @@ namespace Whiskers.Tests
                 foreach (System.Text.RegularExpressions.Match linha in System.Text.RegularExpressions.Regex.Matches(System.IO.File.ReadAllText(f), "Sound\\.(Play|Ui|Loop)\\([^;]*"))
                     foreach (System.Text.RegularExpressions.Match n in System.Text.RegularExpressions.Regex.Matches(linha.Value, "\"([a-z]+(_[a-z]+)*)\""))
                         if (n.Groups[1].Value is not ("sache" or "ratinho" or "bolinha")) Assert.IsTrue(tem.Contains(n.Groups[1].Value), $"{n.Groups[1].Value} em {f}");
-            foreach (var p in new[] { "Pedra", "Grama", "Madeira" }) Assert.GreaterOrEqual(Resources.LoadAll<AudioClip>("Passos/" + p).Length, 4, p);
+            foreach (var p in new[] { "Pedra", "Grama", "Madeira", "Areia" }) Assert.GreaterOrEqual(Resources.LoadAll<AudioClip>("Passos/" + p).Length, 4, p);
         }
 
         [Test]

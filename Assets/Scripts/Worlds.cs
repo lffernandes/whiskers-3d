@@ -23,7 +23,7 @@ namespace Whiskers
             {
                 "O notebook da sala muda as cores e texturas da casa. Cada gato devolvido libera novas opções.",
                 "O canto dos gatos resolve sujeira leve com um banho e arranhão com uma cura leve.",
-                "Sujeira pesada pede banho no pet shop. Gato doente precisa do veterinário.",
+                "Sujeira pesada pede banho no pet shop. Gato doente precisa do veterinário, que fica na cidade.",
                 "Dormir leva sempre para a manhã do dia seguinte.",
                 "À noite o barco não sai, mas alguns gatos da ilha só aparecem nessa hora.",
                 "O baú da casa guarda os itens que você não quer levar na mochila.",
@@ -38,13 +38,14 @@ namespace Whiskers
                 "O tempo não passa enquanto a Izzy explora. Só voltar para a ilha muda o período.",
                 "Da floresta dá para ir de barco até a cidade na mesma saída.",
             } },
-            new() { name = "Cidade", about = "Onde moram os tutores. Ainda crua: só a rua da Dona Cida.", scene = City, unlocked = () => true, outing = true, art = "cidade", tips = new[]
+            new() { name = "Cidade", about = "Onde moram os tutores. Tem a rua da Dona Cida e o veterinário.", scene = City, unlocked = () => true, outing = true, art = "cidade", tips = new[]
             {
                 "Cada tutor espera um gato certo: leve na caixa exatamente o gato do pedido.",
                 "Para entregar um gato, fale com o tutor levando o gato na caixa. Não precisa de foto.",
                 "As entregas acontecem de manhã e à tarde. À noite os tutores estão dormindo.",
                 "Os pedidos de quem procura um gato aparecem no celular da Izzy.",
                 "A caixa de transporte leva um gato por vez.",
+                "O veterinário fica na rua principal e cuida de doença e de ferimento que não dá para tratar em casa.",
                 "Da cidade dá para ir de barco até a floresta sem mudar o período.",
             } },
         };

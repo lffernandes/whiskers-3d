@@ -11,7 +11,7 @@ Complementa `identidade-visual.md`, que continua mandando. Código em `Assets/Ed
 | Casa vizinha | tijolo pintado de verde | duas águas, telha marrom | venezianas e chaminé terracota |
 | Mercado | reboco creme | platibanda reta | toldo verde |
 | Pet Shop | reboco azul-claro | platibanda reta | toldo azul |
-| Veterinário | reboco branco | platibanda com degrau | toldo azul-claro, cerâmica por dentro |
+| Veterinário (na cidade) | reboco branco | platibanda com degrau | toldo azul-claro, cerâmica por dentro |
 | Padaria | tijolo claro | empena virada para a rua | chaminé do forno, toldo salmão |
 | Farol | faixas vermelhas e brancas | cúpula escura | visto só de longe: poucos detalhes |
 
@@ -47,6 +47,12 @@ Complementa `identidade-visual.md`, que continua mandando. Código em `Assets/Ed
 | Loja | cavalete ABERTO | placa FECHADO |
 
 A casa da Izzy segue a mesma regra, com a arandela dela no lugar do lampião. Prédio novo passa `enterable` para `Building` e recebe os sinais sozinho.
+
+## Lotes e cantos da ilha
+
+- Cada casa tem um lote fechado por cerca (`Lot` e `Fence` em `GreyboxBuilder.Ilha.cs`), com uma abertura no caminho da porta. A casa da Izzy tem murinho amarelo com portão na frente e cerca branca no resto. Loja tem adro de pedra no lugar do lote.
+- Rua de 3,1 m com calçada de 1,1 m de cada lado. Poste fica na grama, junto da calçada.
+- Cantos: mirante, laguinho, pomar, horta, fogueira, canoa, guarda-sol, piquenique. Poucos objetos por canto, com chão próprio e lugar livre para andar. Peças em `Art/ilha_build.py`.
 
 ## O que sai da frente da Izzy
 

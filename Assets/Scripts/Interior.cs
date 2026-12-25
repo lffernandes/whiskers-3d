@@ -106,6 +106,7 @@ namespace Whiskers
             nearArea.Expand(new Vector3(nearMargin * 2f, 0f, nearMargin * 2f));
             bool near = !now && nearArea.Contains(p);
             if (now && !inside && !string.IsNullOrEmpty(displayName)) Ui.Banner(displayName.StartsWith("Casa") ? "home" : "storefront", displayName);
+            if (now != inside && !string.IsNullOrEmpty(displayName) && !displayName.StartsWith("Casa")) Sound.Play("sino_loja", now ? 0.8f : 0.45f, gap: 1.5f);   // a porta da loja bate no sino
             inside = now;
             bool open = inside || Peek;
 

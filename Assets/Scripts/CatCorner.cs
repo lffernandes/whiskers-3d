@@ -16,10 +16,10 @@ namespace Whiskers
         public static (Care care, string why) For(Dirt dirt, Injury injury, bool sick, bool hasCure)
         {
             if (dirt == Dirt.Leve) return (Care.Banho, null);
-            if (injury == Injury.Leve) return hasCure ? (Care.Curativo, null) : (Care.Nada, "Falta uma cura leve. O veterinário vende.");
+            if (injury == Injury.Leve) return hasCure ? (Care.Curativo, null) : (Care.Nada, "Falta uma cura leve. O pet shop vende.");
             if (dirt == Dirt.Pesada) return (Care.Nada, "Sujeira pesada não sai na bacia: precisa do banho do pet shop.");
-            if (injury > Injury.Leve) return (Care.Nada, "Este ferimento é grave demais para tratar em casa. Leve ao veterinário.");
-            if (sick) return (Care.Nada, "Está doente: só o veterinário resolve.");
+            if (injury > Injury.Leve) return (Care.Nada, "Este ferimento é grave demais para tratar em casa. Leve ao veterinário, na cidade.");
+            if (sick) return (Care.Nada, "Está doente: só o veterinário da cidade resolve.");
             return (Care.Nada, "Está limpa e saudável!");
         }
 
