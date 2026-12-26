@@ -73,6 +73,7 @@ Capturas: `Art/Interface_previas/`. UI Toolkit montado por código (`Ui.cs` + `A
 | Item rápido: usar, anterior, próximo | R, 1, 2 | B, LB, RB |
 | Mochila / Celular / Diário | Tab / Q / J | View / Y / direcional esquerdo |
 | Câmera / Ver de perto / Lanterna | F / V / L | X / direcional baixo / direcional cima |
+| Lanterna: guardar, apontar | segurar L, mouse | segurar direcional cima, analógico direito |
 | Pausa | Esc | Menu |
 | Câmera: fotografar, publicar, aproximar, afastar | E, P, =, - | A, Y, RB, LB |
 | Menus: escolher, voltar, trocar aba | Enter ou E, Esc, PgUp/PgDn | A, B, LB/RB |

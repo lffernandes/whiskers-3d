@@ -30,7 +30,7 @@ namespace Whiskers.Tests
 
         [Test] public void BauRecusaItemChaveEItemEmUso()
         {
-            Assert.IsNotNull(inv.Store("lanterna"));
+            inv.Add("lanterna"); Assert.IsNotNull(inv.Store("lanterna"));
             Assert.AreEqual(1, inv.Owned("lanterna"));
             inv.Add("bolinha"); Assert.IsTrue(inv.Reserve("bolinha"));
             Assert.IsNotNull(inv.Store("bolinha"), "o gato esta com ela");

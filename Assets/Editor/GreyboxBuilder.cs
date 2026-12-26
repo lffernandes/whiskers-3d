@@ -166,16 +166,8 @@ namespace Whiskers.EditorTools
             var ui = new GameObject("UI").AddComponent<UnityEngine.UIElements.UIDocument>();
             ui.panelSettings = Whiskers.EditorTools.UiSetup.Ensure();
 
-            // Lanterna da Izzy: liga/desliga com L, bateria (Lantern.cs). Referencia do rewind02.
-            var lantern = new GameObject("Lanterna").AddComponent<Light>();
-            lantern.type = LightType.Point;
-            lantern.color = HexColor("#FFD08A");
-            lantern.range = 11f;
-            lantern.intensity = 12f;
-            lantern.transform.SetParent(izzy.transform, false);
-            lantern.transform.localPosition = new Vector3(0f, 2.2f, 0.4f);
-            lantern.enabled = false;
-            izzy.AddComponent<Lantern>().lightSource = lantern;
+            LanternPrefab();   // vai pra mao dela em tempo de jogo (Lantern.cs)
+            izzy.AddComponent<Lantern>();
             return izzy;
         }
 

@@ -42,6 +42,7 @@ Lista em `SheenFor`, no `GreyboxBuilder.cs`: postes e ferros 0,10; metal, latão
 
 - Uma luz de verdade a mais na ilha: `Luz da porta`, na arandela da casa da Izzy, desligada quando a casa abre por dentro.
 - Em personagem, a soma das luzes práticas para em 0,85 da cor dele. Assim a lanterna não estoura rosto nem casaco.
+- Lanterna: spot com sombra na mão da Izzy ([lanterna.md](lanterna.md)).
 - O alcance curto dos postes continua: poça redonda embaixo de cada um.
 
 ### Ar
@@ -68,3 +69,8 @@ Na qualidade Mobile o foco suave fica desligado: custaria ler a profundidade da 
 ## Como fotografar
 
 Renderize numa textura HDR e copie depois para uma comum. Direto numa textura comum a Unity corta a luz em 1 e o halo some da foto, mesmo aparecendo no jogo.
+
+## Fogueira e estrelas
+
+- **Fogueira da praia** (`Campfire`, `WhiskersFire.shader`): apagada de dia, pega fogo em 2,5 s quando as luzes da rua acendem. Chama em três tons chapados, brasa, fagulhas, fio de fumaça e uma luz curta (4,2 de força, 6,5 m) que oscila junto. Com "Reduzir movimento" a chama fica lenta e a luz não oscila.
+- **Estrelas** (`Stars` em `WhiskersSky.shader`): três levas com lugar, tamanho, brilho e tom sorteados na direção do céu, regiões cheias e vazias e uma faixa mais povoada. Cintilam devagar e não passam na frente da lua.

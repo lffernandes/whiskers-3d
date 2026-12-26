@@ -88,7 +88,12 @@ kit = join("Estojo", [box((0, 0, .055), (.17, .10, .11), "Branco", .022), box((0
 gaze = join("Gaze", [box((0, 0, 0), (.055, .045, .018), "Gaze", .008)])
 fx = join("Faixa", [ring((0, 0, 0), .030, .010, "Gaze"), ring((0, 0, .013), .030, .009, "Gaze"), box((0, -.041, .006), (.016, .004, .016), "Cruz", .002)])
 
-SETS = {"Caixa": [corpo, porta], "Bolinha": [nov], "Ratinho": [rat], "Varinha": [var], "Pena": [pena], "Pote": [pote], "Comida_racao": [rac], "Comida_sache": [pat], "Estojo": [kit], "Gaze": [gaze], "Faixa": [fx]}
+# ---- lanterna de mao: a palma fecha na origem, o vidro olha pra frente
+lan = join("Lanterna", [tube([(0, .085, 0), (0, -.055, 0)], .0185, "NoveloChave", straight=True), ball((0, .084, 0), (.0185, .010, .0185), "Couro"), ring((0, .066, 0), .0185, .003, "Couro", (math.pi / 2, 0, 0)), ring((0, -.050, 0), .020, .004, "CaixaCreme", (math.pi / 2, 0, 0)),
+    tube([(0, -.052, 0), (0, -.085, 0), (0, -.116, 0)], .021, "Cruz", tip=1.62), ring((0, -.116, 0), .033, .0045, "CaixaCreme", (math.pi / 2, 0, 0)), box((0, -.036, .0185), (.012, .022, .008), "Cruz", .003), ring((0, .100, -.004), .012, .0028, "Couro", (0, math.pi / 2, 0))])
+bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=.031, depth=.004, location=(0, -.1185, 0), rotation=(math.pi / 2, 0, 0)); vid = done("Gaze"); vid.name = "Lanterna_Vidro"
+
+SETS = {"Caixa": [corpo, porta], "Bolinha": [nov], "Ratinho": [rat], "Varinha": [var], "Pena": [pena], "Pote": [pote], "Comida_racao": [rac], "Comida_sache": [pat], "Estojo": [kit], "Gaze": [gaze], "Faixa": [fx], "Lanterna": [lan, vid]}
 os.makedirs(out, exist_ok=True)
 for name, objs in SETS.items():
     bpy.ops.object.select_all(action="DESELECT")
@@ -99,7 +104,7 @@ print("[props]", {n: sum(len(o.data.polygons) for o in v) for n, v in SETS.items
 if rest:
     x = 0
     for i, (n, objs) in enumerate(SETS.items()):
-        if n != "Caixa": objs[0].location += Vector((-.75 + (i - 1) * .2, -.55, .06 if n in ("Bolinha", "Ratinho", "Varinha", "Gaze", "Faixa") else (.14 if n == "Pena" else 0)))
+        if n != "Caixa": objs[0].location += Vector((-.75 + (i - 1) * .2, -.55, .06 if n in ("Bolinha", "Ratinho", "Varinha", "Gaze", "Faixa", "Lanterna") else (.14 if n == "Pena" else 0)))
     bpy.ops.mesh.primitive_plane_add(size=6); s = bpy.context.scene; s.world = bpy.data.worlds.new("w"); s.world.color = (.8, .8, .8)
     bpy.ops.object.light_add(type="SUN", rotation=(.7, .3, 0)); bpy.context.object.data.energy = 3
     bpy.ops.object.camera_add(location=(1.1, -2.2, 1.5)); c = bpy.context.object; c.rotation_euler = (Vector((0.05, -.3, .1)) - c.location).to_track_quat("-Z", "Y").to_euler(); c.data.lens = 48; s.camera = c

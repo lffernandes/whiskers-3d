@@ -107,6 +107,16 @@ namespace Whiskers
                 else if (sel.id == "caixa")
                     Ui.Btn("inventory_2", inv.BoxEquipped ? "Guardar na mochila" : "Pôr nas costas", () => { if (inv.EquipBox(!inv.BoxEquipped)) Sound.Ui("ui_item"); else Sound.Ui("ui_nao"); Refresh(); }, "btn--primary", detail);
             }
+            if (sel.id == "lanterna")
+            {
+                var lamp = GetComponent<Lantern>();
+                var charge = Ui.El("row", detail);
+                charge.style.alignSelf = Align.Stretch;
+                Ui.Bar(lamp.Low ? "bar--terracotta grow" : "bar--leaf grow", charge, out var level);
+                Ui.Fill(level, lamp.Battery / 100f);
+                Ui.Text(lamp.Charge, "caption sp", charge);
+                Ui.Btn("flashlight", lamp.Out ? "Guardar na mochila" : "Levar na mão", () => { lamp.Carry(!lamp.Out); Sound.Ui("ui_item"); Refresh(); }, "btn--primary", detail);
+            }
             if (sel.trust <= 0f) return;
             if (sel.id == inv.Quick) { var c = Ui.Chip("star", "Item rápido", "chip--honey", detail); Ui.Key("QuickItem", c); }
             else Ui.Btn("star", "Usar como item rápido", () => { inv.Quick = sel.id; Sound.Ui("ui_item"); Refresh(); }, "btn--primary", detail);

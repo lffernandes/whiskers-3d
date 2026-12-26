@@ -18,6 +18,7 @@ namespace Whiskers
             public Vector3? palm;           // palma virada pra ca nos gestos (mundo)
             public Func<(Vector3 at, Vector3 normal)> skin; // superficie que a palma toca: o punho dobra pra ela deitar em cima
             public Vector3 normal;
+            public Func<Vector3> rod;       // cabo na mao: pra onde a ponta do polegar olha; o punho acompanha
         }
 
         Animator anim;
@@ -61,7 +62,7 @@ namespace Whiskers
         public void Touch(Func<(Vector3 at, Vector3 normal)> skin) { Aim(right, () => skin().at); right.skin = skin; right.normal = skin().normal; }
         /// <summary>As duas maos (caixa de transporte): uma de cada lado.</summary>
         public void ReachBoth(Func<Vector3> rightHand, Func<Vector3> leftHand) { Aim(right, rightHand); Aim(left, leftHand); }
-        static void Aim(Side s, Func<Vector3> where) { s.palm = null; if (where != null) s.skin = null; if (s.weight < 0.02f && where != null) s.at = PalmOf(s); s.target = where; }
+        static void Aim(Side s, Func<Vector3> where) { s.palm = null; s.rod = null; if (where != null) s.skin = null; if (s.weight < 0.02f && where != null) s.at = PalmOf(s); s.target = where; }
         public void LookAt(Func<Vector3> where) { if (look == null && where != null) gaze = lookWeight > 0.05f ? gaze : where(); look = where; }
 
         /// <summary>Forma da mao direita (e da esquerda, se pedida).</summary>
@@ -72,6 +73,22 @@ namespace Whiskers
         /// <summary>Entrega o objeto a quem chamou (soltou no chao, arremessou): os dedos abrem.</summary>
         public GameObject Release(Grip after = Grip.Aberta) { var g = Held; Held = null; pointAt = null; Shape(after); return g; }
         void DropHeld() { if (Held != null) Destroy(Held); Held = null; pointAt = null; }
+
+        // ---- lanterna: a mao esquerda leva o cabo enquanto nenhuma acao precisa dela
+        /// <summary>Pra onde ela olha com a lanterna; qualquer olhar mandado passa na frente.</summary>
+        public Func<Vector3> glance;
+        public Vector3 LeftShoulder => left.shoulder.position;
+        /// <summary>Leva o cabo ate "at", virado pra "dir". Falso = a mao esta com outra acao.</summary>
+        public bool Carry(Func<Vector3> at, Func<Vector3> dir)
+        {
+            if (left.target != null && left.target != at) return false;
+            if (left.target == null) { Aim(left, at); left.fingers.Pose(Grip.Agarrar); }
+            left.rod = dir;
+            return true;
+        }
+        public void Uncarry(Func<Vector3> at) { if (left.target == at) { left.target = null; left.fingers.Pose(Grip.Relaxada); } }
+        /// <summary>O cabo como a mao esquerda o segura agora: vem dos ossos, entao nunca escorrega.</summary>
+        public Pose LeftGrip(float radius) => new(left.fingers.Socket + left.fingers.PalmOut * (radius - 0.022f), Quaternion.LookRotation(Vector3.Cross(left.fingers.Fingers, left.fingers.PalmOut), -left.fingers.Fingers));
 
         // ---- gestos soltos: nao prendem a Izzy; qualquer acao que use a mao passa na frente
         /// <summary>Acena pra alguem.</summary>
@@ -110,7 +127,7 @@ namespace Whiskers
         void OnAnimatorIK(int layer)
         {
             // sem alvo mandado, a cabeca acompanha de leve o que chamou a atencao (gato perto)
-            var idle = look == null && face != null ? face.Interest : null;
+            var idle = look != null ? null : glance != null ? glance() : face != null ? face.Interest : null;
             float want = look != null ? 1f : idle != null ? 0.55f : 0f;
             lookWeight = Mathf.MoveTowards(lookWeight, want, Time.deltaTime * 2.5f);
             if (look != null || idle != null)
@@ -131,9 +148,10 @@ namespace Whiskers
             foreach (var s in new[] { right, left })
             {
                 s.weight = Mathf.MoveTowards(s.weight, s.target != null ? 1f : 0f, dt * 2.6f);
-                if (s.target != null) s.at = Vector3.Lerp(s.at, s.target(), 1f - Mathf.Exp(-14f * dt));
+                if (s.rod != null) { if (s.target != null) s.at = s.target(); }   // anda com ela: suavizar no mundo deixaria a mao pra tras
+                else if (s.target != null) s.at = Vector3.Lerp(s.at, s.target(), 1f - Mathf.Exp(-14f * dt));
                 if (s.target != null && s.skin != null) s.normal = s.skin().normal;
-                if (s.weight <= 0f) { s.skin = null; continue; }
+                if (s.weight <= 0f) { s.skin = null; if (s.target == null) s.rod = null; continue; }
                 // braco curto: o tronco se inclina so o que falta; a cabeca desfaz boa parte pra nao virar o rosto pro chao
                 var arm = s.shoulder.position - spine.position;
                 float n = 0f;
@@ -169,9 +187,11 @@ namespace Whiskers
         void Arm(Side s, float w)
         {
             var a = s.shoulder.position;
-            float up = Vector3.Distance(a, s.elbow.position), fore = Vector3.Distance(s.elbow.position, s.hand.position) + (s.skin != null ? 0f : PalmLength);
+            float up = Vector3.Distance(a, s.elbow.position), fore = Vector3.Distance(s.elbow.position, s.hand.position) + (s.skin != null || s.rod != null ? 0f : PalmLength);
             var flat = Vector3.zero;
-            var to = (s.skin != null ? Wrist(s, a, out flat) : s.at) - a;
+            var rod = s.rod != null ? s.rod() : Vector3.zero;
+            if (s.rod != null) flat = Vector3.ProjectOnPlane(Vector3.down, rod).normalized;   // cabo atravessado na mao, dedos por baixo
+            var to = (s.skin != null ? Wrist(s, a, out flat) : s.at - flat * PalmLength) - a;
             float d = Mathf.Clamp(to.magnitude, 0.05f, (up + fore) * 0.995f);
             to.Normalize();
             var pole = Vector3.ProjectOnPlane(body.right * (0.8f * s.sign) - body.forward * 0.4f - Vector3.up * 0.5f, to).normalized;
@@ -181,8 +201,8 @@ namespace Whiskers
             s.elbow.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(s.hand.position - s.elbow.position, a + to * d - s.elbow.position), w) * s.elbow.rotation;
             if (!s.fingers.Ready) return;
             // punho reto na direcao do antebraco e palma pra baixo (ou pro lado, quando as duas seguram a caixa)
-            var fwd = s.skin != null ? flat : (s.hand.position - s.elbow.position).normalized;
-            var palm = s.skin != null ? -s.normal : s.palm ?? (left.target != null || left.weight > 0.3f ? -body.right * s.sign : Vector3.down);
+            var fwd = s.skin != null || s.rod != null ? flat : (s.hand.position - s.elbow.position).normalized;
+            var palm = s.rod != null ? Vector3.Cross(rod, flat) : s.skin != null ? -s.normal : s.palm ?? (left.rod == null && (left.target != null || left.weight > 0.3f) ? -body.right * s.sign : Vector3.down);
             var align = Quaternion.LookRotation(fwd, Vector3.ProjectOnPlane(palm, fwd)) * Quaternion.Inverse(Quaternion.LookRotation(s.fingers.Fingers, s.fingers.PalmOut));
             s.hand.rotation = Quaternion.Slerp(Quaternion.identity, align, w) * s.hand.rotation;
         }

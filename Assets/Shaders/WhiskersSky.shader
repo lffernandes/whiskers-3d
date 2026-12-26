@@ -51,6 +51,36 @@ Shader "Whiskers/Sky"
             }
             float Cloud(float2 q) { return (Noise(q * 0.75) * 0.7 + Noise(q * 1.7 + 3.7) * 0.3) * 0.72 + Puff(q * 2.2) * 0.22 + Puff(q * 4.6 + 3.1) * 0.06; }
 
+            float3 Hash3(float3 p) { p = frac(p * float3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return frac((p.xxy + p.yxx) * p.zyx); }
+            float Noise3(float3 p) { return (Noise(p.xy + p.z * 0.7) + Noise(p.yz * 1.1 + 5.3) + Noise(p.zx * 0.9 + 9.1)) / 3.0; }
+
+            // Uma leva de estrelas: no maximo uma por cubo, em lugar sorteado na propria direcao do ceu (sem grade vista nem esticar no horizonte).
+            // size e o raio em radianos; cada estrela sorteia tamanho, brilho, tom e o ritmo em que cintila.
+            float3 Layer(float3 d, float n, float amount, float size, float power, float px)
+            {
+                float3 c = floor(d * n), h = Hash3(c + n);
+                float3 q = normalize(c + 0.12 + 0.76 * h);
+                float3 inside = abs(frac(q * n) - 0.5);
+                if (any(floor(q * n) != c) || max(inside.x, max(inside.y, inside.z)) > 0.5 - size * n) return 0;   // o centro caiu fora do cubo: apareceria cortada
+                float3 g = Hash3(c * 1.7 + 41.0);
+                if (g.x > amount) return 0;
+                float big = g.y * g.y * g.y, r = size * lerp(0.28, 1.0, big), a = length(d - q);   // quase todas miudas, poucas grandes
+                float rr = max(r, px * 0.75), disc = (1.0 - smoothstep(rr - px * 0.75, rr + px * 0.75, a)) * min(1.0, r * r / (rr * rr) * 1.6);
+                float halo = exp(-a / (r * 1.1)) * 0.22 * smoothstep(0.35, 1.0, big);
+                float blink = 1.0 - 0.28 * g.z * (0.5 + 0.5 * sin(_Time.y * (0.5 + 1.6 * h.x) + h.y * 40.0));
+                float3 tint = lerp(float3(1.0, 0.86, 0.68), float3(0.76, 0.86, 1.0), smoothstep(0.15, 0.6, h.z));
+                return tint * (disc + halo) * power * lerp(0.14, 1.0, big * 0.65 + g.z * g.z * 0.35) * blink;
+            }
+            float3 Stars(float3 d)
+            {
+                float px = max(length(fwidth(d)), 1e-4);
+                float crowd = smoothstep(0.36, 0.66, Noise3(d * 3.1 + 2.0));   // regioes cheias e regioes vazias
+                float band = exp(-pow(dot(d, normalize(float3(0.55, 0.42, -0.72))) * 4.0, 2.0)) * (0.5 + Noise3(d * 7.0));   // faixa mais povoada cruzando o ceu
+                float k = saturate(0.25 + crowd * 0.75);
+                return Layer(d, 9.0, 0.30 * k + 0.05, 0.0062, 1.15, px) + Layer(d, 21.0, 0.30 * k, 0.0028, 0.8, px)
+                     + Layer(d, 47.0, 0.20 * k + 0.32 * band, 0.0014, 0.55, px) + band * float3(0.020, 0.022, 0.040);
+            }
+
             half4 frag(V i) : SV_Target
             {
                 float3 d = normalize(i.dir);
@@ -75,9 +105,7 @@ Shader "Whiskers/Sky"
                 col = lerp(col, lerp(half3(1, 1, 1), _SkySunColor.rgb, 0.4 + dusk * 0.4), wisp * lerp(0.24, 0.05, night));
 
                 // estrelas
-                float2 sp = floor(d.xz / max(d.y, 0.05) * 60.0);
-                float star = step(0.996, Hash(sp)) * night * smoothstep(0.08, 0.35, d.y);
-                col += star * 0.9;
+                if (night > 0.01 && d.y > 0.02) col += Stars(d) * night * smoothstep(0.03, 0.3, d.y) * (1.0 - smoothstep(0.990, 0.9975, sd));   // nao passa na frente da lua
 
                 // nuvens: projetadas num teto, contorno firme (toon), base sombreada
                 float2 cp = d.xz / (d.y + 0.12) * 1.4 + _Time.y * _CloudSpeed * float2(1.0, 0.35);

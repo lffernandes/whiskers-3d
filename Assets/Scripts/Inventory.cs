@@ -14,7 +14,7 @@ namespace Whiskers
         public string Quick { get; set; } = "racao";
         public float toyCooldown = 12f;
 
-        readonly Dictionary<string, int> counts = new() { ["racao"] = 2, ["curativo"] = 1, ["lanterna"] = 1, ["caixa"] = 1 };
+        readonly Dictionary<string, int> counts = new() { ["racao"] = 2, ["curativo"] = 1, ["caixa"] = 1 };
         // Vida util restante dos itens que gastam (Item.uses). A caixa do comeco vem pela metade.
         readonly Dictionary<string, int> wear = new() { ["caixa"] = 3 };
         public GameObject carrierModel; // caixa nas costas da Izzy (Carrier), visivel quando equipada

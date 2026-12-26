@@ -192,6 +192,8 @@ namespace Whiskers
         static void SaveNow() => FindAnyObjectByType<SaveGame>()?.Save();
         public bool PickUp(ToyItem toy) => Begin(null, null, PickUpFlow(toy));
 
+        public bool Take(LanternPickup lantern) => Begin(null, null, TakeFlow(lantern), "Pegando a lanterna");
+
         IEnumerator PetFlow()
         {
             Cat.FaceIzzy(true);
@@ -922,6 +924,31 @@ namespace Whiskers
             }
             hands.ReachFor(null);
             yield return On("pegar_fim", 0.8f);
+        }
+
+        // So sai da mesa quando a mao chega nela: largar antes nao muda nada.
+        IEnumerator TakeFlow(LanternPickup lantern)
+        {
+            var at = lantern.transform.position;
+            izzy.ActFace = Flat(at - transform.position);
+            yield return Approach(at, 0.62f);
+            Act("Pegar");
+            hands.LookAt(() => at);
+            hands.Shape(Grip.Aberta);
+            hands.ReachFor(() => at);
+            yield return On("recolhe", 1f);
+            if (!lantern.Give(inv)) throw new Stop("A Izzy já tem uma lanterna.");
+            State = Phase.EmAndamento;
+            hands.Hold(Props.Spawn("Lanterna"), Grip.Agarrar, 0.0185f);
+            hands.LookAt(() => hands.Palm);
+            hands.ReachFor(() => transform.TransformPoint(0.17f, 0.62f, 0.38f));
+            Sound.Play("pega", 0.7f);
+            Ui.Toast("flashlight", Controls.Fill("Lanterna na mochila. {Lantern} acende e apaga; segure para guardar."));
+            face.Show(Mood.Feliz, 2f);
+            yield return On("pegar_fim", 0.8f);
+            yield return Wait(0.6f);
+            Sound.Play("guarda", 0.6f);
+            FindAnyObjectByType<SaveGame>()?.Save();
         }
 
         // ---------- canteiros ----------
