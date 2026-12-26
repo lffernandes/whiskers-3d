@@ -14,6 +14,9 @@ Shader "Whiskers/Grass"
         _WindDir ("Direcao do vento (xz)", Vector) = (1, 0, 0.4, 0)
         _WindStrength ("Forca do vento (m)", Range(0, 0.5)) = 0.12
         _WindSpeed ("Velocidade do vento", Range(0, 5)) = 1.4
+        [ToggleUI] _ColorFromX ("Cor pelo uv.x (miudezas)", Float) = 0
+        _ShrinkFrom ("Encolhe a partir de (m, 0 = nunca)", Float) = 0
+        _ShrinkTo ("Some em (m)", Float) = 0
     }
 
     SubShader
@@ -33,6 +36,9 @@ Shader "Whiskers/Grass"
             float4 _WindDir;
             float _WindStrength;
             float _WindSpeed;
+            half _ColorFromX;
+            float _ShrinkFrom;
+            float _ShrinkTo;
         CBUFFER_END
 
         float4 _Pushers[8];    // global (GrassField): xyz = pes de quem passa (Izzy, gatos), w = raio
@@ -74,7 +80,9 @@ Shader "Whiskers/Grass"
         float3 SwayedWorldPos(Attributes v, out float3 origin)
         {
             origin = TransformObjectToWorld(float3(0, 0, 0));
-            return Sway(TransformObjectToWorld(v.positionOS.xyz), v.uv.y, origin);
+            float3 ws = TransformObjectToWorld(v.positionOS.xyz);
+            if (_ShrinkTo > 0.0) ws = lerp(ws, origin, smoothstep(_ShrinkFrom, _ShrinkTo, distance(origin, _WorldSpaceCameraPos)));
+            return Sway(ws, v.uv.y, origin);
         }
         ENDHLSL
 
@@ -114,7 +122,7 @@ Shader "Whiskers/Grass"
                 float3 ws = SwayedWorldPos(v, origin);
                 o.positionWS = ws;
                 o.positionCS = TransformWorldToHClip(ws);
-                o.h = v.uv.y;
+                o.h = _ColorFromX > 0.5h ? v.uv.x : v.uv.y;
                 o.tint = frac(sin(dot(origin.xz, float2(12.9898, 78.233))) * 43758.5453);
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;

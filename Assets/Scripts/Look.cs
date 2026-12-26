@@ -18,6 +18,10 @@ namespace Whiskers
         [Tooltip("Brilho fosco de metal, louca e azulejo.")]
         [Range(0f, 2f)] public float sheen = 1f;
 
+        [Header("Chao")]
+        [Tooltip("Trevo, florzinha e pedrinha: parte do que foi sorteado que aparece.")]
+        [Range(0f, 1f)] public float cover = 1f;
+
         void Awake() { Instance = this; Surfaces(); }
         void OnValidate() => Surfaces();
         void OnDestroy() { if (Instance == this) Instance = null; }

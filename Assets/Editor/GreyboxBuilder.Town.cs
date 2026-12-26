@@ -616,6 +616,14 @@ namespace Whiskers.EditorTools
             g.sandPath = sandLines.Select(p => new Vector2(p.x, p.z)).ToArray();
             g.sandHalf = 0.9f;
             g.shade = treeShade.ToArray();
+            Cover(new Rect(-26f, -50f, 52f, 102f), (x, z) =>
+            {
+                if (!InIsland(new Vector3(x, 0f, z), 4.4f)) return -1f;
+                float d = 9f;
+                foreach (var e in ex) { d = Mathf.Min(d, RectDist(e, x, z)); if (d <= 0f) return -1f; }
+                foreach (var p in g.sandPath) { float s = Vector2.Distance(p, new Vector2(x, z)) - g.sandHalf; if (s < 0f) return -1f; d = Mathf.Min(d, s); }
+                return d;
+            }, false);
         }
 
         // Static batching: a Unity junta paredes, moveis e arvores em poucos lotes de desenho.

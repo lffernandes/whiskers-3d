@@ -49,6 +49,11 @@ namespace Whiskers.EditorTools
                 Rock(beach + new Vector3(x, 0f, z), size, Hash(x, z), true).transform.SetParent(map, true);
 
             Wildlife(map, null, (24f, -8f, 13f, 8f, 5.4f, false), (40f, 12f, 18f, 11f, 6f, false));
+            Cover(new Rect(-RX, -RZ, 2f * RX, 2f * RZ), (x, z) =>
+            {
+                var p = new Vector3(x, 0f, z); float d = Mathf.Min(trail.Dist(p) - trail.half, fork.Dist(p) - fork.half) - 0.5f;
+                return !InIsland(p, 6.5f) || (p - beach).magnitude < 8f || d < 0f ? -1f : d;
+            }, true);
             Place("Floresta", map, sun, ForestPier(map, beach, dock, trunk), () => ForestAtlas(end, nook));
         }
 
