@@ -71,7 +71,7 @@ namespace Whiskers.EditorTools
             follow.horizonZone = horizonZone;
             follow.horizonYaw = Mathf.Atan2(pierDir.x, pierDir.z) * Mathf.Rad2Deg;
 
-            // Os 4 gatos da Izzy no quintal (Art/cat_build.py). Sem modelo ainda, o gato fica de fora.
+            // Os 4 gatos da Izzy no quintal (Art/PrototypeV6/cat_v6_build.py). Sem modelo ainda, o gato fica de fora.
             foreach (var n in new[] { "Theo", "Gael", "Heitor", "Graveto" })
                 HouseCatAt(n, izzyYard);
             IslandAtlas();
@@ -282,7 +282,7 @@ namespace Whiskers.EditorTools
         {
             modelName ??= name;
             var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{CatSetup.Dir}/{modelName}.fbx");
-            if (model == null) { Debug.LogWarning($"[Greybox] sem modelo do {modelName} (rodar Art/cat_build.py)"); return null; }
+            if (model == null) { Debug.LogWarning($"[Greybox] sem modelo do {modelName} (rodar Art/PrototypeV6/cat_v6_build.py)"); return null; }
             int k = name.Length;
             var root = new GameObject(name);
             root.transform.SetPositionAndRotation(yard.center + new Vector3((k % 3 - 1) * 1.2f, 0f, (k % 2 - 0.5f) * 1.4f), Quaternion.Euler(0f, k * 70f, 0f));
@@ -341,7 +341,7 @@ namespace Whiskers.EditorTools
         {
             var root = new GameObject(name);
             root.transform.position = pos;
-            // Gato cozy feito no Blender (Art/cat_build.py), se existir; senao caixas cinza.
+            // Gato cozy feito no Blender (Art/PrototypeV6/cat_v6_build.py), se existir; senao caixas cinza.
             var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{CatSetup.Dir}/{name}.fbx");
             if (model != null)
             {

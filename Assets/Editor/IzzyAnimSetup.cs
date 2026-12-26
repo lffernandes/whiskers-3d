@@ -11,22 +11,16 @@ namespace Whiskers.EditorTools
     {
         public const string LibraryPath = "Assets/ThirdParty/Quaternius/UAL/AnimationLibrary_Unity_Standard.fbx";
         public const string ControllerPath = "Assets/Art/Izzy/Izzy.controller";
-        /// <summary>Modelo da Izzy em uso no jogo (Art/izzy_v4_build.py). A v3 continua em Assets/Art/V3/Izzy: trocar aqui volta pra ela.</summary>
+        /// <summary>Modelo da Izzy em uso no jogo (Art/izzy_v4_build.py).</summary>
         public const string ModelPath = "Assets/Art/V4/Izzy/Izzy_V4.fbx";
-        public const string IzzyRigPath = "Assets/Art/Izzy/Izzy_Rig.fbx";
-        public const string MaterialPath = "Assets/Art/Izzy/Izzy_Cozy.mat";
-        const string AlbedoPath = "Assets/Art/Izzy/Textures/Izzy_Albedo.png";
-        const string NormalPath = "Assets/Art/Izzy/Textures/Izzy_Normal.png";
 
         [MenuItem("Whiskers/Setup Animacoes Izzy")]
         public static void Run()
         {
             ConfigureHumanoid(LibraryPath, isLibrary: true);
-            if (AssetImporter.GetAtPath(IzzyRigPath) != null) ConfigureHumanoid(IzzyRigPath, isLibrary: false);
             IzzyGaits.Build();
             BuildActions();
             BuildController();
-            BuildMaterial();
             Debug.Log("[IzzyAnim] biblioteca Humanoid + controller prontos.");
         }
 
@@ -39,6 +33,19 @@ namespace Whiskers.EditorTools
         public const string DwellerPath = "Assets/Art/V4/Morador/Morador_V4.fbx";
         [MenuItem("Whiskers/Setup Morador")]
         public static void SetupDweller() => SetupModel(DwellerPath, "Morador");
+
+        const string CidaPath = "Assets/Art/V3/Cida/Cida_V3";
+        /// <summary>Dona Cida (Art/izzy_v3_build.py). O material guarda o acabamento comum das pessoas: sem ele, copia o da Izzy.</summary>
+        [MenuItem("Whiskers/Setup Dona Cida")]
+        public static void SetupCida()
+        {
+            ConfigureHumanoid(CidaPath + ".fbx", isLibrary: false);
+            var m = AssetDatabase.LoadAssetAtPath<Material>(CidaPath + ".mat");
+            if (m == null) { m = new Material(AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/V4/Izzy/Izzy_V4.mat")); m.SetFloat("_OutlineWidth", 0.008f); AssetDatabase.CreateAsset(m, CidaPath + ".mat"); }
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/V3/Cida/Textures/Cida_Albedo.png"));
+            EditorUtility.SetDirty(m);
+            AssetDatabase.SaveAssets();
+        }
 
         static void SetupModel(string model, string who)
         {
@@ -53,7 +60,7 @@ namespace Whiskers.EditorTools
             {
                 string path = $"{dir}/{n}.mat";
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-                if (m == null) { m = new Material(AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/V3/Izzy/Izzy_V3.mat")); AssetDatabase.CreateAsset(m, path); }
+                if (m == null) { m = new Material(AssetDatabase.LoadAssetAtPath<Material>(CidaPath + ".mat")); AssetDatabase.CreateAsset(m, path); }
                 m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/Textures/{who}_Albedo.png"));
                 m.SetFloat("_OutlineWidth", n.EndsWith("Rosto") ? 0f : 0.006f);
                 EditorUtility.SetDirty(m);
@@ -111,29 +118,6 @@ namespace Whiskers.EditorTools
             }
             imp.clipAnimations = clips;
             imp.SaveAndReimport();
-        }
-
-        // Material toon da Izzy com as texturas assadas no Blender (Art/izzy_cozy_build.py).
-        static void BuildMaterial()
-        {
-            if (AssetImporter.GetAtPath(NormalPath) is TextureImporter ni && ni.textureType != TextureImporterType.NormalMap)
-            {
-                ni.textureType = TextureImporterType.NormalMap;
-                ni.SaveAndReimport();
-            }
-            var m = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
-            if (m == null)
-            {
-                m = new Material(Shader.Find("Whiskers/Toon"));
-                AssetDatabase.CreateAsset(m, MaterialPath);
-            }
-            m.shader = Shader.Find("Whiskers/Toon");
-            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(AlbedoPath));
-            m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(NormalPath));
-            m.SetFloat("_BumpScale", 0.8f);
-            m.SetFloat("_OutlineWidth", 0.008f);
-            EditorUtility.SetDirty(m);
-            AssetDatabase.SaveAssets();
         }
 
         static AnimationClip Clip(string name) =>

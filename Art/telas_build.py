@@ -1,5 +1,5 @@
 # Telas do computador da casa da Izzy: codigo inventado e o modelo da Mel girando num editor 3D.
-# blender --background Art/Cat_V3_Mel.blend --python Art/telas_build.py -- <pasta_temp>   renderiza os 8 angulos
+# blender --background Art/PrototypeV6/Cat_V6_Mel.blend --python Art/telas_build.py -- <pasta_temp>   renderiza os 8 angulos
 # python Art/telas_build.py <pasta_temp>                                                 monta Assets/Art/Casa/Tela*.png
 import sys, os, math
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

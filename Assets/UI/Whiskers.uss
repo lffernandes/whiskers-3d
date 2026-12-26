@@ -193,7 +193,7 @@ Label { padding: 0; margin: 0; }
 .hint > .key { margin-right: 6px; }
 .hint > .icon { width: 22px; height: 22px; margin-right: 4px; }
 
-/* ---------- etiquetas presas no mundo (gatos, portas, balcao, dona) ---------- */
+/* ---------- etiquetas presas no mundo (gatos, portas, balcao, tutora) ---------- */
 .tag {
     position: absolute;
     translate: -50% -100%;

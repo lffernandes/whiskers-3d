@@ -18,7 +18,7 @@ O jogo roda hoje no **PC com Windows**. Para o Switch 1 existe **preparação ge
 | Caminhos fixos no PC, chamadas de Windows, rede | Nenhum nos scripts do jogo | Nenhum | Conferido por busca |
 | Objetos que sobrevivem à troca de cena | `Sound`, `Wind` e `Loading` (que se destrói) | Baixo | Teste conta um de cada depois das trocas |
 | Compilação | Mono no Windows | Consoles usam IL2CPP | Não testado: o módulo IL2CPP não está instalado e nada foi instalado |
-| Identidade | Empresa `DefaultCompany`, produto `whiskers-3d` | Loja e pasta do save | Não mudei: trocar move a pasta do save de quem já joga |
+| Identidade | Empresa `lz.fernandes`, produto `Whiskers`, identificador `com.lzfernandes.whiskers` | Loja e pasta do save | Mudou em 25/12/2026. Na primeira abertura, `Disk.MoveIn` copia save, opções e fotos da pasta antiga para `LocalLow/lz_fernandes/Whiskers`. O título na loja pode ganhar subtítulo sem mexer nisto |
 
 ## 2. Mudanças feitas
 
@@ -62,6 +62,8 @@ Um segundo pedido durante um carregamento é ignorado. Cena que não existe gera
 
 ## 6. Medidas
 
+Medidas de 24/12/2026, antes da ilha nova, dos canteiros, do cabelo novo e dos interiores: **precisam ser refeitas**.
+
 Notebook com i5-13420H e RTX 4050, versão de desenvolvimento do jogo compilado, sem limite de quadros, 3 s por ponto. O monitor estava em pé: 1080×1920 tem os mesmos pixels de Full HD.
 
 | Lugar | PC, 1080×1920: FPS / pior 1% | `Mobile`, 1080×720: FPS / pior 1% |
@@ -102,8 +104,8 @@ Perfil `Mobile` já escolhido para o console, símbolos de Switch, um só ponto 
 
 1. **Processador:** a casa e o píer usam de 280 a 495 trocas de material por quadro. É o primeiro ponto a investigar num console.
 2. **Grama:** segundo ponto. A densidade é fácil de baixar, mas só vale com medida no aparelho.
-3. **Quadros sem limite no PC:** o jogo usa a placa de vídeo inteira à toa. Sugestão: ligar a sincronização vertical por padrão.
+3. **Sincronização vertical:** ligada por padrão no PC desde 25/12/2026, com opção de desligar em Som e tela (`Prefs.Pace`).
 4. **Memória do processo:** medir uma sessão longa.
 5. **Nome da empresa e do produto:** definir antes da primeira versão pública e migrar o save.
-6. **Sons e músicas:** conferidos por programa, ainda não ouvidos por ninguém.
+6. **Sons e músicas:** o autor escolheu o tema do menu, o passo na grama e o sino da loja. O resto foi conferido só por programa e falta aprovar de ouvido.
 7. **Coruja:** ficou de fora. Três tentativas não soaram como coruja.

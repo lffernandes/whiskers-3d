@@ -351,7 +351,7 @@ namespace Whiskers.EditorTools
         }
 
         // Estatua do Sr. Theodoro I no meio da fonte: maine coon gordo e peludo, bronze com patina (StatueColors) e coroa de ouro.
-        // Rei.fbx (Art/cat_build.py) posado sentado e assado numa malha fixa (estatua nao anima, sai mais leve);
+        // Rei.fbx (Art/PrototypeV6/cat_v6_build.py) posado sentado e assado numa malha fixa (estatua nao anima, sai mais leve);
         // assentada no pedestal pela propria malha. Placa na frente que a Izzy le (Readable).
         static void KingStatue(Vector3 c, Vector3 face)
         {
@@ -368,7 +368,7 @@ namespace Whiskers.EditorTools
                 if (g != null && g.name == "Fonte coluna" && (g.position - c).sqrMagnitude < 4f) Object.DestroyImmediate(g.gameObject);
 
             var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{CatSetup.Dir}/Rei.fbx");
-            if (model == null) { Debug.LogWarning("[Greybox] sem modelo do Rei (rodar Art/cat_build.py Rei)"); return; }
+            if (model == null) { Debug.LogWarning("[Greybox] sem modelo do Rei (rodar Art/PrototypeV6/cat_v6_build.py Rei)"); return; }
             const float k = 4.2f;   // tamanho: uns 2,5 m de gato
             var rig = (GameObject)PrefabUtility.InstantiatePrefab(model);
             rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
@@ -1017,23 +1017,6 @@ namespace Whiskers.EditorTools
 
         // Balcao que tambem atende gato no colo.
         static void Care(Shop shop, CareMenu.Place at) { shop.offersCare = true; shop.careAt = at; }
-
-        static void FurnishCafe(Transform p)
-        {
-            Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(0.3f, 0.5f, 1.95f), new Vector3(3.6f, 1f, 0.6f));
-            Part(p, "Vitrine de doces", Mat("Vitrine", "#F3E3C3"), new Vector3(1.2f, 1.2f, 1.95f), new Vector3(1.2f, 0.4f, 0.5f), false);
-            Part(p, "Cafeteira", Mat("Register", "#5B5F6B"), new Vector3(-0.8f, 1.2f, 2.0f), new Vector3(0.4f, 0.4f, 0.35f), false);
-            var table = Mat("MesaCafe", "#A9714B"); var chair = Mat("CadeiraCafe", "#C9746A");
-            foreach (var c in new[] { new Vector3(-1.8f, 0f, 0.2f), new Vector3(1.8f, 0f, 0.2f), new Vector3(-1.9f, 0f, -1.5f), new Vector3(1.9f, 0f, -1.5f) })
-            {
-                Cyl(p, "Mesa", table, c + new Vector3(0f, 0.36f, 0f), new Vector3(0.75f, 0.36f, 0.75f), true);
-                foreach (float sx in new[] { -0.6f, 0.6f })
-                    Part(p, "Cadeira", chair, c + new Vector3(sx, 0.22f, 0f), new Vector3(0.38f, 0.44f, 0.38f));
-            }
-            Lamp(p, new Vector3(-1.8f, 0.72f, 0.2f), 0.3f);
-            Lamp(p, new Vector3(1.8f, 0.72f, 0.2f), 0.3f);
-            Lamp(p, new Vector3(-2.5f, 0.06f, 1.95f), 1.3f);
-        }
 
         static void FurnishHome(Transform p)
         {

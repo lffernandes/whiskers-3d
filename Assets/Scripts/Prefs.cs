@@ -18,7 +18,7 @@ namespace Whiskers
         public int volume = 100, music = 100, effects = 100, ambience = 100, ui = 100, voice = 100;
         public int sound;                                   // 0 = de antes de as vozes terem volume proprio
         public bool welcomed;                               // ja viu as opcoes da primeira vez
-        public bool fullscreen = true;
+        public bool fullscreen = true, vsync = true;
         public string bindings = "";
     }
 
@@ -63,9 +63,17 @@ namespace Whiskers
             Changed?.Invoke();
         }
 
+        /// <summary>Ritmo dos quadros. "idle": atras de outra janela, gasta pouco (com a sincronizacao ligada o limite de quadros nao vale).</summary>
+        public static void Pace(bool idle)
+        {
+            Application.targetFrameRate = idle ? 30 : -1;
+            if (!Application.isEditor && !Application.isConsolePlatform) QualitySettings.vSyncCount = Now.vsync && !idle ? 1 : 0;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Apply()
         {
+            Pace(false);
             if (!Application.isEditor && !Application.isConsolePlatform)
             {
                 var mode = Now.fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;

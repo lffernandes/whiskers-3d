@@ -43,7 +43,6 @@ namespace Whiskers.EditorTools
             public static Vector3 Normal(Vector3 t) => new(-t.z, 0f, t.x);   // lado +1: esquerda de quem anda (norte numa rua leste-oeste)
             public float Dist(Vector3 q) { float m = float.MaxValue; foreach (var v in p) m = Mathf.Min(m, (v.x - q.x) * (v.x - q.x) + (v.z - q.z) * (v.z - q.z)); return Mathf.Sqrt(m); }
             public float SAtZ(float z) { int best = 0; for (int i = 1; i < p.Count; i++) if (Mathf.Abs(p[i].z - z) < Mathf.Abs(p[best].z - z)) best = i; return s[best]; }
-            public float SAtX(float x) { int best = 0; for (int i = 1; i < p.Count; i++) if (Mathf.Abs(p[i].x - x) < Mathf.Abs(p[best].x - x)) best = i; return s[best]; }
         }
 
         // Grama nao nasce em rua/calcada: retangulos por trecho (o AABB da curva inteira apagaria grama demais).

@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Whiskers.EditorTools
 {
-    // Configura os gatos feitos no Blender (Art/cat_build.py): rig Generic, clipes em loop,
+    // Configura os gatos feitos no Blender (Art/PrototypeV6/cat_v6_build.py): rig Generic, clipes em loop,
     // material toon com as texturas de cada gato e um Animator compartilhado.
     public static class CatSetup
     {

@@ -1,7 +1,7 @@
 # Izzy v4: o que é e quanto custa
 
-Aguardando aprovação de arte. A v3 continua inteira em `Assets/Art/V3/Izzy/`; para voltar, troque
-`ModelPath` em `Assets/Editor/IzzyAnimSetup.cs` e rode os três menus abaixo.
+Cabelo aprovado em 25/12/2026; o corpo ainda não tem aprovação registrada. As versões anteriores foram apagadas
+em 25/12/2026 e só existem no histórico do git (até o commit 9cfb2ba).
 
 - Fonte editável: `Art/Izzy_V4.blend` (coleções `Izzy_Rig`, `Izzy_LOD0..2`), gerada por `Art/izzy_v4_build.py`.
 - Depois de exportar, no Unity: `Whiskers/Setup Izzy v4`, `Whiskers/Setup Animacoes Izzy`, `Whiskers/Build Greybox Rua`.

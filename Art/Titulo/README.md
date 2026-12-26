@@ -16,7 +16,6 @@ Só nesta tela, a pedido do dono do projeto, há pelo e cabelo fio a fio e luz d
 | `prova.py` | Vistas rápidas das poses, sem render |
 | `filme.py` | Junta fundo e recortes em `ciclo.mp4` e `capa.png` |
 | `novelo_build.py`, `pintura.py` | Gatinho do carregamento (`Novelo.blend`) e véu atrás do menu |
-| `tela_anterior/` | Código e estilo da tela anterior, guardados até a nova ser aprovada |
 
 Refazer tudo (Blender 5.3, a partir desta pasta). Só o miolo onde há movimento é renderizado a cada quadro; o fundo é um só.
 

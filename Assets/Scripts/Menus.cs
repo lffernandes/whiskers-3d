@@ -24,7 +24,7 @@ namespace Whiskers
         bool wasFrozen;
         float pitch, distance;
 
-        void Awake() { Playing = Paused = false; Time.timeScale = 1f; Application.targetFrameRate = -1; }
+        void Awake() { Playing = Paused = false; Time.timeScale = 1f; Prefs.Pace(false); }
         void Start() { if (save == null) Loading.Boot(); }   // vindo da cidade o Loading ja esta aberto e chama Prepare
 
         public bool NeedsTitle => save == null && title == null;
@@ -62,7 +62,7 @@ namespace Whiskers
         void Update()
         {
             if (NeedsTitle) return;
-            if (save == null) Application.targetFrameRate = Application.isFocused ? -1 : 30;   // atras de outra janela, gasta pouco
+            if (save == null) Prefs.Pace(idle: !Application.isFocused);
             if (!Loading.Busy && Loading.Trouble is { } why)
             {
                 Loading.Trouble = null;
@@ -195,11 +195,12 @@ namespace Whiskers
             {
                 credits = Ui.NewScreen("book", "Créditos", () => credits.Show(false));
                 foreach (var (what, who) in new[] {
+                    ("Um jogo de", "lz.fernandes"),
                     ("Letra", "Fredoka, The Fredoka Project Authors (SIL Open Font License 1.1)"),
                     ("Símbolos", "Material Symbols, Google (Apache License 2.0)"),
                     ("Animações de base", "Quaternius (CC0)"),
                     ("Texturas", "Poly Haven (CC0)"),
-                    ("Música e sons", "Gerados com ACE-Step 1.5 e MOSS-SoundEffect 2.0"),
+                    ("Música e sons", "Gerados com ACE-Step 1.5 e MOSS-SoundEffect 2.0. Passos na grama: Fantozzi (CC0)"),
                     ("Feito com", "Unity e Blender") })
                 {
                     var c = Ui.El("card card--dim option card--read", credits.body); c.focusable = true;
@@ -298,6 +299,7 @@ namespace Whiskers
                     Row("Ambiente", "Vento, mar, pássaros e a fonte da praça.", steps, () => p.ambience / 10, v => p.ambience = v * 10);
                     Row("Interface", "Toques dos menus e avisos.", steps, () => p.ui / 10, v => p.ui = v * 10);
                     Row("Vozes dos gatos", "Miados e ronronados.", steps, () => p.voice / 10, v => p.voice = v * 10);
+                    if (!Application.isConsolePlatform) Flip("Sincronização vertical", "Acompanha o monitor: imagem sem cortes e menos trabalho para a placa de vídeo.", () => p.vsync, v => p.vsync = v);
                     if (!Application.isConsolePlatform) Flip("Tela cheia", "Janela sem borda do tamanho do monitor.", () => p.fullscreen, v => p.fullscreen = v);
                     break;
                 case "controles": BuildKeys(); break;

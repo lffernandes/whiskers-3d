@@ -65,7 +65,8 @@ Referências de execução: Little Kitty, Big City (forma dos gatos), Mika
 and the Witch's Mountain, Alba: A Wildlife Adventure, A Short Hike.
 Regras duras, valem pra tudo:
 
-1. **Olho é ponto/oval preto simples.** Nada de olho gigante de vidro com
+1. **Olho simples.** Nas pessoas, ponto/oval preto. Nos gatos, oval escuro com
+   uma cor própria por gato (decisão de 25/12/2026). Nada de olho gigante de vidro com
    reflexo de estúdio. Expressão vem de sobrancelha, pálpebra e boca de
    linha.
 2. **Cabelo e pelo são blocos grandes esculpidos**, cor chapada, faceta

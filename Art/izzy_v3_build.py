@@ -1,13 +1,13 @@
 # Personagens v3 (pacote de identidade v2, 2026-12-18): facetado, fosco, cor chapada, olho de ponto.
 # Um script para todo humano do jogo: mesmo esqueleto (UAL da Quaternius, CC0, remapeado chibi), mesmas
 # proporcoes de cabeca e mesmos ossos de mola (Hair_*), entao andar/correr/idle servem para todos.
-# CHAR=izzy (padrao) | cida. O que muda por personagem: paleta, cabelo, roupa, rosto e altura.
+# CHAR=cida (padrao, em uso) | izzy (antiga: a Izzy atual e a izzy_v4_build.py). O que muda por personagem: paleta, cabelo, roupa, rosto e altura.
 # blender --background --factory-startup --python Art/izzy_v3_build.py -- <ual_fbx> <saida_fbx> <saida_blend> <pasta_previews>
 import bpy, bmesh, sys, math, os
 from mathutils import Vector
 
 UAL_FBX, OUT_FBX, OUT_BLEND, PREVIEW_DIR = sys.argv[sys.argv.index("--") + 1:]
-CHAR = os.environ.get("CHAR", "izzy")
+CHAR = os.environ.get("CHAR", "cida")
 IZZY = CHAR == "izzy"
 NAME = {"izzy": "Izzy", "cida": "Cida"}[CHAR]
 HEIGHT = 1.70 if IZZY else 1.52   # Izzy 1,70 m com cabelo; Dona Cida, idosa, mais baixinha

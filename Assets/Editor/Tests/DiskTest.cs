@@ -19,6 +19,25 @@ namespace Whiskers.Tests
         }
 
         [Test]
+        public void MudancaDePastaTrazOJogoUmaVezSo()
+        {
+            string root = System.IO.Path.Combine(Application.temporaryCachePath, "teste-mudanca"), old = root + "/velha", to = root + "/nova/Whiskers";
+            if (System.IO.Directory.Exists(root)) System.IO.Directory.Delete(root, true);
+            try
+            {
+                Assert.IsFalse(Disk.MoveIn(old, to), "sem pasta antiga nao ha o que trazer");
+                System.IO.Directory.CreateDirectory(old + "/Photos");
+                System.IO.File.WriteAllText(old + "/save.json", "antigo"); System.IO.File.WriteAllText(old + "/settings.json", "opcoes"); System.IO.File.WriteAllText(old + "/Photos/a.png", "foto");
+                Assert.IsTrue(Disk.MoveIn(old, to));
+                Assert.AreEqual("antigo", System.IO.File.ReadAllText(to + "/save.json")); Assert.AreEqual("opcoes", System.IO.File.ReadAllText(to + "/settings.json"));
+                Assert.IsTrue(System.IO.File.Exists(to + "/Photos/a.png")); Assert.IsTrue(System.IO.File.Exists(old + "/save.json"), "a antiga fica");
+                System.IO.File.WriteAllText(to + "/save.json", "novo");
+                Assert.IsFalse(Disk.MoveIn(old, to)); Assert.AreEqual("novo", System.IO.File.ReadAllText(to + "/save.json"), "nunca por cima do jogo novo");
+            }
+            finally { if (System.IO.Directory.Exists(root)) System.IO.Directory.Delete(root, true); }
+        }
+
+        [Test]
         public void FalhaViraFalsoENaoErro()
         {
             UnityEngine.TestTools.LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex(@"^\[Disk\]"));

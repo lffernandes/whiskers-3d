@@ -11,7 +11,7 @@ de linguagem, sem copiar assets.
 ## O estilo (Little Kitty adaptado ao Whiskers)
 
 Do Little Kitty, copiar:
-- Cabeça grande, orelhas triangulares grandes, olho oval preto simples
+- Cabeça grande, orelhas triangulares grandes, olho oval simples e colorido
   (sem brilho de vidro), narizinho rosa, boca pequena.
 - Corpo em feijão arredondado, pernas curtas e grossinhas, patas simples.
 - Rabo longo pra cima com curva suave — é o termômetro de humor do gato.
