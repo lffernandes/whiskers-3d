@@ -14,6 +14,7 @@ namespace Whiskers
         public int sensitivity = 100;                       // % da camera
         public bool invertY, cameraSway = true, reduceMotion, hintsAlways;
         public bool runToggle, crouchToggle, careToggle;    // alternar em vez de segurar
+        public bool glow = true;                            // halo nas janelas e lampadas
         public int trail = 2;                               // pegadas da missao: 0 = desligadas, 1 = curtas, 2 = completas
         public int volume = 100, music = 100, effects = 100, ambience = 100, ui = 100, voice = 100;
         public int sound;                                   // 0 = de antes de as vozes terem volume proprio

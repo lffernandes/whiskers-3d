@@ -16,6 +16,7 @@ Shader "Whiskers/Glow"
         CBUFFER_START(UnityPerMaterial)
             half4 _BaseColor; half _See; half _SrcBlend; half _DstBlend;
         CBUFFER_END
+        half _LuzForca;   // global (Look): janela e lampada passam do branco e so elas entram no brilho
         struct A { float4 p : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
         struct V { float4 p : SV_POSITION; half fog : TEXCOORD0; };
         V vert(A v) { V o; UNITY_SETUP_INSTANCE_ID(v); o.p = TransformObjectToHClip(v.p.xyz); o.fog = ComputeFogFactor(o.p.z); return o; }
@@ -29,7 +30,7 @@ Shader "Whiskers/Glow"
             #pragma fragment frag
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
-            half4 frag(V i) : SV_Target { return half4(MixFog(_BaseColor.rgb, i.fog), 1.0h - _See); }
+            half4 frag(V i) : SV_Target { return half4(MixFog(_BaseColor.rgb * (1.0h + _LuzForca), i.fog), 1.0h - _See); }
             ENDHLSL
         }
         Pass

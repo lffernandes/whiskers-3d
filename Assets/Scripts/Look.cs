@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Whiskers
 {
@@ -37,9 +39,53 @@ namespace Whiskers
         /// <summary>Cor da neblina do periodo puxada pro tom do lugar, com a mesma claridade.</summary>
         public Color Hazed(Color fog) => Color.Lerp(fog, hazeTint * (fog.grayscale / Mathf.Max(0.05f, hazeTint.grayscale)), haze * 0.7f);
 
+        /// <summary>Calibracao de um periodo.</summary>
+        [System.Serializable] public struct Grade
+        {
+            [Range(0f, 1.5f)] public float bloom;
+            [Range(-30f, 30f)] public float saturation, contrast;
+            [Tooltip("Sombras pro lilas.")] [Range(0f, 1f)] public float lilac;
+            [Tooltip("Luzes pro dourado.")] [Range(0f, 1f)] public float gold;
+        }
+        [Header("Brilho e cor")]
+        [Tooltip("Halo em janela, lampada e fogo. So acima do branco: ceu, parede e casaco nao entram.")]
+        [Range(0f, 2f)] public float bloom = 1f;
+        [Tooltip("Correcao de cor do periodo inteira.")]
+        [Range(0f, 1f)] public float grade = 1f;
+        public Grade morning = new() { bloom = 0.15f, saturation = 5f, contrast = 4f, lilac = 0.25f, gold = 0.3f };
+        public Grade afternoon = new() { bloom = 0.25f, saturation = 4f, contrast = 4f, lilac = 0.45f, gold = 0.3f };
+        public Grade night = new() { bloom = 0.55f, saturation = 3f, contrast = 0f, lilac = 0.3f, gold = 0.3f };
+
+        Bloom glow; ColorAdjustments tone; ShadowsMidtonesHighlights split;
+
+        void Start()
+        {
+            var p = GetComponent<Volume>().profile;   // copia desta partida: o arquivo nao muda
+            p.TryGet(out glow); p.TryGet(out tone); p.TryGet(out split);
+            Paint();
+            GameTime.PeriodChanged += Painted; Prefs.Changed += Paint;
+        }
+
+        void Painted(GameTime.Period _) => Paint();
+
+        /// <summary>Brilho e cor do periodo de agora.</summary>
+        public void Paint()
+        {
+            var g = GameTime.Instance == null ? morning : GameTime.Instance.Current switch { GameTime.Period.Manha => morning, GameTime.Period.Tarde => afternoon, _ => night };
+            float b = Prefs.Now.glow ? bloom : 0f;
+            Shader.SetGlobalFloat("_LuzForca", b > 0f ? 0.35f : 0f);
+            if (glow != null) { glow.intensity.value = g.bloom * b; glow.active = b > 0f; }
+            if (tone != null) { tone.saturation.value = g.saturation * grade; tone.contrast.value = g.contrast * grade; }
+            if (split != null)
+            {
+                split.shadows.value = Vector4.Lerp(new(1f, 1f, 1f, 0f), new(0.97f, 0.92f, 1.10f, 0f), g.lilac * grade);
+                split.highlights.value = Vector4.Lerp(new(1f, 1f, 1f, 0f), new(1.05f, 1f, 0.90f, 0f), g.gold * grade);
+            }
+        }
+
         void Awake() { Instance = this; Surfaces(); }
         void OnValidate() => Surfaces();
-        void OnDestroy() { if (Instance == this) Instance = null; }
+        void OnDestroy() { GameTime.PeriodChanged -= Painted; Prefs.Changed -= Paint; if (Instance == this) Instance = null; }
 
         public void Surfaces()
         {

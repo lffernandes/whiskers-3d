@@ -285,6 +285,7 @@ namespace Whiskers
                     Flip("Inverter câmera na vertical", "Empurrar para cima olha para baixo.", () => p.invertY, v => p.invertY = v);
                     Flip("Balanço da câmera", "Respiração leve, giro lento ao ver de perto e movimento da tela inicial.", () => p.cameraSway, v => p.cameraSway = v);
                     Flip("Reduzir animações", "Telas aparecem na hora e a tela inicial fica parada.", () => p.reduceMotion, v => p.reduceMotion = v);
+                    Flip("Brilho das luzes", "Halo suave em janelas, lampiões e velas.", () => p.glow, v => p.glow = v);
                     Flip("Dicas sempre visíveis", "Mantém os atalhos na tela, mesmo andando.", () => p.hintsAlways, v => p.hintsAlways = v);
                     Row("Pegadas da missão", "Mostram no chão o caminho da missão acompanhada. Sem elas, siga pelo mapa e pelo texto.", new[] { "Desligadas", "Curtas", "Completas" }, () => p.trail, v => p.trail = v);
                     Row("Correr", "", HoldOr, () => p.runToggle ? 1 : 0, v => p.runToggle = v == 1);

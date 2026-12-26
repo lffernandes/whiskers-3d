@@ -241,7 +241,17 @@ namespace Whiskers.EditorTools
             v.color.Override(new Color(0.36f, 0.22f, 0.16f));
             v.intensity.Override(0.22f);
             v.smoothness.Override(0.5f);
-            EditorUtility.SetDirty(profile);
+            // brilho so acima do branco (janela, lampada); a forca de cada periodo fica no Look
+            if (!profile.TryGet(out UnityEngine.Rendering.Universal.Bloom bloom)) bloom = profile.Add<UnityEngine.Rendering.Universal.Bloom>(false);
+            bloom.active = true; bloom.threshold.Override(1.08f); bloom.scatter.Override(0.55f); bloom.clamp.Override(3f); bloom.tint.Override(HexColor("#FFE3B8")); bloom.intensity.Override(0f);
+            bloom.downscale.Override(UnityEngine.Rendering.Universal.BloomDownscaleMode.Half); bloom.maxIterations.Override(5);
+            if (!profile.TryGet(out UnityEngine.Rendering.Universal.ColorAdjustments ca)) ca = profile.Add<UnityEngine.Rendering.Universal.ColorAdjustments>(false);
+            ca.active = true; ca.saturation.Override(0f); ca.contrast.Override(0f);
+            if (!profile.TryGet(out UnityEngine.Rendering.Universal.ShadowsMidtonesHighlights smh)) smh = profile.Add<UnityEngine.Rendering.Universal.ShadowsMidtonesHighlights>(false);
+            smh.active = true; smh.shadows.Override(new Vector4(1f, 1f, 1f, 0f)); smh.highlights.Override(new Vector4(1f, 1f, 1f, 0f));
+            profile.components.RemoveAll(c => c == null);   // a vinheta antiga nunca foi gravada dentro do arquivo: sobrava um vazio
+            foreach (var c in profile.components) if (!AssetDatabase.Contains(c)) { c.name = c.GetType().Name; AssetDatabase.AddObjectToAsset(c, profile); }
+            EditorUtility.SetDirty(profile); AssetDatabase.SaveAssets();
             var vol = new GameObject("Luz Quente").AddComponent<UnityEngine.Rendering.Volume>();
             vol.isGlobal = true;
             vol.sharedProfile = profile;
