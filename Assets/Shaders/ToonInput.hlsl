@@ -31,6 +31,9 @@ CBUFFER_START(UnityPerMaterial)
     half _DetailNormalScale;
     half _DetailSwap;        // 1 = gira 90 graus no chao (avenida norte-sul)
     half _JointShade;
+    half _PieceTone;
+    float4 _PieceCell;
+    float _PieceSize;
     half4 _SandColor;
     half _Wind;
     float _SandScale;

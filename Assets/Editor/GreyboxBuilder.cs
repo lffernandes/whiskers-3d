@@ -675,6 +675,9 @@ namespace Whiskers.EditorTools
                 m.SetFloat("_DetailNormalScale", tex switch { "Tijolo" => 0.45f, "Reboco" => 0.6f, "Madeira" => 0.7f, _ => 1f });   // parede pintada, nao rocha: relevo so sugerido
                 m.SetFloat("_DetailSwap", name == "RoadAv" ? 1f : 0f);
                 m.SetFloat("_JointShade", tex == "Calcada" ? 1f : 0f);   // so ela traz a altura no alfa
+                // cada peca no seu tom (Art/pecas.py). Tabua: sorteia so atravessado, senao ela mudaria de cor no meio
+                m.SetTexture("_PieceMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}{tex}_Pecas.png"));
+                m.SetVector("_PieceCell", tex switch { "Madeira" or "Assoalho" => new Vector4(0f, 1f), "Deck" => new Vector4(1f, 0f), _ => new Vector4(1f, 1f) });
                 m.SetFloat("_WorldDetail", 1f);
                 m.EnableKeyword("_WORLD_DETAIL");
             }
@@ -683,6 +686,8 @@ namespace Whiskers.EditorTools
                 m.SetFloat("_WorldDetail", 0f);
                 m.DisableKeyword("_WORLD_DETAIL");
             }
+            var (tone, size) = !painted || outline > 0f ? default : PieceFor(name, tex);
+            m.SetFloat("_PieceTone", tone); m.SetFloat("_PieceSize", size);
             // Chao da ilha: grama que vira areia (uv.x = quanto de areia) na beira da praia e na trilha
             if (name is "Ground" or "Road" or "Calcada" or "MeioFio")   // rua e calcada: areia por cima nas pontas da praia
             {
@@ -703,6 +708,18 @@ namespace Whiskers.EditorTools
             m.SetFloat("_PaintScale", 0.8f);
             EditorUtility.SetDirty(m);
             return m;
+        }
+
+        // Variacao por peca: quanto o tom muda e, sem mapa de pecas, de quantos em quantos metros. Personagem nunca.
+        static (float tone, float size) PieceFor(string name, string tex)
+        {
+            if (name.StartsWith("Leaf") || name == "Trunk" || name.StartsWith("Trunk ")) return (0.16f, 2.6f);
+            if (name is "Vaso" or "Canteiro") return (0.2f, 0.9f);
+            return tex switch
+            {
+                "Telha" => (0.17f, 0f), "Tijolo" => (0.10f, 0f), "Calcada" => (0.10f, 0f), "Caminho" => (0.13f, 0f), "Paralelepipedo" => (0.12f, 0f),
+                "Madeira" => (0.09f, 0f), "Assoalho" => (0.08f, 0f), "Deck" => (0.11f, 0f), _ => (0f, 0f),
+            };
         }
 
         // Textura de ambiente de cada material (Art/env_textures.py), repetida pelo mundo em escala real.

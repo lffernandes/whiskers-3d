@@ -18,7 +18,7 @@ namespace Whiskers.EditorTools
             }
             if (!assetPath.StartsWith("Assets/Art/") || !assetPath.Contains("/Textures/")) return;
             if (assetPath.EndsWith("_Normal.png")) ti.textureType = TextureImporterType.NormalMap;
-            if (assetPath.EndsWith("_Detail.png")) ti.sRGBTexture = false;   // detalhe de ambiente: 0,5 = neutro, valor linear
+            if (assetPath.EndsWith("_Detail.png") || assetPath.EndsWith("_Pecas.png")) ti.sRGBTexture = false;   // detalhe de ambiente: 0,5 = neutro, valor linear
             ti.textureCompression = TextureImporterCompression.CompressedHQ;
             ti.filterMode = UnityEngine.FilterMode.Trilinear;
             ti.anisoLevel = 4;

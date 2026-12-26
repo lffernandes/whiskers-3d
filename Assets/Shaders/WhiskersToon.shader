@@ -39,6 +39,11 @@ Shader "Whiskers/Toon"
         _DetailNormalScale ("Forca do relevo", Range(0, 2)) = 1
         _DetailSwap ("Girar no chao", Float) = 0
         [ToggleUI] _JointShade ("Junta na penumbra (altura no alfa)", Float) = 0
+        [Header(Variacao por peca)]
+        [NoScaleOffset] _PieceMap ("Pecas (Art/pecas.py)", 2D) = "grey" {}
+        _PieceTone ("Variacao de tom", Range(0, 0.4)) = 0
+        _PieceCell ("Sorteio novo a cada repeticao (x, y)", Vector) = (1, 1, 0, 0)
+        _PieceSize ("Sem mapa: tamanho da variacao (m)", Float) = 0
         [ToggleUI] _Preso ("Pintura presa a peca (o que se move)", Float) = 0
         [Header(Cabelo (mascara na cor por vertice R))]
         [Toggle(_HAIR)] _Hair ("Brilho de cabelo", Float) = 0
@@ -90,7 +95,9 @@ Shader "Whiskers/Toon"
 
             TEXTURE2D(_DetailMap); SAMPLER(sampler_DetailMap);
             TEXTURE2D(_DetailNormal);
-            half _Relevo;   // globais (Look): forca de cada efeito, 0 desliga
+            TEXTURE2D(_PieceMap);
+            half _Relevo, _Pecas;   // globais (Look): forca de cada efeito, 0 desliga
+            float _PecasSemente;
             TEXTURE2D(_SandMap); SAMPLER(sampler_SandMap);
 
             // Textura de ambiente pelo mundo (telha, tabua, paralelepipedo...): escala real em qualquer caixa,
@@ -129,6 +136,19 @@ Shader "Whiskers/Toon"
                 half4 d = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv);
                 albedo *= lerp(1.0h, d.rgb * 2.0h, _DetailStrength);
                 if (_JointShade > 0.5h) albedo *= lerp(0.78h, 1.08h, d.a);     // o que esta mais baixo (junta, placa afundada) fica na penumbra
+
+                // cada telha, pedra e tabua no seu tom. O mapa diz a peca; a repeticao da textura gira o sorteio
+                half tone = _PieceTone * _Pecas;
+                if (tone > 0.001h)
+                {
+                    half4 pc = SAMPLE_TEXTURE2D(_PieceMap, sampler_DetailMap, uv) * 2.0h - 1.0h;
+                    float2 cell = floor(uv) * _PieceCell.xy + _PecasSemente;
+                    float g = 6.2832 * frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);
+                    half2 r = half2(cos(g), sin(g));
+                    albedo *= 1.0h + dot(pc.xy, r) * tone;
+                    half warm = dot(pc.zw, r) * tone * 0.35h;
+                    albedo *= half3(1.0h + warm, 1.0h, 1.0h - warm);
+                }
             }
 
             struct Attributes
@@ -281,6 +301,12 @@ Shader "Whiskers/Toon"
                 #if defined(_SAND_BLEND)
                 half3 sandAlb = _SandColor.rgb * SAMPLE_TEXTURE2D(_SandMap, sampler_SandMap, i.positionWS.xz * _SandScale).rgb * 2.0h;
                 #endif
+                if (_PieceSize > 0.01)   // copa, moita, vaso: cada um puxa um pouco pra um lado (muda devagar pelo mundo, vizinhos saem diferentes)
+                {
+                    float3 q = i.positionWS / _PieceSize + _PecasSemente; q.y *= 0.35;
+                    half v = (half)PaintNoise(q) * 2.0h - 1.0h, w = (half)PaintNoise(q * 1.7 + 19.1) * 2.0h - 1.0h, tone = _PieceTone * _Pecas;
+                    albedo *= (1.0h + v * tone) * half3(1.0h + w * tone * 0.6h, 1.0h, 1.0h - w * tone * 0.4h);
+                }
                 #if defined(_WORLD_DETAIL)
                 if (_Preso > 0.5h)
                 {

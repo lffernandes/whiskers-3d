@@ -9,6 +9,10 @@ namespace Whiskers
         public static Look Instance { get; private set; }
 
         [Header("Superficies")]
+        [Tooltip("Cada telha, pedra, tabua, vaso e copa num tom um pouco diferente.")]
+        [Range(0f, 2f)] public float pieces = 1f;
+        [Tooltip("Troca o sorteio dos tons.")]
+        public float pieceSeed = 3f;
         [Tooltip("Relevo macio de pedra, telha, tijolo, madeira e reboco.")]
         [Range(0f, 2f)] public float relief = 1f;
 
@@ -18,6 +22,7 @@ namespace Whiskers
 
         public void Surfaces()
         {
+            Shader.SetGlobalFloat("_Pecas", pieces); Shader.SetGlobalFloat("_PecasSemente", pieceSeed);
             Shader.SetGlobalFloat("_Relevo", relief);
         }
     }
