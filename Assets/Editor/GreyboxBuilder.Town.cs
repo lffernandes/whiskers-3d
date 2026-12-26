@@ -503,7 +503,8 @@ namespace Whiskers.EditorTools
             stages.Add(varanda.gameObject);
             house.gameObject.AddComponent<Whiskers.HomeUpgrades>().stages = stages.ToArray();
             var it = house.GetComponent<Whiskers.Interior>();   // presos na parede da frente: somem com ela
-            it.offInside = it.offInside.Concat(new[] { toldo.gameObject }).Concat(luzes.Cast<Transform>().Select(l => l.gameObject))
+            // chamine da casa dela: fumaca o dia todo, mais cheia de noite (some junto com o telhado)
+            it.offInside = it.offInside.Append(Smoke(house, new Vector3(1.5f, Ridge + 0.62f, 4.1f), 0.3f, 0.34f, 0.45f)).Concat(new[] { toldo.gameObject }).Concat(luzes.Cast<Transform>().Select(l => l.gameObject))
                 .Concat(house.GetComponentsInChildren<Light>(true).Where(l => l.name == "Luz da porta").Select(l => l.gameObject)).ToArray();   // sem sombra, ela atravessaria a parede
         }
 
@@ -627,6 +628,12 @@ namespace Whiskers.EditorTools
                 foreach (var p in g.sandPath) { float s = Vector2.Distance(p, new Vector2(x, z)) - g.sandHalf; if (s < 0f) return -1f; d = Mathf.Min(d, s); }
                 return d;
             }, false);
+
+            Pollen(izzy);
+            // bruma rente a agua, em volta da ilha: de manha cedo e de noite
+            var sea = new List<Vector3>();
+            for (int i = 0; i < islandRim.Length; i++) sea.Add(Toward(islandRim[i], 3f + 3f * (i * 7 % 5)) + Vector3.up * (0.75f + 0.22f * (i % 4)));
+            Mist(new GameObject("Ar do mar").transform, "BrumaMar", sea, "#E4E8F2", (0.16f, 0f, 0.2f), new Vector2(7f, 12f), 46f);
         }
 
         // Static batching: a Unity junta paredes, moveis e arvores em poucos lotes de desenho.

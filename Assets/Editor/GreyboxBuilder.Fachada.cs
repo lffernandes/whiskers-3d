@@ -354,6 +354,7 @@ namespace Whiskers.EditorTools
                 var c = new Vector3(home ? 1.7f : -1.6f, H + (home ? 1.35f : 1.45f), home ? 0.9f : 1.0f);
                 tops.Add(Part(root, "Chamine", Mat("ChamineTijolo", "#B9775C"), c, new Vector3(0.55f, 1.7f, 0.55f), false));
                 tops.Add(Part(root, "Chamine topo", trim, c + Vector3.up * 0.88f, new Vector3(0.7f, 0.1f, 0.7f), false));
+                Smoke(root, c + Vector3.up * 0.98f, home ? 0f : 0.36f, home ? 0.26f : 0.3f, home ? 0.36f : 0f);   // padaria de dia, casas do fim da tarde em diante
             }
             return tops;
         }

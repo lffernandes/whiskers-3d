@@ -54,6 +54,14 @@ namespace Whiskers.EditorTools
                 var p = new Vector3(x, 0f, z); float d = Mathf.Min(trail.Dist(p) - trail.half, fork.Dist(p) - fork.half) - 0.5f;
                 return !InIsland(p, 6.5f) || (p - beach).magnitude < 8f || d < 0f ? -1f : d;
             }, true);
+            // bruma fria entre as arvores, em tres alturas, sempre fora da trilha
+            var mist = new List<Vector3>();
+            for (int i = 0; i < 900; i++)
+            {
+                var p = new Vector3(R(-RX, RX), 0.3f + 0.35f * (i % 3), R(-RZ, RZ));
+                if (InIsland(p, 9f) && trail.Dist(p) > 4.5f && fork.Dist(p) > 4f && (p - beach).magnitude > 13f) mist.Add(p);
+            }
+            Mist(map, "BrumaMata", mist, "#C6CBEA", (0.2f, 0.12f, 0.24f), new Vector2(5f, 9f), 60f);
             Place("Floresta", map, sun, ForestPier(map, beach, dock, trunk), () => ForestAtlas(end, nook));
         }
 
@@ -111,6 +119,8 @@ namespace Whiskers.EditorTools
             var izzy = Player(start + Vector3.up * 0.02f, Mat("Izzy", "#F2EDE4", painted: false), Mat("Hair", "#8E2A2A", painted: false), ferry.boat.eulerAngles.y - 90f);
             new GameObject("GameTime").AddComponent<GameTime>().sun = sun;
             Eye(izzy.transform);
+            Pollen(izzy.transform);
+            if (name == "Floresta") Object.FindAnyObjectByType<Look>().haze = 1f;   // fria e lilas; as medidas ficam no Look
             atlas();
             EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), $"Assets/Scenes/{name}.unity");
             TitleSceneBuilder.List();

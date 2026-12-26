@@ -134,6 +134,7 @@ namespace Whiskers
             float nightK = sun != null ? 1f - Mathf.InverseLerp(0.15f, 0.6f, sun.intensity) : 0f;
             // de dia puxa pro creme do papel (luz quente), nao pro branco; a noite quase nao clareia
             if (Camera.main != null) RenderSettings.fogColor = Color.Lerp(Camera.main.backgroundColor, Color.Lerp(Paper, Color.white, nightK), Mathf.Lerp(0.26f, 0.05f, nightK));
+            if (Look.Instance != null) RenderSettings.fogColor = Look.Instance.Hazed(RenderSettings.fogColor);
             // ceu (Whiskers/Sky): horizonte = neblina, alto = cor do periodo mais funda
             var skyCol = Color.Lerp(Hex(a.sky), Hex(b.sky), k);
             Shader.SetGlobalColor(SkyHorizonId, RenderSettings.fogColor.linear);   // SetGlobalColor nao converte: sem .linear o ceu saia claro (cinza de noite)
