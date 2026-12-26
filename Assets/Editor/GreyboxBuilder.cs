@@ -688,6 +688,8 @@ namespace Whiskers.EditorTools
             }
             var (tone, size) = !painted || outline > 0f ? default : PieceFor(name, tex);
             m.SetFloat("_PieceTone", tone); m.SetFloat("_PieceSize", size);
+            var (sheen, cut) = SheenFor(name);
+            m.SetFloat("_Sheen", sheen); m.SetFloat("_SheenCut", cut);
             // Chao da ilha: grama que vira areia (uv.x = quanto de areia) na beira da praia e na trilha
             if (name is "Ground" or "Road" or "Calcada" or "MeioFio")   // rua e calcada: areia por cima nas pontas da praia
             {
@@ -721,6 +723,16 @@ namespace Whiskers.EditorTools
                 "Madeira" => (0.09f, 0f), "Assoalho" => (0.08f, 0f), "Deck" => (0.11f, 0f), _ => (0f, 0f),
             };
         }
+
+        // Brilho fosco: so o que e polido de verdade. Parede, madeira, pano, planta, personagem e gato ficam foscos (0).
+        static (float sheen, float cut) SheenFor(string name) => name switch
+        {
+            "Pole" or "FarolFerro" or "IlhaFerro" or "MarFerro" or "IntFerro" => (0.10f, 0.93f),
+            "IntMetal" or "IntLatao" or "Latao" or "Prop_Metal" or "Bronze" => (0.22f, 0.93f),
+            "Cobre" or "PracaCobre" => (0.14f, 0.92f),
+            "FloorTile" or "BarraVet" or "BarraMercado" or "IntLouca" or "Prop_Pote" => (0.12f, 0.95f),
+            _ => (0f, 0.93f),
+        };
 
         // Textura de ambiente de cada material (Art/env_textures.py), repetida pelo mundo em escala real.
         // scale = repeticoes por metro (cada textura cobre 1 a 4 m). Sem textura: cor lisa (moveis, gatos, placas).

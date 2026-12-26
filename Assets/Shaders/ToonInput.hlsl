@@ -34,6 +34,8 @@ CBUFFER_START(UnityPerMaterial)
     half _PieceTone;
     float4 _PieceCell;
     float _PieceSize;
+    half _Sheen;
+    half _SheenCut;
     half4 _SandColor;
     half _Wind;
     float _SandScale;

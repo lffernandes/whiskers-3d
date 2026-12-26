@@ -15,6 +15,8 @@ namespace Whiskers
         public float pieceSeed = 3f;
         [Tooltip("Relevo macio de pedra, telha, tijolo, madeira e reboco.")]
         [Range(0f, 2f)] public float relief = 1f;
+        [Tooltip("Brilho fosco de metal, louca e azulejo.")]
+        [Range(0f, 2f)] public float sheen = 1f;
 
         void Awake() { Instance = this; Surfaces(); }
         void OnValidate() => Surfaces();
@@ -24,6 +26,7 @@ namespace Whiskers
         {
             Shader.SetGlobalFloat("_Pecas", pieces); Shader.SetGlobalFloat("_PecasSemente", pieceSeed);
             Shader.SetGlobalFloat("_Relevo", relief);
+            Shader.SetGlobalFloat("_BrilhoFosco", sheen);
         }
     }
 }

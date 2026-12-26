@@ -44,6 +44,9 @@ Shader "Whiskers/Toon"
         _PieceTone ("Variacao de tom", Range(0, 0.4)) = 0
         _PieceCell ("Sorteio novo a cada repeticao (x, y)", Vector) = (1, 1, 0, 0)
         _PieceSize ("Sem mapa: tamanho da variacao (m)", Float) = 0
+        [Header(Brilho fosco)]
+        _Sheen ("Brilho", Range(0, 0.6)) = 0
+        _SheenCut ("Corte do brilho", Range(0.7, 0.995)) = 0.93
         [ToggleUI] _Preso ("Pintura presa a peca (o que se move)", Float) = 0
         [Header(Cabelo (mascara na cor por vertice R))]
         [Toggle(_HAIR)] _Hair ("Brilho de cabelo", Float) = 0
@@ -96,14 +99,14 @@ Shader "Whiskers/Toon"
             TEXTURE2D(_DetailMap); SAMPLER(sampler_DetailMap);
             TEXTURE2D(_DetailNormal);
             TEXTURE2D(_PieceMap);
-            half _Relevo, _Pecas;   // globais (Look): forca de cada efeito, 0 desliga
+            half _Relevo, _Pecas, _BrilhoFosco;   // globais (Look): forca de cada efeito, 0 desliga
             float _PecasSemente;
             TEXTURE2D(_SandMap); SAMPLER(sampler_SandMap);
 
             // Textura de ambiente pelo mundo (telha, tabua, paralelepipedo...): escala real em qualquer caixa,
             // sem UV. Barato: so a projecao da face dominante (2 leituras), nao as 3 de um triplanar completo.
             // Caixas, telhados e empenas trazem a propria medida (duv.z = 1): a textura acompanha a peca girada ou inclinada, sem esticar.
-            void WorldDetail(float3 posWS, float3 duv, half3 T, half3 B, inout half3 albedo, inout half3 N)
+            void WorldDetail(float3 posWS, float3 duv, half3 T, half3 B, inout half3 albedo, inout half3 N, out half gloss)
             {
                 half3 a = abs(N);
                 float2 uv;
@@ -135,6 +138,7 @@ Shader "Whiskers/Toon"
                 }
                 half4 d = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv);
                 albedo *= lerp(1.0h, d.rgb * 2.0h, _DetailStrength);
+                gloss = saturate(0.4h + (Luminance(d.rgb) - 0.42h) * 5.0h);   // brilho so no alto da peca, nunca na junta
                 if (_JointShade > 0.5h) albedo *= lerp(0.78h, 1.08h, d.a);     // o que esta mais baixo (junta, placa afundada) fica na penumbra
 
                 // cada telha, pedra e tabua no seu tom. O mapa diz a peca; a repeticao da textura gira o sorteio
@@ -274,6 +278,12 @@ Shader "Whiskers/Toon"
                 return smoothstep(_RampThreshold - _RampSmooth, _RampThreshold + _RampSmooth, ndl * 0.5h + 0.5h);
             }
 
+            half SheenBand(half3 N, half3 L, half3 V)
+            {
+                half nh = saturate(dot(N, normalize(L + V)));
+                return smoothstep(_SheenCut - 0.05h, min(_SheenCut + 0.05h, 1.0h), nh);
+            }
+
             half4 frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
@@ -307,15 +317,16 @@ Shader "Whiskers/Toon"
                     half v = (half)PaintNoise(q) * 2.0h - 1.0h, w = (half)PaintNoise(q * 1.7 + 19.1) * 2.0h - 1.0h, tone = _PieceTone * _Pecas;
                     albedo *= (1.0h + v * tone) * half3(1.0h + w * tone * 0.6h, 1.0h, 1.0h - w * tone * 0.4h);
                 }
+                half gloss = 1.0h;
                 #if defined(_WORLD_DETAIL)
                 if (_Preso > 0.5h)
                 {
                     float3x3 m = (float3x3)GetObjectToWorldMatrix();
                     half3 n = normalize(mul(N, m)), nt = normalize(mul(i.tangentWS.xyz, m)), nb = normalize(mul(bit, m));
-                    WorldDetail(i.paintPos, i.duv, nt, nb, albedo, n);
+                    WorldDetail(i.paintPos, i.duv, nt, nb, albedo, n, gloss);
                     N = normalize(mul(m, n));
                 }
-                else WorldDetail(i.positionWS, i.duv, i.tangentWS.xyz, bit, albedo, N);
+                else WorldDetail(i.positionWS, i.duv, i.tangentWS.xyz, bit, albedo, N, gloss);
                 #endif
                 half wc = (half)_Watercolor * _WcAmount;
                 half wash = 0.5h;
@@ -373,6 +384,9 @@ Shader "Whiskers/Toon"
                 }
                 #endif
 
+                // brilho fosco: mancha larga e macia de cor da luz, so em metal, louca e azulejo (_Sheen 0 = nada)
+                half sheen = _Sheen * _BrilhoFosco * gloss;
+                if (sheen > 0.001h) color += SheenBand(N, mainLight.direction, V) * sheen * lit * mainLight.color;
 
                 half3 extra = 0;   // luzes praticas
                 #if defined(_ADDITIONAL_LIGHTS)
@@ -383,6 +397,7 @@ Shader "Whiskers/Toon"
                     // Mesma intensidade do Lit (lanterna/postes calibrados nele), so a face vira degrau.
                     half band = smoothstep(0.0h, 0.15h, dot(N, l.direction));
                     extra += albedo * l.color * a * band;
+                    if (sheen > 0.001h) extra += SheenBand(N, l.direction, V) * sheen * min(a, 0.35h) * l.color * band;
                 LIGHT_LOOP_END
                 #endif
                 color += extra;
