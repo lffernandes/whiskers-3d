@@ -249,6 +249,8 @@ namespace Whiskers.EditorTools
             ca.active = true; ca.saturation.Override(0f); ca.contrast.Override(0f);
             if (!profile.TryGet(out UnityEngine.Rendering.Universal.ShadowsMidtonesHighlights smh)) smh = profile.Add<UnityEngine.Rendering.Universal.ShadowsMidtonesHighlights>(false);
             smh.active = true; smh.shadows.Override(new Vector4(1f, 1f, 1f, 0f)); smh.highlights.Override(new Vector4(1f, 1f, 1f, 0f));
+            if (!profile.TryGet(out UnityEngine.Rendering.Universal.DepthOfField dof)) dof = profile.Add<UnityEngine.Rendering.Universal.DepthOfField>(false);
+            dof.active = false; dof.mode.Override(UnityEngine.Rendering.Universal.DepthOfFieldMode.Gaussian); dof.gaussianStart.Override(60f); dof.gaussianEnd.Override(90f); dof.gaussianMaxRadius.Override(1f); dof.highQualitySampling.Override(false);
             profile.components.RemoveAll(c => c == null);   // a vinheta antiga nunca foi gravada dentro do arquivo: sobrava um vazio
             foreach (var c in profile.components) if (!AssetDatabase.Contains(c)) { c.name = c.GetType().Name; AssetDatabase.AddObjectToAsset(c, profile); }
             EditorUtility.SetDirty(profile); AssetDatabase.SaveAssets();

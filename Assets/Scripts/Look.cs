@@ -56,12 +56,47 @@ namespace Whiskers
         public Grade afternoon = new() { bloom = 0.25f, saturation = 4f, contrast = 4f, lilac = 0.45f, gold = 0.3f };
         public Grade night = new() { bloom = 0.55f, saturation = 3f, contrast = 0f, lilac = 0.3f, gold = 0.3f };
 
+        [Header("Foco (so em foto, gesto, conversa e entrega)")]
+        [Tooltip("Desfoque macio do fundo. No jogo normal nunca aparece.")]
+        [Range(0f, 1f)] public float focus = 1f;
+        [Tooltip("Segundos pra entrar e sair.")]
+        public float focusEase = 0.6f;
+
+        DepthOfField blur; PhotoMode photo; TopDownCamera view; float focused, depth; bool weak;
+        /// <summary>0 = tudo nitido, 1 = fundo desfocado.</summary>
+        public float Focused => focused;
+
+        // Sempre atras de quem aparece: o comeco do desfoque vem de longe ate parar logo depois do assunto.
+        void LateUpdate()
+        {
+            if (blur == null) return;
+            if (photo == null) photo = FindAnyObjectByType<PhotoMode>();
+            var cam = Camera.main; if (cam == null) return;
+            if (view == null) cam.TryGetComponent(out view);
+            var who = photo != null && photo.Active ? (photo.LiveCat != null ? photo.LiveCat.transform : null) : view != null ? view.Subject : null;
+            bool on = who != null && focus > 0f && Prefs.Now.softFocus && !weak;
+            float ease = Prefs.Now.reduceMotion ? 1f : Time.unscaledDeltaTime / Mathf.Max(0.05f, focusEase);
+            if (on)
+            {
+                float d = Mathf.Max(0.5f, Vector3.Dot(who.position + Vector3.up * 0.3f - cam.transform.position, cam.transform.forward));
+                depth = focused <= 0f ? d : Mathf.Lerp(depth, d, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime));
+            }
+            focused = Mathf.MoveTowards(focused, on ? 1f : 0f, ease);
+            blur.active = focused > 0f;
+            if (!blur.active) return;
+            float k = Mathf.SmoothStep(0f, 1f, focused);
+            blur.gaussianStart.value = depth + Mathf.Lerp(30f, 1.2f, k);
+            blur.gaussianEnd.value = depth + Mathf.Lerp(60f, 4f + depth * 0.7f, k);
+            blur.gaussianMaxRadius.value = Mathf.Lerp(0.5f, 1.1f, k * focus);
+        }
+
         Bloom glow; ColorAdjustments tone; ShadowsMidtonesHighlights split;
 
         void Start()
         {
             var p = GetComponent<Volume>().profile;   // copia desta partida: o arquivo nao muda
-            p.TryGet(out glow); p.TryGet(out tone); p.TryGet(out split);
+            p.TryGet(out glow); p.TryGet(out tone); p.TryGet(out split); p.TryGet(out blur);
+            weak = QualitySettings.names[QualitySettings.GetQualityLevel()] == "Mobile";   // Switch 1/celular: sem leitura de profundidade
             Paint();
             GameTime.PeriodChanged += Painted; Prefs.Changed += Paint;
         }

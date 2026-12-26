@@ -107,6 +107,9 @@ namespace Whiskers
             UpdateOcclusion(dt);
         }
 
+        /// <summary>Quem a cena mostra agora: conversa, entrega ou gesto com um gato (nulo = jogo normal, tudo nitido).</summary>
+        public Transform Subject => talkingTo != null ? talkingTo : sceneWith != null ? sceneWith : Gesture;
+
         /// <summary>O gato do gesto em andamento (nulo = nenhum).</summary>
         Transform Gesture => acts != null && acts.Running && acts.Cat != null ? acts.Cat.transform : null;
 
