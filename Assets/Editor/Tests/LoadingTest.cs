@@ -18,6 +18,17 @@ namespace Whiskers.Tests
             Assert.AreEqual(1f, s);
         }
 
+        [Test]
+        public void CenaSoLigaLidaEVistaPorCincoSegundos()
+        {
+            Assert.AreEqual(5f, Loading.MinimumSeconds);
+            Assert.IsFalse(Loading.MayActivate(0.9f, 4.9f), "carregou rapido: espera a tela completar o tempo");
+            Assert.IsFalse(Loading.MayActivate(0.89f, 60f), "demorou: ainda nao terminou de ler");
+            Assert.IsTrue(Loading.MayActivate(0.9f, 5f));
+            Assert.IsTrue(Loading.MayActivate(0.9f, 12f), "demorou mais que o minimo: nao espera mais nada");
+            for (float s = 0f; s < 20f; s += 0.5f) foreach (float real in new[] { 0f, 0.3f, 0.9f }) Assert.LessOrEqual(Loading.Shown(real, s), real);
+        }
+
         // medido no ciclo inteiro: Izzy, Theo, Gael e Heitor de 42% a 85% da largura; Graveto, no peitoril, ate 95,5%; altura de 27% a 93%.
         // Em 4:3 so o rabo do Graveto encosta na borda durante a volta: o menu tem preferencia.
         [TestCase(1920, 1080)] [TestCase(1280, 800)] [TestCase(1024, 768)] [TestCase(2560, 1080)] [TestCase(3440, 1440)] [TestCase(3840, 1080)]

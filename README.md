@@ -6,7 +6,7 @@ Whiskers é um cozy game 3D sobre resgate e cuidado de gatos. O projeto usa Unit
 
 1. Abra esta pasta no Unity Hub.
 2. Use a versão indicada em ProjectSettings/ProjectVersion.txt.
-3. Abra a cena de trabalho apropriada em Assets/Scenes/.
+3. Abra Assets/Scenes/Greybox_Rua.unity (a ilha). As cenas são geradas pelo menu Whiskers > Build Greybox Rua.
 4. Leia docs/README.md antes de alterar modelos, rigs, animações ou sistemas de cena.
 
 ## Fontes de verdade
@@ -18,7 +18,7 @@ Whiskers é um cozy game 3D sobre resgate e cuidado de gatos. O projeto usa Unit
 - Modelos Blender e builders: Art/.
 - Exports, materiais e texturas usados pelo jogo: Assets/Art/.
 
-Personagens em uso no jogo: Izzy V4 (Art/izzy_v4_build.py, Art/Izzy_V4.blend; arte aguardando aprovação), gatos V6 (Art/PrototypeV6/cat_v6_build.py, cat_v6_anim.py, Cat_V6_*.blend) e Cida V3 (Art/Cida_V3.blend). Preserve as versões anteriores como histórico; não as use como fonte para novos exports sem decisão explícita.
+As versões de personagem em uso estão em AGENTS.md. As anteriores estão só no histórico do git.
 
 ## Estrutura principal
 

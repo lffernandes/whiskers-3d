@@ -29,8 +29,8 @@ Material:
     - _Speed: 1
     - _Width: 15.3
     m_Colors:
-    - _Deep: {r: 0.26999995, g: 0.54999995, b: 0.72, a: 1}
+    - _Deep: {r: 0.18431373, g: 0.5254902, b: 0.6901961, a: 1}
     - _Foam: {r: 0.96999997, g: 0.96999997, b: 0.93, a: 1}
-    - _Shallow: {r: 0.54999995, g: 0.85, b: 0.86, a: 1}
+    - _Shallow: {r: 0.49803922, g: 0.8627451, b: 0.8235294, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

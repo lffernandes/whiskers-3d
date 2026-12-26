@@ -45,7 +45,7 @@ namespace Whiskers
                 return;
             }
             // F: o modo foto assume daqui (ele mesmo congela a Izzy e desliga a camera de seguir)
-            if (photo != null && photo.Active) { Active = false; SetIzzyVisible(true); Ui.Show(panel, false); return; }
+            if (photo != null && photo.Active) { Active = false; if (!izzyShown) { SetIzzyVisible(true); photo.HideBody(); } Ui.Show(panel, false); return; }
             if (target == null || !target.Available) { End(); return; }
 
             if (Controls.Cancel.WasPressedThisFrame()) { End(); return; }
@@ -117,7 +117,7 @@ namespace Whiskers
             float dt = Time.deltaTime;
             t += dt;
             blend = Mathf.MoveTowards(blend, 1f, dt / blendSeconds);
-            float e = blend * blend * (3f - 2f * blend);
+            float e = Prefs.Now.reduceMotion ? 1f : Ease.InOut(blend);
             focus = Vector3.Lerp(focus, target.Focus, 1f - Mathf.Exp(-4f * dt));   // gato andando: o quadro acompanha macio
             // giro comeca parado e ganha velocidade devagar (ease in)
             float yaw = yaw0 + (Prefs.Now.cameraSway ? orbitDegreesPerSecond : 0f) * (t - 1.5f * (1f - Mathf.Exp(-t / 1.5f)));

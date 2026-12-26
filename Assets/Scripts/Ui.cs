@@ -117,8 +117,9 @@ namespace Whiskers
 
         public static Button Btn(string icon, string text, Action onClick, string classes = "", VisualElement parent = null)
         {
-            var b = new Button(onClick);
+            var b = new Button(() => { Sound.Ui("ui_ok"); onClick?.Invoke(); });
             b.ClearClassList();
+            b.RegisterCallback<FocusInEvent>(_ => Sound.Ui("ui_foco"));
             Add(b, "btn " + classes, parent);
             if (icon != null) Icon(icon, "", b);
             if (!string.IsNullOrEmpty(text)) Text(text, "", b);
@@ -218,6 +219,7 @@ namespace Whiskers
             stack.Add(new Modal { root = e, back = back, under = under, cameFrom = Root.focusController?.focusedElement, frame = Time.frameCount });
             under?.SetEnabled(false);
             ready = 0;
+            if (e.ClassListContains("scrim")) Sound.Ui("ui_abre");
         }
 
         // O botao que abriu a tela nao pode tambem escolher algo nela: navegacao so vale depois de tudo solto.
@@ -237,6 +239,7 @@ namespace Whiskers
             if (i < 0) return;
             var m = stack[i];
             stack.RemoveAt(i);
+            if (e.ClassListContains("scrim")) Sound.Ui("ui_fecha");
             Root.focusController?.focusedElement?.Blur();
             if (m.under == null) return;
             m.under.SetEnabled(true);
@@ -273,6 +276,7 @@ namespace Whiskers
         // Prende um elemento (com classe .tag: ancorado embaixo, no centro) a um ponto do mundo.
         public static Vector2 ToPanel(Vector3 world) { var v = Camera.main.WorldToViewportPoint(world); return new Vector2(v.x * root.layout.width, (1f - v.y) * root.layout.height); }
 
+        /// <summary>Etiqueta (.tag) no ponto do mundo, aparecendo com fade; Fade(e, false) some com ela onde esta.</summary>
         public static bool Place(VisualElement e, Vector3 world)
         {
             var cam = Camera.main;
@@ -280,6 +284,7 @@ namespace Whiskers
             bool visible = e.panel != null && at.z > 0f;
             Show(e, visible);
             if (!visible) return false;
+            Fade(e, true);
             var p = ToPanel(world);
             e.style.left = p.x;
             e.style.top = p.y;
@@ -392,6 +397,7 @@ namespace Whiskers
             while (host.childCount >= 3) host.RemoveAt(0);
             var t = El("card toast", host);
             t.userData = text;
+            Sound.Notice();
             var badge = El("toast__badge", t);
             Icon(icon, "", badge);
             Text(text, "body grow", t);
@@ -409,12 +415,11 @@ namespace Whiskers
 
             public Prompt()
             {
-                tag = El("tag", Layer("world"));
+                tag = El("tag away", Layer("world"));
                 var chip = El("chip", tag);
                 key = Key("Interact", chip);
                 icon = Icon("home", "", chip);
                 text = Text("", "", chip);
-                Ui.Show(tag, false);
             }
 
             public void Set(Vector3 world, string iconName, string label, bool withKey = true, string action = "Interact", int below = 0)
@@ -427,7 +432,7 @@ namespace Whiskers
                 Place(tag, world);
             }
 
-            public void Hide() => Ui.Show(tag, false);
+            public void Hide() => Ui.Fade(tag, false);
             public void Remove() => tag.RemoveFromHierarchy();
         }
 

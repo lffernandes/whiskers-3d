@@ -91,13 +91,66 @@ namespace Whiskers.Tests
                 if (i > Injury.Leve) Assert.AreEqual(CatCorner.Care.Nada, CatCorner.For(Dirt.Limpo, i, false, true).care, $"cura leve nao trata {i}");
         }
 
-        [Test] public void NotebookSoViajaPraMundoLiberado()
+        [Test] public void BarcoSoViajaPraMundoLiberado()
         {
             var home = Worlds.All[0];
             Assert.IsNotNull(Worlds.Blocked(home, home.scene, false), "ja esta aqui");
             Assert.IsNull(Worlds.Blocked(home, "Outra", false));
             Assert.IsNotNull(Worlds.Blocked(home, "Outra", true), "ja carregando: nao carrega duas vezes");
-            foreach (var w in Worlds.All.Where(w => !w.Open)) { Assert.IsNotNull(Worlds.Blocked(w, "Outra", false)); Assert.IsNull(w.name, "bloqueado nao guarda nome pra tela mostrar"); }
+            Assert.IsNotNull(Worlds.Blocked(new Worlds.World(), "Outra", false), "nao descoberto");
+            foreach (var w in Worlds.All.Where(w => w.outing))
+            {
+                Assert.IsNull(Worlds.Blocked(w, home.scene, false));
+                Assert.IsNotNull(Worlds.Blocked(w, home.scene, false, night: true), "a noite ela fica na ilha");
+                Assert.IsNotNull(Worlds.Blocked(w, home.scene, false, houseCat: true), "gato da casa nao viaja");
+                Assert.IsNull(Worlds.Blocked(home, w.scene, false, night: true), "voltar pra casa sempre pode");
+            }
+            Assert.AreEqual(2, Worlds.All.Count(w => w.outing), "floresta e cidade");
+            foreach (var w in Worlds.All.Where(w => w.Open)) Assert.IsTrue(UnityEditor.EditorBuildSettings.scenes.Any(s => s.enabled && s.path.EndsWith($"/{w.scene}.unity")), $"{w.scene} fora do build");
+        }
+
+        [Test] public void DicaDaViagemNaoRepeteAntesDeMostrarTodas()
+        {
+            foreach (var w in Worlds.All)
+            {
+                Assert.AreEqual(w.tips.Length, w.tips.Distinct().Count(), w.name);
+                Assert.GreaterOrEqual(w.tips.Length, 5, w.name);
+                Assert.IsNotNull(Resources.Load<Texture2D>("Viagem/" + w.art), $"{w.name} sem ilustracao");
+                string last = null;
+                for (int i = 0; i < 60; i++) { var t = Worlds.Tip(w); Assert.AreNotEqual(last, t, "a mesma duas vezes seguidas"); last = t; }
+            }
+        }
+
+        [Test] public void RotaDoBarcoPassaPelosPontosSemSalto()
+        {
+            foreach (var scene in new[] { "Greybox_Rua", "Floresta", "Cidade" })
+            {
+                var open = UnityEditor.SceneManagement.EditorSceneManager.OpenPreviewScene($"Assets/Scenes/{scene}.unity");
+                try
+                {
+                    var dock = open.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Ferry>(true)).Single().dock;
+                    foreach (var (k, moored) in new[] { (dock.depart, 0f), (dock.arrive, 1f) })
+                    {
+                        var t = new Ferry.Track(k);
+                        Assert.Less(Vector3.Distance(k[0], t.At(0f)), 1e-3f); Assert.Less(Vector3.Distance(k[^1], t.At(t.Length)), 1e-3f);
+                        for (float s = 0.25f; s < t.Length; s += 0.25f)
+                        {
+                            Assert.AreEqual(0.25f, Vector3.Distance(t.At(s - 0.25f), t.At(s)), 0.03f, $"{scene}: velocidade igual em toda a rota");
+                            Assert.Less(Quaternion.Angle(t.Turn(s - 0.25f), t.Turn(s)), 7f, $"{scene}: a proa nao da tranco em {s} m");
+                        }
+                        Assert.Less(Quaternion.Angle(Quaternion.identity, t.Turn(moored * t.Length)), 0.1f, $"{scene}: alinhado com o cais");
+                        // o contorno do casco (popa, meio e proa) nunca passa da face das defensas, em x = -1,1
+                        for (float s = 0f; s <= t.Length; s += 0.1f)
+                            foreach (var (z, x) in new[] { (-2.65f, 0.87f), (-1.3f, 0.98f), (-0.1f, 1.05f), (1f, 0.93f), (2f, 0.6f), (2.95f, 0.05f) })
+                                foreach (float side in new[] { -1f, 1f })
+                                {
+                                    var p = t.At(s) + t.Turn(s) * new Vector3(side * x, 0f, z);
+                                    if (Mathf.Abs(p.z) < 3.2f) Assert.Greater(p.x, -1.11f, $"{scene}: casco entra no pier em {s} m");
+                                }
+                    }
+                }
+                finally { UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(open); }
+            }
         }
 
         [Test] public void OutroAndarNaoConta()
@@ -137,7 +190,7 @@ namespace Whiskers.Tests
                     Assert.IsTrue(s.options.All(o => o.level is >= 0 and <= 3), $"{s.id}: a casa so conta ate 3 gatos");
                     if (s.source == null) continue;
                     Assert.Less(Far(s.source.GetColor("_BaseColor"), s.options[0].color), 0.005f, $"{s.id}: a opcao do comeco e a cor da cena");
-                    Assert.IsTrue(s.root.GetComponentsInChildren<Renderer>(true).Any(r => r.sharedMaterial == s.source), $"{s.id}: ninguem usa o material");
+                    Assert.IsTrue(s.root.GetComponentsInChildren<Renderer>(true).Any(r => r.sharedMaterials.Contains(s.source)), $"{s.id}: ninguem usa o material");
                 }
                 Decor.Option[] O(string id) => decor.surfaces.First(s => s.id == id).options;
                 foreach (var (wall, floor, rug) in new[] { ("sala_parede", "sala_piso", "sala_tapete"), ("quarto_parede", "quarto_piso", "quarto_tapete") })

@@ -68,10 +68,11 @@ namespace Whiskers
         {
             var list = new List<Option>();
             var inside = CatPartner.InCarrier;
+            string lives = inside != null && inside.Street != null && inside.Street.resident && !Plaza.Near(transform.position) ? $"{inside.Name} mora na praça até a adoção. Solte lá" : null;
             if (cat == null || cat.Boxed)
             {
                 if (inside == null) return none;
-                list.Add(new Option { id = "caixa", icon = "inventory_2", label = $"Tirar {inside.Name} da caixa", detail = "Sai do seu lado, no chão", run = TakeOut });
+                list.Add(new Option { id = "caixa", icon = "inventory_2", label = $"Tirar {inside.Name} da caixa", detail = "Sai do seu lado, no chão", reason = lives, run = TakeOut });
                 list.Add(new Option { id = "carinho", icon = "favorite", label = "Fazer carinho", reason = "Tire da caixa primeiro" });
                 if (Hurt(inside) > Injury.Nenhum) list.Add(new Option { id = "cuidar", icon = "healing", label = "Cuidar de ferimento", reason = "Tire da caixa primeiro" });
                 return list;
@@ -100,11 +101,11 @@ namespace Whiskers
             {
                 var cure = CureFor(level, inv);
                 list.Add(new Option { id = "cuidar", icon = "healing", label = "Cuidar de ferimento", detail = cure != null ? $"Usa 1 {cure.name.ToLower()} (tem {inv.Count(cure.id)})" : null,
-                    reason = cure == null ? (level > Injury.Leve ? $"Este ferimento precisa de uma {Items.CureName(level)}" : "Falta uma cura leve. Compre no veterinário")
+                    reason = cure == null ? (level > Injury.Leve ? $"Este ferimento precisa de uma {Items.CureName(level)}" : "Falta uma cura leve. Compre no pet shop")
                            : scared ?? (cat.Trusts(70f) ? null : "Só deixa tratar quem já ganhou a confiança"), run = () => Treat(cat, cure) });
             }
 
-            if (inside != null) list.Add(new Option { id = "caixa", icon = "inventory_2", label = $"Tirar {inside.Name} da caixa", detail = "A caixa leva um gato por vez", run = TakeOut });
+            if (inside != null) list.Add(new Option { id = "caixa", icon = "inventory_2", label = $"Tirar {inside.Name} da caixa", detail = "A caixa leva um gato por vez", reason = lives, run = TakeOut });
             else if (inv.Owned("caixa") == 0) list.Add(new Option { id = "caixa", icon = "inventory_2", label = "Caixa de transporte", reason = inv.Stored("caixa") > 0 ? "A caixa está no baú, em casa" : "Você não tem caixa. Compre no pet shop" });
             else if (!inv.BoxEquipped) list.Add(new Option { id = "caixa", icon = "inventory_2", label = "Equipar caixa", detail = "Põe a caixa nas costas", run = () => { inv.EquipBox(true); return true; } });
             else list.Add(new Option { id = "caixa", icon = "inventory_2", label = "Colocar na caixa", detail = $"{inv.UsesLeft("caixa")} usos restantes", reason = scared ?? (cat.Trusts(70f) ? null : "Ainda não confia o bastante pra entrar"), run = () => PutIn(cat) });
@@ -170,6 +171,25 @@ namespace Whiskers
             if (cat == null || cat.Street == null || care == CatCorner.Care.Nada) return false;
             return Begin(null, care == CatCorner.Care.Curativo ? CatCorner.Cure : null, HomeCareFlow(corner, care), care == CatCorner.Care.Banho ? $"Dando banho em {cat.Name}" : $"Cuidando de {cat.Name}");
         }
+        /// <summary>O reencontro na porta do tutor (dados ja gravados pelo Tutor.Deliver).</summary>
+        public bool Deliver(Tutor tutor, StreetCat street) => Begin(null, null, DeliverFlow(tutor, street));
+        /// <summary>Canteiro (PlantSpot): a semente so sai da mochila quando a mao chega na terra.</summary>
+        public bool Plant(PlantSpot spot, Crop crop) => (spot.Plot.Empty || spot.Spent) && Begin(null, crop.seed, PlantFlow(spot, crop), $"Plantando {crop.name.ToLower()}");
+        public bool Water(GardenBed bed) => bed.Dry && Begin(null, null, WaterFlow(bed), "Regando o canteiro");
+        public bool Harvest(PlantSpot spot) => spot.Ripe && spot.User == null && Begin(null, null, HarvestFlow(spot), $"Colhendo {Items.Get(spot.Crop.product).name.ToLower()}");
+        /// <summary>Comida da mochila no pote da praca.</summary>
+        public bool FillBowl(FoodBowl bowl, Item food) => bowl.Empty && Begin(null, food.id, FillFlow(bowl, food), $"Pondo {food.name.ToLower()} no pote");
+        /// <summary>Gato sem tutor sai da caixa e passa a morar na praca.</summary>
+        public bool TakeIn(StreetCat cat, Shelter shelter) => cat.SoughtBy == null && StreetCat.Carried() == cat && Begin(null, null, TakeInFlow(cat, shelter), $"Acolhendo {cat.catName}");
+        /// <summary>Adocao na feira. Vale e e gravada ja; a cena so mostra.</summary>
+        public bool Adopt(Adopter tutor, StreetCat cat)
+        {
+            if (tutor.Now != Adopter.Match.Pode || Running || izzy.Acting) return false;
+            cat.PromiseAdoption(tutor.tutorName);
+            SaveNow();
+            return Begin(null, null, AdoptFlow(tutor, cat));
+        }
+        static void SaveNow() => FindAnyObjectByType<SaveGame>()?.Save();
         public bool PickUp(ToyItem toy) => Begin(null, null, PickUpFlow(toy));
 
         IEnumerator PetFlow()
@@ -186,6 +206,7 @@ namespace Whiskers
             if (wary)   // cheira a mao antes; as vezes ainda nao e hora
             {
                 Cat.Pose(7);
+                Sound.Play("fareja", 0.7f, Cat);
                 hands.ReachFor(() => Cat.Body.Muzzle + Cat.transform.forward * 0.13f);   // na frente do focinho, sem encostar
                 yield return Wait(1.3f);
                 if (UnityEngine.Random.value < 0.35f * (1f - street.Trust / 70f) * 2f)
@@ -197,6 +218,7 @@ namespace Whiskers
                     var back = Cat.transform.position - Flat(transform.position - Cat.transform.position) * 0.4f;
                     for (float t = 0f; t < 0.8f; t += Time.deltaTime) { if (CatBody.Free(back)) Cat.transform.position = Vector3.MoveTowards(Cat.transform.position, back, 0.55f * Time.deltaTime); yield return null; }
                     Cat.Say("*recua um pouco*");
+                    Cat.Voice("resmungo", 0.4f);
                     throw new Stop($"{Cat.Name} ainda está com receio. Tente de novo com calma.");
                 }
                 Act("Carinho");
@@ -209,9 +231,14 @@ namespace Whiskers
             stroke = Time.time;
             face.Show(Mood.Feliz);
             Cat.Pose(6);
-            Sound("ronrom", 0.5f);
+            Cat.Voice("trinado");   // o ronrom vem do gato enquanto dura a pose (CatVoice)
             Cat.Hearts(3);
-            yield return On("solta", 4f);
+            for (float t = 0f, rub = 0f; t < 4f && !fired.Contains("solta"); t += Time.deltaTime)
+            {
+                if (t >= rub) { rub += 1.2f; Sound.Play("pelo", 0.75f, Cat, gap: 0.5f); }   // um deslizar por passada da mao
+                yield return null;
+            }
+            Cat.Purr(4f);
             float touched = Time.time - stroke;
             hands.ReachFor(null);
             // Mesmo ritmo de ficar calma perto dele: ganho por segundo de contato, so no fim e so se ele ficou.
@@ -231,13 +258,13 @@ namespace Whiskers
             var bowl = hands.Hold(Props.Spawn("Pote"), Grip.Aberta, 0.03f);
             face.Show(Mood.Acolhedora);
             Props.Spawn(food.prop, bowl.transform).transform.localPosition = Vector3.zero;
+            Sound.Play(food.id == "sache" ? "sache" : "racao", 0.8f);
             hands.ReachFor(() => spot + Vector3.up * 0.07f);
             yield return On("oferece", 1.6f);
             bowl = hands.Release();
             Spend();
             State = Phase.EmAndamento;
             StartCoroutine(SetDown(bowl, spot));
-            Sound("patinha", 0.3f);
             hands.ReachFor(null);
             handed = true;
             Cat.StartMeal(bowl, food);
@@ -252,7 +279,9 @@ namespace Whiskers
         {
             to.y = GroundAt(to, to.y);
             for (float t = 0f; t < 1f && g != null; t += Time.deltaTime * 3.5f) { g.transform.SetPositionAndRotation(Vector3.Lerp(g.transform.position, to, t), Quaternion.identity); yield return null; }
-            if (g != null) g.transform.position = to;
+            if (g == null) yield break;
+            g.transform.position = to;
+            Sound.Play("pote", 0.8f, g.transform);
         }
 
         IEnumerator ThrowFlow(Item item)
@@ -262,7 +291,7 @@ namespace Whiskers
             face.Show(Mood.Concentrada);
             hands.ReachFor(() => transform.TransformPoint(0.22f, 1.0f, 0.32f));
             hands.LookAt(() => aim.Point);
-            Sound("patinha", 0.2f);
+            Sound.Play("pega", 0.6f);
             izzy.ActFace = Flat(Cat.transform.position - transform.position);
             yield return Aiming(item.toy, true);
             var target = aim.Point;
@@ -276,7 +305,7 @@ namespace Whiskers
             State = Phase.EmAndamento;
             reserved = null;   // daqui em diante quem devolve e o proprio brinquedo
             var toy = ToyItem.Throw(held, item, inv, Aim.Launch(held.transform.position, target + Vector3.up * item.toy.radius, item.toy.throwSpeed));
-            Sound("vento", 0.3f);
+            Sound.Play("arremesso", 0.7f);
             hands.LookAt(() => toy != null ? toy.transform.position : target);
             handed = true;
             Cat.StartChase(toy, inv);
@@ -348,7 +377,7 @@ namespace Whiskers
             var side = transform.position + transform.right * 0.42f + transform.forward * 0.28f;
             side.y = GroundAt(side, transform.position.y);
             extra.transform.SetPositionAndRotation(side, Quaternion.LookRotation(-transform.right + transform.forward * 0.6f));
-            Sound("trinco", 0.35f);
+            Sound.Play("estojo", 0.8f);
             hands.Hold(Props.Spawn(cure.prop), Grip.Pinca, 0.015f);
             hands.ReachFor(() => extra != null ? extra.transform.position + Vector3.up * 0.15f : hands.Palm);
             yield return On("aplica", 1.8f);
@@ -358,12 +387,12 @@ namespace Whiskers
             settle = () => street.Heal(cure.heals);   // gastou: o curativo vale mesmo se parar no meio
             var paw = Cat.HurtPaw;
             hands.ReachFor(() => paw.position - Vector3.up * 0.03f + toMe * 0.03f + new Vector3(Mathf.Sin(Time.time * 7f), Mathf.Cos(Time.time * 5f), 0f) * 0.018f);
-            Sound("pano", 0.4f);
+            Sound.Play("gaze", 0.9f);
             yield return Wait(1.1f);
-            Sound("pano", 0.4f);
             yield return On("faixa", 3f);
             Cat.Bandage();
-            Sound("patinha", 0.25f);
+            Cat.Voice("trinado");
+            Sound.Play("fita", 0.8f);
             yield return On("tratar_fim", 2f);
             Settle();
             Cat.Hearts(2);
@@ -386,10 +415,12 @@ namespace Whiskers
             if (!inv.BoxIn(Cat)) throw new Stop(null);   // ja avisou o motivo
             State = Phase.EmAndamento;
             Cat.EnterBox();
+            Cat.Voice();
             Cat.Say($"*{Cat.Name} confiou em você!*", 2.5f);
             box.Door(false);
             yield return Wait(0.45f);
             yield return BoxUp();
+            if (Cat.Street is { resident: false, SoughtBy: null } s && Plaza.Instance != null) Ui.Toast("home", $"Ninguém procura {s.catName}. Pode morar num abrigo da Praça dos Gatos até a feira de adoção.");
         }
 
         IEnumerator TakeOutFlow()
@@ -411,6 +442,7 @@ namespace Whiskers
             yield return cat.StepOut(box, exit);
             cat.FaceIzzy(true);
             cat.Say("*se espreguiça*");
+            Sound.Play("espreguica", 0.7f, cat, group: Sound.Group.Voz);
             cat.Pose(4);
             box.Door(false);
             yield return BoxUp();
@@ -424,9 +456,9 @@ namespace Whiskers
             Act("Caixa");
             yield return On("tira", 0.8f);
             Grab();
-            Sound("pano", 0.3f);
+            Sound.Play("caixa_pega", 0.8f);
             yield return box.ToGround(at, Quaternion.LookRotation(dir), 0.75f);
-            Sound("patinha", 0.35f);
+            Sound.Play("caixa_chao", 0.9f);
             LetGo();
         }
 
@@ -436,7 +468,7 @@ namespace Whiskers
             Grab();
             yield return On("levanta", 0.7f);
             box.ToBack(0.8f);
-            Sound("pano", 0.3f);
+            Sound.Play("caixa_pega", 0.8f);
             yield return Wait(0.3f);
             LetGo();
             yield return On("costas", 1f);
@@ -471,10 +503,12 @@ namespace Whiskers
                 for (float t = 0f; t < 1f && Vector3.Angle(transform.forward, seat.forward) > 4f; t += Time.deltaTime) yield return null;
                 canWalkAway = false;
                 Act("Sentar");
+                Sound.Play("sentar", 0.35f);
                 face.Show(Mood.Acolhedora);
                 yield return On("sentou", 2.5f);
                 State = Phase.EmAndamento;
                 face.Free();
+                if (Fair.Ahead && Plaza.Near(seat.position)) yield return WaitForFair();
                 while (izzy.RawMove < 0.3f) yield return null;
                 Act("Levantar");
                 yield return On("levantou", 2.5f);
@@ -483,6 +517,135 @@ namespace Whiskers
             }
             finally { Solid(bench, true); }
         }
+        // Sabado, no banco da praca: pergunta, escurece, anoitece e a feira esta aberta. So passa o tempo depois do sim.
+        IEnumerator WaitForFair()
+        {
+            bool? wait = null;
+            izzy.Frozen = true;
+            Ui.Confirm("favorite", "Esperar a feira?", "A feira de adoção começa à noite, aqui na praça. A Izzy fica no banco até lá, e o resto do dia passa.", "Esperar a feira", "Só sentar", () => wait = true, () => wait = false);
+            try { while (wait == null) yield return null; }
+            finally { izzy.Frozen = false; }
+            if (wait != true) yield break;
+            var curtain = FindAnyObjectByType<Home>();
+            try
+            {
+                if (curtain != null) curtain.Caption("Algumas horas depois...");
+                for (float t = 0f; t < 1f; t += Time.deltaTime * 1.2f) { if (curtain != null) curtain.Dark(Mathf.SmoothStep(0f, 1f, t)); yield return null; }
+                if (curtain != null) curtain.Dark(1f);
+                GameTime.Instance.Evening();   // grava o jogo (PeriodChanged)
+                yield return Wait(1.4f);
+                for (float t = 0f; t < 1f; t += Time.deltaTime * 0.9f) { if (curtain != null) curtain.Dark(1f - Mathf.SmoothStep(0f, 1f, t)); yield return null; }
+            }
+            finally { if (curtain != null) curtain.Dark(0f); }
+            face.Show(Mood.Feliz, 3f);
+            Ui.Toast("favorite", "A feira de adoção começou!");
+        }
+
+        // A caixa desce na frente da casinha, a grade abre e o gato vai direto da caixa pra cama dele.
+        // Depois que a grade abre ja vale: largou no meio, ele esta na praca do mesmo jeito.
+        IEnumerator TakeInFlow(StreetCat street, Shelter shelter)
+        {
+            var cat = street.GetComponent<CatPartner>();
+            var f = shelter.transform.forward;
+            bool back = street.resident;
+            var stand = shelter.transform.position + f * 2.0f; stand.y = transform.position.y;
+            yield return StepTo(stand);
+            if (FlatDist(stand) > 1f) throw new Stop("Tem algo na frente do abrigo.");
+            var to = Flat(shelter.transform.position - transform.position);   // gato no caminho: ela para ao lado e aponta a caixa pra porta
+            izzy.ActFace = to;
+            for (float t = 0f; t < 1f && Vector3.Angle(transform.forward, to) > 5f; t += Time.deltaTime) yield return null;
+            yield return BoxDown(to);
+            canWalkAway = false;
+            box.Door(true);
+            hands.LookAt(() => cat.Body.Crown);
+            face.Show(Mood.Acolhedora);
+            yield return Wait(0.4f);
+            var home = street.TakeIn(shelter.id);
+            bool here = home == shelter;
+            settle = () =>
+            {
+                street.Settled();
+                inv.BoxOut();
+                if (here && cat.House != null) cat.House.Welcome(shelter);
+                SaveNow();
+            };
+            State = Phase.EmAndamento;
+            cat.ExitBox();
+            Cat = cat;
+            cat.Engage();
+            yield return cat.StepOut(box, shelter.door.position);
+            if (here)
+            {
+                yield return cat.Glide(shelter.bed.position, 0.45f, 0.05f, 4f);
+                cat.Voice("trinado");
+                cat.Hearts(3);
+            }
+            box.Door(false);
+            hands.LookAt(null);
+            Settle();
+            cat.Disengage();   // daqui em diante a vida e dele
+            Cat = null;
+            face.Show(Mood.Feliz, 3f);
+            if (!back) Ui.Toast("home", here ? $"{street.catName} agora mora na praça. A feira de adoção é {Fair.When(GameTime.Instance.Day, GameTime.Instance.Current)}." : $"Os abrigos estão cheios. {street.catName} fica na praça e dorme nas camas de todos.");
+            yield return BoxUp();
+        }
+
+        IEnumerator FillFlow(FoodBowl bowl, Item food)
+        {
+            yield return Approach(bowl.transform.position, 0.62f);
+            Act("Oferecer");
+            hands.LookAt(() => bowl.transform.position);
+            yield return On("pega", 0.8f);
+            hands.Hold(Props.Spawn(food.prop), Grip.Aberta, 0.03f);
+            Sound.Play(food.id == "sache" ? "sache" : "racao", 0.8f);
+            hands.ReachFor(() => bowl.transform.position + Vector3.up * 0.16f);
+            yield return On("oferece", 1.6f);
+            Destroy(hands.Release());
+            if (!bowl.Fill(food)) throw new Stop("O pote já tem comida.");
+            Spend();   // no mesmo quadro: ou esta no pote, ou na mochila
+            State = Phase.EmAndamento;
+            Sound.Play("pote", 0.7f, bowl);
+            hands.ReachFor(null);
+            face.Show(Mood.Feliz, 2f);
+            yield return Wait(0.6f);
+        }
+
+        // O gato do pedido vem ate o tutor dele, os dois se conhecem e a Izzy acena.
+        IEnumerator AdoptFlow(Adopter tutor, StreetCat street)
+        {
+            var cat = street.GetComponent<CatPartner>();
+            var home = tutor.transform;
+            canWalkAway = false;
+            string name = street.catName, by = tutor.tutorName;
+            var at = home.position + home.forward * 0.75f;
+            settle = () =>
+            {
+                street.Adopted();
+                cat.transform.position = new Vector3(at.x, cat.transform.position.y, at.z);
+                FindAnyObjectByType<Whiskbook>()?.AddPost(Fair.Host, $"{name} ganhou uma casa hoje! Vai morar com {by}.");
+                SaveNow();
+            };
+            State = Phase.EmAndamento;
+            hands.LookAt(() => cat.Body.Crown);
+            face.Show(Mood.Acolhedora);
+            if (street.TryGetComponent<HouseCat>(out var life)) yield return life.Come(at, 1.3f);
+            if (cat.Free && Vector3.Distance(cat.transform.position, at) < 1.5f)
+            {
+                yield return cat.Glide(at, 0.6f, 0.05f, 3f);
+                for (float t = 0f; t < 1.2f && cat.Body.Face(home.position - cat.transform.position) > 4f; t += Time.deltaTime) yield return null;
+                cat.Pose(6);
+                cat.Purr(6f);
+                cat.Hearts(3);
+                Sound.Motif("entrega");
+                face.Show(Mood.Feliz, 4f);
+                hands.LookAt(null);
+                hands.Wave(home, 0f, 1.7f);
+                yield return Wait(2.6f);
+                cat.Pose(1);
+            }
+            Settle();
+        }
+
         IEnumerator StepTo(Vector3 p)
         {
             izzy.ActGoal = p;
@@ -490,14 +653,14 @@ namespace Whiskers
             izzy.ActGoal = null;
         }
 
-        // Senta na beira da cama, a luz apaga, passa um periodo, ela levanta. No escuro ninguem ve o corpo dela atravessar o tempo.
+        // Senta na beira da cama, a luz apaga, chega a manha seguinte, ela levanta. No escuro ninguem ve o corpo dela atravessar o tempo.
         IEnumerator SleepFlow(Home bed)
         {
             var side = bed.transform;
-            var from = GameTime.Instance.Current;
             var cc = GetComponent<CharacterController>();
             if (bed.bed != null) Physics.IgnoreCollision(cc, bed.bed, true);
             canWalkAway = false;
+            var view = Camera.main != null ? Camera.main.GetComponent<TopDownCamera>() : null;
             try
             {
                 yield return StepTo(side.position);
@@ -505,14 +668,18 @@ namespace Whiskers
                 izzy.ActFace = side.forward;
                 for (float t = 0f; t < 1f && Vector3.Angle(transform.forward, side.forward) > 4f; t += Time.deltaTime) yield return null;
                 Home.Asleep = true;
+                if (box != null && box.isActiveAndEnabled) yield return BoxDown(side.forward);   // ninguem deita com a caixa nas costas
+                if (view != null) view.sceneDistance = 9f;
                 Act("Sentar");
                 face.Show(Mood.Acolhedora);
                 yield return On("sentou", 2.5f);
-                yield return Wait(0.4f);
+                yield return Lie(bed);
                 for (float t = 0f; t < 1f; t += Time.deltaTime * 1.1f) { bed.Dark(Mathf.SmoothStep(0f, 1f, t)); yield return null; }
                 State = Phase.EmAndamento;
-                bed.Advance(from);
-                yield return Wait(1.5f);
+                bed.NextMorning();
+                yield return Wait(0.4f);
+                Rise();
+                yield return Wait(1.7f);
                 face.Show(Mood.Feliz, 3f);
                 for (float t = 0f; t < 1f; t += Time.deltaTime * 0.8f) { bed.Dark(1f - Mathf.SmoothStep(0f, 1f, t)); yield return null; }
                 Act("Levantar");
@@ -523,9 +690,51 @@ namespace Whiskers
             finally
             {
                 bed.Dark(0f);
+                Rise();
+                if (box != null) box.ToBack(0.3f);
+                bed.Lamp(1f);
+                if (view != null) view.sceneDistance = 0f;
                 Home.Asleep = false;
                 if (bed.bed != null) Physics.IgnoreCollision(cc, bed.bed, false);
             }
+        }
+
+        // Da beira da cama pro travesseiro: o corpo deita inteiro (so o modelo; a capsula fica no chao) e o abajur apaga.
+        Vector3 bodyAt; Quaternion bodyTurn;
+        IEnumerator Lie(Home bed)
+        {
+            var m = anim.transform;
+            m.GetLocalPositionAndRotation(out bodyAt, out bodyTurn);
+            m.GetPositionAndRotation(out var from, out var turn);
+            var up = (bed.pillow - bed.feet).normalized;
+            var flat = Quaternion.LookRotation(Vector3.up, up) * (Quaternion.Inverse(transform.rotation) * turn);   // de barriga pra cima; o modelo tem o seu proprio giro
+            izzy.Lying = true;
+            m.GetComponent<IzzyBody>().enabled = false;   // os pes sairam do chao
+            anim.CrossFadeInFixedTime("Parada", 0.9f, 0);
+            for (float t = 0f; t < 1.5f; t += Time.deltaTime)
+            {
+                float u = Ease.InOut(t / 1.5f);
+                m.SetPositionAndRotation(Vector3.Lerp(from, bed.feet, u) + Vector3.up * (0.22f * Mathf.Sin(u * Mathf.PI)), Quaternion.Slerp(turn, flat, u));
+                if (t > 0.7f) face.Sleeping = true;
+                yield return null;
+            }
+            m.SetPositionAndRotation(bed.feet, flat);
+            yield return Wait(0.3f);
+            for (float t = 0f; t < 0.5f; t += Time.deltaTime) { bed.Lamp(1f - t / 0.5f); yield return null; }
+            bed.Lamp(0f);
+        }
+
+        // No escuro ela volta a estar sentada na beira.
+        void Rise()
+        {
+            if (!izzy.Lying) return;
+            izzy.Lying = false;
+            if (box != null) box.ToBack(0f);
+            anim.transform.SetLocalPositionAndRotation(bodyAt, bodyTurn);
+            anim.Play("Sentada", 0, 0f);
+            anim.GetComponent<IzzyBody>().enabled = true;
+            face.Sleeping = false;
+            foreach (var h in GetComponentsInChildren<HairSpring>()) h.ResetPose();
         }
 
         // O gato pula da caixa pra bacia (ou pro tapete), e cuidado e volta. Largou no meio: ele volta pra caixa e nada foi gasto.
@@ -544,14 +753,29 @@ namespace Whiskers
             cat.Engage();
             try
             {
-                yield return cat.Hop(place.position);
+                yield return HopAround(cat, place.position);
                 if (bath) yield return Wash(corner, street);
-                else { yield return TreatFlow(Items.Get(CatCorner.Cure)); hands.LookAt(null); }
+                else yield return TreatFlow(Items.Get(CatCorner.Cure));
+                hands.LookAt(null);   // ele vai pular pras costas dela: seguindo com os olhos, a cabeca girava pra tras
                 yield return Wait(0.5f);
                 cat.FaceIzzy(false);
-                yield return cat.Hop(box.seat.position);
+                yield return HopAround(cat, box.seat.position);
             }
             finally { if (!cat.Boxed) cat.EnterBox(); }
+        }
+
+        // Das costas dela pro chao e de volta: em linha reta o gato atravessava a cabeca dela.
+        IEnumerator HopAround(CatPartner cat, Vector3 to)
+        {
+            foreach (float s in new[] { 1f, -1f })
+            {
+                var side = transform.position + transform.right * (0.7f * s) - transform.forward * 0.15f;
+                side.y = GroundAt(side, transform.position.y);
+                if (!CatBody.Free(side)) continue;
+                yield return cat.Hop(side);
+                break;
+            }
+            yield return cat.Hop(to);
         }
 
         IEnumerator Wash(CatCorner corner, StreetCat street)
@@ -565,12 +789,13 @@ namespace Whiskers
             hands.Shape(Grip.Tocar);
             hands.ReachFor(() => Cat.Body.Crown + new Vector3(Mathf.Sin(Time.time * 6f), 0.2f, Mathf.Cos(Time.time * 5f)) * 0.06f);
             State = Phase.EmAndamento;
+            Cat.Voice("resmungo", 0.5f);   // banho ninguem ama
             var rest = Array.ConvertAll(corner.foam, f => f.localScale);
             try
             {
                 for (float t = 0f, drop = 0f; t < 3.2f; t += Time.deltaTime)
                 {
-                    if (t >= drop) { drop += 0.8f; Cat.Hearts(2, "water_drop", "icon--sky"); Sound("pano", 0.35f); }
+                    if (t >= drop) { drop += 0.8f; Cat.Hearts(2, "water_drop", "icon--sky"); Sound.Play("agua", 0.8f, Cat, gap: 3f); }
                     if (t > 2.2f && street.dirty) { street.Clean(); Cat.Hearts(3, "auto_awesome", "icon--honey"); }
                     float puff = 1f + 0.9f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 3.2f));
                     for (int i = 0; i < rest.Length; i++) corner.foam[i].localScale = rest[i] * (puff + 0.12f * Mathf.Sin(Time.time * 5f + i * 2f));
@@ -586,6 +811,98 @@ namespace Whiskers
         void Solid(Bench bench, bool on) { if (bench != null) foreach (var c in bench.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(GetComponent<CharacterController>(), c, !on); }
         const float SeatAhead = 0.18f;   // onde ela para antes de sentar: o quadril do clipe recua isto (IzzyGaits.Seat)
 
+        /// <summary>Cena conduzida: HUD, etiquetas e avisos esperam.</summary>
+        public static bool Scene { get; private set; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetScene() => Scene = false;
+        float sceneAt;
+        const float SceneDistance = 6.5f;
+        UnityEngine.UIElements.VisualElement skip;
+
+        // A caixa desce, ela para, reconhece e corre; o tutor leva as maos ao peito e se abaixa; a Izzy acena por ultimo.
+        // Largou no meio (botao, troca de lugar): o settle poe tudo como a cena deixaria.
+        IEnumerator DeliverFlow(Tutor tutor, StreetCat street)
+        {
+            var cat = street.GetComponent<CatPartner>();
+            var home = tutor.transform;
+            canWalkAway = false;
+            settle = () =>
+            {
+                if (cat.Boxed) { cat.ExitBox(); cat.transform.position = home.position + home.forward * 0.62f; }
+                street.HandOver();
+                inv.BoxOut();
+                tutor.Welcomed();
+            };
+            Scene = true; sceneAt = Time.time;
+            skip ??= Skip();
+            var view = Camera.main != null ? Camera.main.GetComponent<TopDownCamera>() : null;
+            try
+            {
+                // de lado: nem na frente da camera nem no caminho da gata
+                Vector3 Stand(float a) => home.position + Quaternion.Euler(0f, a, 0f) * home.forward * 2.15f;
+                float near = Vector3.SignedAngle(home.forward, Flat(transform.position - home.position), Vector3.up) < 0f ? -48f : 48f;
+                var spot = CatBody.Free(Stand(near)) ? Stand(near) : Stand(-near);
+                if (view != null) { view.sceneWith = home; view.sceneDistance = SceneDistance; }
+                hands.LookAt(() => home.position + Vector3.up * 1.3f);
+                yield return StepTo(spot);
+                var dir = Flat(home.position + home.forward * 1.45f - transform.position);
+                izzy.ActFace = dir;
+                for (float t = 0f; t < 0.6f && Vector3.Angle(transform.forward, dir) > 6f; t += Time.deltaTime) yield return null;
+                yield return BoxDown(dir);
+                State = Phase.EmAndamento;
+                box.Door(true);
+                hands.LookAt(() => cat.Body.Crown);
+                yield return Wait(0.3f);
+                cat.ExitBox();
+                Cat = cat;
+                cat.Engage();
+                var exit = transform.position + dir * 1.5f; exit.y = GroundAt(exit, transform.position.y);
+                yield return cat.StepOut(box, exit);
+                cat.Pose(0);
+                for (float t = 0f; t < 0.4f; t += Time.deltaTime) { cat.Body.LookAt(home.position + Vector3.up * 1.3f); yield return null; }
+                cat.Say($"*{cat.Name} reconheceu {(tutor.tutorName.StartsWith("Dona") ? "a tutora" : "o tutor")}!*", 2.2f);
+                cat.Pose(-1);
+                Sound.Motif("entrega");
+                bool arms = false;
+                for (float t = 0f; t < 2.5f; t += Time.deltaTime)
+                {
+                    float left = Vector3.Distance(cat.transform.position, home.position);
+                    if (!arms && left < 1.15f) { arms = true; tutor.HandsToChest(true); }
+                    if (cat.Body.Walk(home.position, 2.6f, 0.66f) || left < 0.85f) break;
+                    yield return null;
+                }
+                tutor.HandsToChest(true);
+                yield return Wait(0.3f);
+                tutor.Kneel(cat);
+                cat.Purr(9f);
+                face.Show(Mood.Feliz);
+                cat.Hearts(3);
+                for (float t = 0f; t < 2.4f; t += Time.deltaTime)
+                {
+                    cat.Body.Face(home.position - cat.transform.position);
+                    cat.Pose(t > 0.35f ? 6 : 1);
+                    if (t > 0.9f && !waved) { waved = true; box.Door(false); hands.LookAt(null); hands.Wave(home, 0f, 1.7f); }
+                    yield return null;
+                }
+            }
+            finally
+            {
+                Scene = waved = false;
+                Ui.Fade(skip, false);
+                if (view != null) { view.sceneWith = null; view.sceneDistance = 0f; }
+                tutor.Rise();
+            }
+        }
+        bool waved;
+
+        static UnityEngine.UIElements.VisualElement Skip()
+        {
+            var e = Ui.El("doing away", Ui.Layer("screens"));
+            e.pickingMode = UnityEngine.UIElements.PickingMode.Ignore;
+            Ui.Hint("Interact", "Pular", e);
+            return e;
+        }
+
         IEnumerator PickUpFlow(ToyItem toy)
         {
             izzy.ActFace = Flat(toy.transform.position - transform.position);
@@ -599,7 +916,7 @@ namespace Whiskers
             hands.Shape(Grip.Agarrar);
             if (toy != null)
             {
-                Sound("patinha", 0.3f);
+                Sound.Play("guarda", 0.8f);
                 Ui.Toast(toy.item.icon, $"{toy.item.name} de volta na mochila.");
                 toy.Return();
             }
@@ -607,12 +924,157 @@ namespace Whiskers
             yield return On("pegar_fim", 0.8f);
         }
 
+        // ---------- canteiros ----------
+        IEnumerator PlantFlow(PlantSpot spot, Crop crop)
+        {
+            var soil = spot.transform.position;
+            yield return Beside(spot.Bed, soil);
+            face.Show(Mood.Concentrada);
+            Act("Pegar");
+            hands.LookAt(() => soil);
+            hands.Shape(Grip.Pinca);
+            hands.ReachFor(() => soil + Vector3.up * 0.07f);
+            yield return On("recolhe", 1f);
+            if (!spot.Plot.Sow(crop)) throw new Stop("Esta vaga já tem planta.");
+            Spend();   // no mesmo quadro: ou plantou e gastou, ou nada
+            State = Phase.EmAndamento;
+            spot.Show(true);
+            Sound.Play("racao", 0.35f, spot);
+            hands.Shape(Grip.Aberta);
+            hands.ReachFor(() => soil + new Vector3(Mathf.Sin(Time.time * 5f) * 0.05f, 0.06f + 0.025f * Mathf.Sin(Time.time * 11f), 0f));   // alisa a terra por cima
+            yield return Wait(0.8f);
+            hands.ReachFor(null);
+            face.Show(Mood.Feliz, 2f);
+            Ui.Toast("water_drop", $"{crop.name}: semente plantada. Regue hoje para ela crescer esta noite.");
+        }
+
+        IEnumerator HarvestFlow(PlantSpot spot)
+        {
+            var at = spot.transform.position;
+            spot.User = this;
+            try
+            {
+            yield return Beside(spot.Bed, at);
+            Act("Pegar");
+            hands.LookAt(() => at + Vector3.up * 0.1f);
+            hands.Shape(Grip.Aberta);
+            hands.ReachFor(() => at + Vector3.up * 0.1f);
+            yield return On("recolhe", 1f);
+            var crop = spot.Crop;
+            if (!spot.Harvest(inv)) throw new Stop(null);
+            spot.User = null;
+            State = Phase.EmAndamento;
+            var got = Items.Get(crop.product);
+            var bunch = Instantiate(crop.stages[^1]); bunch.transform.localScale *= 0.62f;
+            hands.Hold(bunch, Grip.Pinca, 0.015f);
+            Sound.Play("pega", 0.6f, spot);
+            Ui.Toast(got.icon, $"{got.name} na mochila: +{crop.yield}.");
+            face.Show(Mood.Feliz, 2f);
+            hands.LookAt(() => hands.Palm);
+            hands.ReachFor(() => transform.TransformPoint(0.14f, 0.95f, 0.36f));
+            yield return On("pegar_fim", 0.8f);
+            yield return Wait(0.5f);
+            Sound.Play("guarda", 0.6f);
+            }
+            finally { if (spot.User == this) spot.User = null; }
+        }
+
+        // Pega o regador do tampo, rega cada vaga com sede e devolve. Largou no meio: vale o que ja molhou e o regador volta pro lugar.
+        IEnumerator WaterFlow(GardenBed bed)
+        {
+            var rest = bed.can.position;
+            var nearCan = Vector3.Lerp(bed.spots[1].transform.position, rest, 0.62f);
+            yield return Beside(bed.transform, nearCan);
+            var side = Flat(Vector3.Dot(transform.position - bed.transform.position, bed.transform.forward) < 0f ? -bed.transform.forward : bed.transform.forward);
+            canWalkAway = false;
+            try
+            {
+                Act("Pegar");
+                hands.LookAt(() => rest);
+                hands.Shape(Grip.Aberta);
+                hands.ReachFor(() => rest);
+                yield return On("recolhe", 1f);
+                bed.can.gameObject.SetActive(false);
+                var can = hands.Hold(Props.Spawn("Regador"), Grip.Agarrar, 0.012f).transform;
+                var rose = can.GetComponentsInChildren<Transform>()[^1];
+                foreach (var t in can.GetComponentsInChildren<Transform>()) if (t.name.StartsWith("Bico")) rose = t;
+                Sound.Play("pega", 0.6f, bed);
+                hands.ReachFor(() => transform.TransformPoint(0.2f, 0.86f, 0.3f));
+                yield return On("pegar_fim", 0.8f);
+                anim.CrossFadeInFixedTime("Parada", 0.35f, 0);
+                yield return Wait(0.25f);
+                State = Phase.EmAndamento;
+                var order = new List<PlantSpot>(bed.spots);
+                order.Sort((a, b) => FlatDist(a.transform.position).CompareTo(FlatDist(b.transform.position)));
+                foreach (var spot in order)
+                {
+                    if (!spot.Thirsty) continue;
+                    var soil = spot.transform.position;
+                    var stand = soil + side * 0.72f; stand.y = transform.position.y;
+                    hands.LookAt(() => soil);   // antes de andar: olhando o vaso que ficou pra tras a cabeca tombava
+                    if (FlatDist(stand) > 0.22f) yield return StepTo(stand);
+                    izzy.ActFace = -side;
+                    hands.ReachFor(() => soil + side * 0.40f + Vector3.up * 0.60f);
+                    yield return Wait(0.3f);
+                    var down = Flat(soil - transform.position);
+                    float tip = 0f, drip = 0f;
+                    hands.pointAt = () => hands.GripPoint + Quaternion.AngleAxis(48f * tip, Vector3.Cross(Vector3.up, down)) * down;
+                    for (; tip < 1f; tip += Time.deltaTime * 3.2f) yield return null;
+                    tip = 1f;
+                    Sound.Play("agua", 0.45f, bed, gap: 1.5f);
+                    for (float t = 0f; t < 1.15f; t += Time.deltaTime)
+                    {
+                        for (drip += Time.deltaTime * 75f; drip >= 1f; drip--) bed.Drop(rose, soil);
+                        spot.Wet(Mathf.Clamp01(t / 0.95f));
+                        yield return null;
+                    }
+                    spot.Plot.Water(spot.Crop);
+                    spot.Show(false);
+                    for (; tip > 0f; tip -= Time.deltaTime * 4f) yield return null;
+                    hands.pointAt = null;
+                }
+                hands.LookAt(() => rest);
+                hands.ReachFor(() => transform.TransformPoint(0.2f, 0.86f, 0.3f));
+                var back = nearCan + side * 0.68f; back.y = transform.position.y;
+                yield return StepTo(back);
+                izzy.ActFace = -side;
+                Act("Pegar");
+                hands.ReachFor(() => rest);
+                yield return On("recolhe", 1f);
+                Destroy(hands.Release());
+                bed.can.gameObject.SetActive(true);
+                Sound.Play("pote", 0.4f, bed);
+                hands.ReachFor(null);
+                face.Show(Mood.Feliz, 2f);
+                yield return On("pegar_fim", 0.8f);
+            }
+            finally
+            {
+                bed.can.gameObject.SetActive(true);
+                foreach (var s in bed.spots) s.Show(false);   // cancelou no meio de uma vaga: a terra volta a dizer a verdade
+            }
+        }
+
+        // De pe ao lado do canteiro, no lado em que ela ja esta, virada pra este ponto.
+        IEnumerator Beside(Transform bed, Vector3 at)
+        {
+            var n = Flat(Vector3.Dot(transform.position - bed.position, bed.forward) < 0f ? -bed.forward : bed.forward);
+            var goal = at + n * 0.68f; goal.y = transform.position.y;
+            yield return StepTo(goal);
+            if (FlatDist(goal) > 0.3f) throw new Stop("Tem algo na frente do canteiro. Tente pelo outro lado.");
+            izzy.ActFace = -n;
+            for (float t = 0f; t < 0.8f && Vector3.Angle(transform.forward, -n) > 6f; t += Time.deltaTime) yield return null;
+        }
+
         // ================= passos comuns =================
         IEnumerator Approach(Vector3 center, float dist)
         {
             var away = transform.position - center; away.y = 0f;
             var dir = away.sqrMagnitude < 0.01f ? -transform.forward : away.normalized;
-            var goal = Mathf.Abs(away.magnitude - dist) < 0.1f ? transform.position : center + dir * dist;
+            // entre a camera e o gato ela esconderia o gesto: chega pelo lado mais perto que estiver livre
+            var eye = Camera.main != null ? Flat(-Camera.main.transform.forward) : Vector3.back;
+            foreach (var d in Sides(dir, eye)) if (CatBody.Free(center + d * dist)) { dir = d; break; }
+            var goal = Mathf.Abs(away.magnitude - dist) < 0.1f && Vector3.Angle(away, dir) < 5f ? transform.position : center + dir * dist;
             izzy.ActFace = -dir;
             izzy.ActGoal = goal;
             float best = float.MaxValue, stuck = 0f;
@@ -626,6 +1088,16 @@ namespace Whiskers
             izzy.ActGoal = null;
             if (FlatDist(goal) > 0.35f) throw new Stop("Tem algo no caminho. Tente por outro lado.");
         }
+
+        /// <summary>Lados por onde chegar, o melhor primeiro. dir: do gato pra ela; eye: do gato pra camera. Fora da frente da camera, fica onde esta.</summary>
+        public static Vector3[] Sides(Vector3 dir, Vector3 eye)
+        {
+            float off = Vector3.SignedAngle(eye, dir, Vector3.up);
+            if (Mathf.Abs(off) >= HideAngle) return new[] { dir };
+            float s = off < 0f ? -1f : 1f;
+            return new[] { Quaternion.Euler(0f, SideAngle * s, 0f) * eye, Quaternion.Euler(0f, -SideAngle * s, 0f) * eye, dir };
+        }
+        const float HideAngle = 55f, SideAngle = 75f;
 
         // O gato se vira, no lugar, pra ficar neste angulo em relacao a Izzy.
         IEnumerator Present(float yaw)
@@ -698,6 +1170,7 @@ namespace Whiskers
             pushing = 0f;
             settle = null;
             last = transform.position;
+            if (cat != null) cat.Voice(cat.Trusts(70f) ? "trinado" : null, 0.6f);   // responde a quem chegou perto
             izzy.Acting = true;
             izzy.ActGoal = null;
             izzy.ActFace = transform.forward;
@@ -730,6 +1203,7 @@ namespace Whiskers
 
         bool Interrupted(ref string why)
         {
+            if (Scene && Time.time - sceneAt > 0.6f) { Ui.Fade(skip, true); if (Controls.Confirm) { cause = "pulou"; return true; } }
             if (Vector3.Distance(transform.position, last) > 1.5f) { cause = "teleporte"; return true; }   // foi levada pra casa
             if (!ReferenceEquals(Cat, null) && (Cat == null || !Cat.isActiveAndEnabled)) { why = "O gato foi embora."; return true; }
             if (Cat != null && !handed && !Cat.Boxed && FlatDist(Cat.transform.position) > 4.5f) { why = $"{Cat.Name} se afastou."; return true; }
@@ -767,15 +1241,5 @@ namespace Whiskers
         }
 
         void OnDisable() { if (Running) Finish(Phase.Cancelada, null); }
-
-        // Sons curtos (Art/sfx_build.py), 2D e baixinhos: a camera fica longe demais pra som posicional.
-        static AudioSource speaker;
-        public static void Sound(string name, float volume)
-        {
-            var clip = Resources.Load<AudioClip>("Sfx/" + name);
-            if (clip == null) return;
-            if (speaker == null) speaker = new GameObject("Sons das interacoes").AddComponent<AudioSource>();
-            speaker.PlayOneShot(clip, volume * Prefs.Now.effects / 100f);
-        }
     }
 }

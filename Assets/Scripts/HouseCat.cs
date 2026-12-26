@@ -7,9 +7,9 @@ namespace Whiskers
     // Sempre esta fazendo alguma coisa sorteada: passear, sentar, deitar, rolar, se espreguicar ou cacar um inseto
     // (persegue, da o bote, erra; o bicho se afasta, o gato fica olhando um pouco e vai fazer outra coisa).
     // Movimento independente do modelo (regras de animacao: acelera e freia devagar, antecipa o pulo):
-    // anda pelo CatBody (que desvia do que estiver na frente) e faz salto/rolada no filho do modelo; a pose vem do Animator se tiver (CatAnimator).
+    // anda pelo CatBody (que desvia do que estiver na frente) e faz o salto no filho do modelo; a pose vem do Animator se tiver (CatAnimator).
     [RequireComponent(typeof(CatPartner))]
-    public class HouseCat : MonoBehaviour
+    public partial class HouseCat : MonoBehaviour
     {
         public Bounds yard;              // area (mundo); com ringOuter > 0 vale o anel em volta de ringCenter
         public Vector3 ringCenter;
@@ -29,16 +29,22 @@ namespace Whiskers
         Bug bug;
         float dodgeAgainAt;
 
-        void Start()
+        bool started;
+        void Awake()
         {
             poser = GetComponent<CatAnimator>();
             body = GetComponent<CatBody>();
-            izzy = FindAnyObjectByType<Izzy>();
             if (transform.childCount > 0)
             {
                 model = transform.GetChild(0);
                 basePos = model.localPosition; baseRot = model.localRotation; baseScale = model.localScale;
             }
+        }
+
+        void Start()
+        {
+            started = true;
+            izzy = FindAnyObjectByType<Izzy>();
             if (!Boxed && !held) StartCoroutine(Life());
         }
 
@@ -46,7 +52,7 @@ namespace Whiskers
         public bool Boxed
         {
             get => GetComponent<CatPartner>().Boxed;
-            set { StopAllCoroutines(); GetComponent<CatPartner>().SetBoxed(value); }
+            set { StopAllCoroutines(); Drop(); GetComponent<CatPartner>().SetBoxed(value); }
         }
 
         bool held;
@@ -56,12 +62,15 @@ namespace Whiskers
             if (held == on) return;
             held = on;
             StopAllCoroutines();
+            Drop();
             if (bug != null) bug.Leave();
-            body.Halt();
+            StartCoroutine(Brake());
             Pose(-1);
             Upright();
             if (!on && !Boxed) StartCoroutine(Life());
         }
+
+        IEnumerator Brake() { while (!body.Coast(speed)) yield return null; }   // chamaram no meio do passo: freia, nao congela
 
         // Sorteia ate achar um ponto livre (sem banco, arvore ou outro gato em cima).
         Vector3 RandomSpot()
@@ -91,11 +100,13 @@ namespace Whiskers
 
         IEnumerator Life()
         {
+            if (first != null) { var s = first; first = null; if (plaza.Take(s, this)) yield return Nest(s, 20f, true); Drop(); Pose(-1); }
             yield return new WaitForSeconds(Random.Range(0f, 2f));
             while (true)
             {
                 float r = Random.value;
-                if (r < 0.26f) yield return WalkTo(RandomSpot(), speed);
+                if (plaza != null && Random.value < Curious) yield return Errand();
+                else if (r < 0.26f) yield return WalkTo(RandomSpot(), speed);
                 else if (r < 0.36f && Perch.Near(transform.position, 5f, NearHome, out var perch)) yield return Climb(perch);
                 else if (r < 0.47f) yield return Hold(1, Random.Range(restSeconds.x, restSeconds.y));                  // sentado
                 else if (r < 0.62f) yield return Hold(2, Random.Range(restSeconds.x * 1.5f, restSeconds.y * 1.5f));   // deitado
@@ -136,27 +147,19 @@ namespace Whiskers
             yield return new WaitForSeconds(seconds);
         }
 
-        // Deita e rola de lado ate as costas e volta (as vezes duas vezes), com ease nas duas pontas.
+        // Deita, rola ate ficar de costas e volta: clipe Roll, com o corpo apoiado no chao.
         IEnumerator Roll()
         {
             Pose(2);
             yield return new WaitForSeconds(0.8f);
-            int times = Random.value < 0.4f ? 2 : 1;
-            float side = Random.value < 0.5f ? 1f : -1f;
-            for (int k = 0; k < times; k++)
-            {
-                yield return Ease(0.55f, u => SetModel(Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.06f, Quaternion.Euler(0f, 0f, side * 160f * u)));
-                yield return new WaitForSeconds(Random.Range(0.4f, 1.0f));   // de barriga pra cima um instante
-                yield return Ease(0.6f, u => SetModel(Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.06f, Quaternion.Euler(0f, 0f, side * 160f * (1f - u))));
-                yield return new WaitForSeconds(0.3f);
-            }
-            SetModel(Vector3.zero, Quaternion.identity);
+            if (poser != null) { poser.PlayAction(5); yield return new WaitForSeconds(0.4f); while (poser.Busy) yield return null; }
             yield return new WaitForSeconds(Random.Range(1f, 3f));
         }
 
         // Espreguica: peito no chao, traseiro alto, patas la na frente.
         IEnumerator Stretch()
         {
+            Sound.Play("espreguica", 0.2f, this, group: Sound.Group.Voz);
             yield return Hold(4, Random.Range(1.4f, 2.2f));   // clipe Stretch: patas plantadas
         }
 
@@ -178,7 +181,7 @@ namespace Whiskers
                     body.LookAt(bug.transform.position);   // olho cravado na presa
                     yield return null;
                 }
-                body.Halt();
+                while (!body.Coast(StalkSpeed)) yield return null;
                 if (bug == null) break;
                 // mira: encolhe e rebola o quadril (o clipe Coil rebola com as patas plantadas)
                 Pose(5);
@@ -197,13 +200,14 @@ namespace Whiskers
                 if (!Inside(land) || !CatBody.Free(land) || !CatBody.Free((from + 2f * land) / 3f)) land = from;   // banco ou outro gato na frente: pula no lugar
                 bug.Flee(transform.position, k == pounces - 1);
                 if (poser != null) poser.PlayAction(4); // clipe de bote acompanha a curva do salto do gato
-                yield return Ease(0.38f, u =>
+                yield return Tween(0.38f, u =>
                 {
                     transform.position = Vector3.Lerp(from, land, u);
-                    SetModel(Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.35f, Quaternion.Euler(-25f * Mathf.Cos(u * Mathf.PI), 0f, 0f));
+                    SetModel(Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.35f, Quaternion.Euler(-25f * Mathf.Cos(u * Mathf.PI) * Mathf.SmoothStep(0f, 1f, Mathf.Min(u, 1f - u) / 0.25f), 0f, 0f));   // sai e chega nivelado
                 }, linear: true);
+                Sound.Play("salto", 0.25f, this);
                 // aterrissa: amassa e volta
-                yield return Ease(0.2f, u => SetModel(Vector3.zero, Quaternion.identity, new Vector3(1f, 1f - 0.1f * Mathf.Sin(u * Mathf.PI), 1f)));
+                yield return Tween(0.2f, u => SetModel(Vector3.zero, Quaternion.identity, new Vector3(1f, 1f - 0.1f * Mathf.Sin(u * Mathf.PI), 1f)));
                 SetModel(Vector3.zero, Quaternion.identity);
                 Pose(3);
                 for (float w = Random.Range(0.8f, 1.6f); w > 0f && bug != null; w -= Time.deltaTime) { body.LookAt(bug.transform.position); yield return null; }   // errou: procura antes de tentar de novo
@@ -277,21 +281,23 @@ namespace Whiskers
             }
             transform.position = land;
             body.airborne = false;
+            Sound.Play("salto", 0.35f, this);
             if (poser != null) poser.Pace = 1f;
-            yield return Ease(0.22f, u => SetModel(Vector3.zero, Quaternion.identity, new Vector3(1f, 1f - 0.12f * Mathf.Sin(u * Mathf.PI), 1f)));
+            yield return Tween(0.22f, u => SetModel(Vector3.zero, Quaternion.identity, new Vector3(1f, 1f - 0.12f * Mathf.Sin(u * Mathf.PI), 1f)));
             SetModel(Vector3.zero, Quaternion.identity);
         }
 
         // A Izzy vem na direcao dele: levanta e sai de lado antes de encostar.
         void Update()
         {
-            if (izzy == null || held || Boxed || body.airborne || body.perched || Time.time < dodgeAgainAt) return;
+            if (izzy == null || held || settled || Boxed || body.airborne || body.perched || Time.time < dodgeAgainAt) return;
             Vector3 v = izzy.Velocity, rel = transform.position - izzy.transform.position;
             v.y = rel.y = 0f;
             float pace = v.magnitude;
             if (pace < 0.5f || rel.magnitude > 0.8f + pace * 0.3f || Vector3.Dot(v / pace, rel.normalized) < 0.75f) return;
             dodgeAgainAt = Time.time + 2f;
             StopAllCoroutines();
+            Drop();
             StartCoroutine(Dodge(v / pace, rel));
         }
 
@@ -307,13 +313,13 @@ namespace Whiskers
             yield return Life();
         }
 
-        // Estava rolando ou no bote: o modelo volta pro lugar sem pulo seco.
+        // Estava no bote: o modelo volta pro lugar sem pulo seco.
         void Upright()
         {
             if (model == null) return;
             Vector3 p = model.localPosition, s = model.localScale;
             var q = model.localRotation;
-            StartCoroutine(Ease(0.2f, u =>
+            StartCoroutine(Tween(0.2f, u =>
             {
                 model.localPosition = Vector3.Lerp(p, basePos, u);
                 model.localRotation = Quaternion.Slerp(q, baseRot, u);
@@ -331,12 +337,12 @@ namespace Whiskers
         }
 
         // Roda f(u) com u de 0 a 1 em 'seconds', com ease in/out (ou linear, quando o proprio f ja curva).
-        static IEnumerator Ease(float seconds, System.Action<float> f, bool linear = false)
+        static IEnumerator Tween(float seconds, System.Action<float> f, bool linear = false)
         {
             for (float t = 0f; t < seconds; t += Time.deltaTime)
             {
                 float u = t / seconds;
-                f(linear ? u : u * u * (3f - 2f * u));
+                f(linear ? u : Ease.InOut(u));
                 yield return null;
             }
             f(1f);

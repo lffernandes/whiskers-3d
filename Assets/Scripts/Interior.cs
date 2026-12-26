@@ -6,11 +6,11 @@ using UnityEngine.Rendering;
 namespace Whiskers
 {
     // Construcao com interior aberto (mercado, pet shop, casa dos vizinhos), sem cena nova.
-    // Izzy passando ao lado: o telhado fica meio transparente. Izzy dentro: o telhado e as paredes entre a
-    // camera e o interior ficam invisiveis (continuam bloqueando a passagem). Qual parede some depende da
-    // posicao da camera, nao de onde fica a porta.
+    // De fora a casa e solida; se ela tapa a Izzy (Peek, dito pela TopDownCamera), abre igual e mostra os moveis.
+    // Izzy dentro: o telhado e as paredes entre a camera e o interior clareiam ate sumir (continuam bloqueando a passagem).
+    // Qual parede some depende da posicao da camera, nao de onde fica a porta.
     // Com andar de cima (floorY > 0, casa da Izzy): embaixo, some tudo que esta acima dela; em cima, o terreo fica
-    // inteiro e so abre o andar dela. Atras da casa, so o que estiver entre ela e a camera fica translucido.
+    // inteiro e so abre o andar dela.
     public class Interior : MonoBehaviour
     {
         public string displayName;
@@ -24,9 +24,9 @@ namespace Whiskers
         [Tooltip("Parede some se a face dela olha pra camera alem deste limite (0 = perpendicular).")]
         public float facingCamera = 0.3f;
         public Bounds area;                 // espaco interno, em coordenadas locais da construcao
-        public float nearMargin = 2.2f;     // ao lado da construcao a essa distancia, o telhado fica translucido
-        [Range(0, 1)] public float nearFade = 0.55f;
-        public float fadeSpeed = 3f;
+        public float nearMargin = 2.2f;     // a essa distancia as luzes de dentro acendem
+        [Tooltip("Aberturas por segundo: 1,8 = pouco mais de meio segundo.")]
+        public float fadeSpeed = 1.8f;
 
         [Header("Andar de cima (floorY 0 = construcao terrea)")]
         [Tooltip("Altura local do piso de cima.")]
@@ -36,55 +36,61 @@ namespace Whiskers
         public Renderer[] upperWalls = new Renderer[0];
         [Tooltip("Moveis e enfeites do terreo.")]
         public Transform downstairs;
-        [Tooltip("Altura da cumeeira (local): ate onde a casa tapa a vista de quem esta atras.")]
-        public float ridgeY;
-        [Range(0, 1)] public float behindFade = 0.8f;
 
         static readonly int FadeId = Shader.PropertyToID("_Fade");
-        static readonly Dictionary<Material, Material> Transparent = new();
-        readonly Dictionary<Renderer, Material> opaque = new();
         readonly Dictionary<Renderer, ShadowCastingMode> casts = new();   // miudeza nunca fez sombra: volta como era
         Light[] lights;
+        float[] power;   // intensidade de cada luz acesa
         Transform izzy;
-        Camera cam;
         MaterialPropertyBlock mpb;
         bool inside, up;
 
         public bool IzzyInside => inside;
+        /// <summary>Izzy escondida atras: abre como se ela estivesse no terreo.</summary>
+        public bool Peek { get; set; }
+        /// <summary>O que sobra em pe com a casa aberta: paredes do fundo do terreo e o quadro pendurado nelas.</summary>
+        public Renderer[] BackWalls => back.rs.Concat(GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("Quadro"))).ToArray();
         /// <summary>Andar da Izzy: 0 terreo, 1 de cima.</summary>
         public int Floor => up ? 1 : 0;
 
         // Pecas que somem juntas.
-        sealed class Group { public Renderer[] rs; public float fade; public bool noShadow; }
+        sealed class Group
+        {
+            public Renderer[] rs; public float fade, shade; public SeeThrough see;
+            public Group(IEnumerable<Renderer> all) { rs = all.ToArray(); see = new SeeThrough(rs); }
+        }
         Group top, front, back, upFront, upBack, slab;
-        Renderer[] upStuff = new Renderer[0], downStuff = new Renderer[0];
+        Renderer[] upStuff = new Renderer[0];
 
         void Start()
         {
             izzy = FindAnyObjectByType<Izzy>()?.transform;
-            cam = Camera.main;
             mpb = new MaterialPropertyBlock();
             Split(walls, out front, out back);
             Split(upperWalls, out upFront, out upBack);
-            top = new Group { rs = roof };
+            top = new Group(roof);
             var shell = new HashSet<Renderer>(roof.Concat(walls).Concat(upperWalls));
             var rest = upstairs != null ? upstairs.GetComponentsInChildren<Renderer>(true).Where(r => !shell.Contains(r)).ToArray() : new Renderer[0];
-            slab = new Group { rs = rest.Where(r => r.name.StartsWith("Laje")).ToArray() };
+            slab = new Group(rest.Where(r => r.name.StartsWith("Laje")));
             upStuff = rest.Except(slab.rs).ToArray();
-            if (downstairs != null) downStuff = downstairs.GetComponentsInChildren<Renderer>(true);
-            foreach (var r in shell.Concat(slab.rs)) { opaque[r] = r.sharedMaterial; casts[r] = r.shadowCastingMode; }
+            foreach (var r in shell.Concat(slab.rs)) casts[r] = r.shadowCastingMode;
             // luzes internas (lampadas e abajures) so com a Izzy por perto: longe, ficam so as janelas
             lights = System.Array.FindAll(GetComponentsInChildren<Light>(true), l => l.GetComponentInParent<NightLight>() == null);
-            SetLit(false);
+            power = System.Array.ConvertAll(lights, l => l.intensity);
+            foreach (var l in lights) { l.intensity = 0f; l.enabled = false; }
+            decor = offInside.Concat(doorSideHidden ? doorDecor : new GameObject[0]).ToArray();
+            decorSee = new SeeThrough(decor.SelectMany(g => g.GetComponentsInChildren<Renderer>(true)).ToArray());
             Hide(upStuff, floorY > 0f);
         }
 
         void SetLit(bool on)
         {
-            foreach (var l in lights)
+            for (int i = 0; i < lights.Length; i++)
             {
+                var l = lights[i];
                 bool mine = floorY <= 0f || transform.InverseTransformPoint(l.transform.position).y > floorY == up;   // luz sem sombra atravessaria a laje
-                if (l.enabled != (on && mine)) l.enabled = on && mine;
+                l.intensity = Mathf.MoveTowards(l.intensity, on && mine ? power[i] : 0f, power[i] * fadeSpeed * Time.deltaTime);
+                if (l.enabled != l.intensity > 0f) l.enabled = l.intensity > 0f;
             }
         }
 
@@ -100,55 +106,36 @@ namespace Whiskers
             nearArea.Expand(new Vector3(nearMargin * 2f, 0f, nearMargin * 2f));
             bool near = !now && nearArea.Contains(p);
             if (now && !inside && !string.IsNullOrEmpty(displayName)) Ui.Banner(displayName.StartsWith("Casa") ? "home" : "storefront", displayName);
+            if (now != inside && !string.IsNullOrEmpty(displayName) && !displayName.StartsWith("Casa")) Sound.Play("sino_loja", now ? 0.8f : 0.45f, gap: 1.5f);   // a porta da loja bate no sino
             inside = now;
+            bool open = inside || Peek;
 
-            if (floorY > 0f) TwoFloors(transform.InverseTransformPoint(izzy.position).y, near);
+            if (floorY > 0f) TwoFloors(transform.InverseTransformPoint(izzy.position).y, near, open);
             else
             {
-                Fade(top, inside ? 1f : near ? nearFade : 0f);
-                Fade(front, inside ? 1f : 0f);
-                SetLit(inside || near);
+                Fade(top, open ? 1f : 0f);
+                Fade(front, open ? 1f : 0f);
+                SetLit(open || near);
             }
-            Calm(back, front.fade > 0.5f);
-            foreach (var g in offInside) if (g.activeSelf != front.fade < 0.5f) g.SetActive(front.fade < 0.5f);
-            if (doorSideHidden) foreach (var g in doorDecor) if (g.activeSelf != front.fade < 0.5f) g.SetActive(front.fade < 0.5f);
+            Shade(back, Eased(front.fade));
+            // placa e enfeite da fachada saem junto com a parede: sumindo depois dela, ficavam no ar
+            foreach (var g in decor) if (g.activeSelf != front.fade < 1f) g.SetActive(front.fade < 1f);
+            decorSee.Set(Eased(front.fade));
         }
 
         // ---------- dois andares ----------
-        bool ghost;   // ela atras da casa
-        int veil;     // o que esta na frente dela: 0 nada, 1 telhado e quarto, 2 tambem a parede e a laje
-        void TwoFloors(float y, bool near)
+        void TwoFloors(float y, bool near, bool open)
         {
             // troca no meio da escada, com folga: parada num degrau ela nao fica alternando
             up = inside && y > floorY * (up ? 0.4f : 0.6f);
-            veil = inside ? 0 : Behind();
-            ghost = veil > 0;
-            float high = ghost ? behindFade : 0f, low = veil > 1 ? behindFade : 0f;
-            Fade(top, inside ? 1f : high);
-            Fade(upFront, inside ? 1f : high);
-            Fade(upBack, inside && !up ? 1f : high);
-            Fade(slab, inside && !up || veil > 1 ? 1f : 0f);
-            Fade(front, inside && !up ? 1f : 0f);   // de fora, a parede da frente nunca esta entre ela e a camera
-            Fade(back, low);
-            Calm(upBack, up && upFront.fade > 0.5f);
+            Fade(top, open ? 1f : 0f);
+            Fade(upFront, open ? 1f : 0f);
+            Fade(upBack, open && !up ? 1f : 0f);
+            Fade(slab, open && !up ? 1f : 0f);
+            Fade(front, open && !up ? 1f : 0f);
+            if (up || upBack.fade <= 0f) Shade(upBack, up ? Eased(upFront.fade) : 0f);
             Hide(upStuff, !up || slab.fade > 0.5f);
-            Hide(downStuff, veil > 1 && back.fade > 0.3f);
-            SetLit(inside || near && !ghost);
-        }
-
-        // Ate onde a casa entra no caminho da camera ate ela. Folga maior depois de sumir, pra nao alternar na beirada.
-        int Behind()
-        {
-            if (cam == null) return 0;
-            var chest = transform.InverseTransformPoint(izzy.position + Vector3.up * 0.4f);
-            var ray = new Ray(chest, transform.InverseTransformPoint(cam.transform.position) - chest);
-            // do lado da casa que olha pra camera (porta, parede do sul) nada tapa a vista, nem encostada na parede
-            if (chest.z < area.min.z && ray.direction.z <= 0f || chest.x < area.min.x && ray.direction.x <= 0f) return 0;
-            bool Cut(float y0, float y1, float width, float margin) =>
-                new Bounds(new Vector3(area.center.x, (y0 + y1) / 2f, area.center.z), new Vector3(area.size.x * width + 0.6f + margin, y1 - y0, area.size.z + 0.6f + margin)).IntersectRay(ray);
-            float eave = floorY + (ridgeY - floorY) * 0.45f;
-            if (Cut(0f, floorY, 1f, veil > 1 ? 0.6f : 0.1f)) return 2;
-            return Cut(floorY, eave, 1f, veil > 0 ? 0.6f : 0.1f) || Cut(eave, ridgeY, 0.5f, veil > 0 ? 0.6f : 0.1f) ? 1 : 0;
+            SetLit(open || near);
         }
 
         static void Hide(Renderer[] rs, bool off)
@@ -157,22 +144,29 @@ namespace Whiskers
             foreach (var r in rs) if (r != null) r.forceRenderingOff = off;
         }
 
-        void Calm(Group g, bool on)
+        // Quanto a sombra do grupo ja sumiu (0 = inteira).
+        void Shade(Group g, float f)
         {
-            if (g.noShadow == on) return;
-            g.noShadow = on;
-            foreach (var r in g.rs) r.shadowCastingMode = on ? ShadowCastingMode.Off : casts[r];
+            if (g.shade == f) return;
+            g.shade = f;
+            foreach (var r in g.rs)
+            {
+                r.GetPropertyBlock(mpb);
+                mpb.SetFloat(FadeId, f);
+                r.SetPropertyBlock(mpb);
+                r.shadowCastingMode = f >= 1f ? ShadowCastingMode.Off : casts[r];
+            }
         }
 
+        GameObject[] decor;
+        SeeThrough decorSee;
         bool doorSideHidden;
 
         // A face externa de cada parede aponta do centro da construcao pra ela (eixo dominante no plano).
         // Somem as que olham pra camera: sao elas que tapam o interior visto de cima.
         void Split(Renderer[] all, out Group hidden, out Group kept)
         {
-            var toCam = cam != null ? -cam.transform.forward : Vector3.back;
-            toCam.y = 0f;
-            toCam.Normalize();
+            var toCam = Vector3.back;   // a camera do jogo olha sempre pro norte (so vira no pier, longe das casas)
             var hide = new List<Renderer>();
             var keep = new List<Renderer>();
             foreach (var r in all)
@@ -184,59 +178,19 @@ namespace Whiskers
                 (faces ? hide : keep).Add(r);
                 if (faces && outward.z < 0f) doorSideHidden = true;   // porta fica em z local negativo
             }
-            hidden = new Group { rs = hide.ToArray() };
-            kept = new Group { rs = keep.ToArray() };
+            hidden = new Group(hide);
+            kept = new Group(keep);
         }
 
         void Fade(Group g, float goal)
         {
-            if (Mathf.Approximately(g.fade, goal)) return;
             g.fade = Mathf.MoveTowards(g.fade, goal, fadeSpeed * Time.deltaTime);
-            Apply(g.rs, Eased(g.fade));
+            float f = Eased(g.fade);
+            g.see.Set(f);
+            if (g != upBack || f > 0f) Shade(g, f);   // parado em 0, quem manda na sombra do fundo de cima e o TwoFloors
         }
 
-        // Opaco quando inteiro (sombra, profundidade, contorno); copia transparente enquanto some; invisivel nem e desenhado.
-        void Apply(Renderer[] rs, float f)
-        {
-            foreach (var r in rs)
-            {
-                var mat = opaque[r];
-                // o forro some inteiro: por tras de um telhado translucido ele so somaria neblina na frente dela
-                r.forceRenderingOff = f > (!mat.HasProperty(FadeId) || r.name == "Forro" && ghost ? 0.4f : 0.999f);
-                if (!mat.HasProperty(FadeId)) continue;
-                r.sharedMaterial = f > 0.001f ? TransparentOf(mat) : mat;
-                r.GetPropertyBlock(mpb);
-                mpb.SetFloat(FadeId, f);
-                r.SetPropertyBlock(mpb);
-                r.shadowCastingMode = f > 0.3f && !ghost ? ShadowCastingMode.Off : casts[r];
-            }
-        }
-
-        static float Eased(float f) => f * f * (3f - 2f * f);   // some e volta com ease nas duas pontas, nao em ritmo constante
-
-        internal static Material TransparentOf(Material m)
-        {
-            if (Transparent.TryGetValue(m, out var t) && t != null) return t;
-            t = new Material(m) { name = m.name + " (transparente)" };
-            See(t);
-            return Transparent[m] = t;
-        }
-
-        static void See(Material t)
-        {
-            t.renderQueue = (int)RenderQueue.Transparent;
-            t.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            t.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            t.SetFloat("_ZWrite", 1f);   // sem profundidade, o telhado meio transparente aparecia por tras das paredes
-        }
-
-        /// <summary>O material mudou de cor ou textura (Decor): a copia transparente acompanha.</summary>
-        internal static void Repaint(Material m)
-        {
-            if (!Transparent.TryGetValue(m, out var t) || t == null) return;
-            t.CopyPropertiesFromMaterial(m);
-            See(t);
-        }
+        static float Eased(float f) => Ease.InOut(f);   // some e volta com ease nas duas pontas, nao em ritmo constante
 
         void OnDrawGizmosSelected()
         {

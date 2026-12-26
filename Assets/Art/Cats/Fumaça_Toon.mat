@@ -63,11 +63,13 @@ Material:
     - _OutlineWidth: 0.005
     - _PaintScale: 0.8
     - _PaintStrength: 0
+    - _Preso: 0
     - _RampSmooth: 0.06
     - _RampThreshold: 0.5
     - _RimStrength: 0.4
     - _SandBlend: 0
     - _SandScale: 0.5
+    - _See: 0
     - _SrcBlend: 1
     - _VertexColor: 0
     - _WcAmount: 0

@@ -33,12 +33,12 @@ namespace Whiskers
             if (screen == null) Build();
             izzy.Frozen = true;
             note.text = "Escolha um item para mudar de lugar.";
-            Interactions.Sound("trinco", 0.4f);
+            Sound.Ui("ui_mochila");
             Refresh(null, false);
             screen.Show(true);
         }
 
-        void Close() { screen.Show(false); izzy.Frozen = false; Interactions.Sound("patinha", 0.3f); }
+        void Close() { screen.Show(false); izzy.Frozen = false; Sound.Ui("ui_fecha"); }
 
         void Build()
         {
@@ -52,6 +52,18 @@ namespace Whiskers
             bag = Ui.Scroll(row, "chest__side"); chest = Ui.Scroll(row, "chest__side card card--dim");
             note = Ui.Text("", "caption");
             screen.foot.Insert(0, note);
+            // o botao do titulo fica fora do caminho do direcional quando o lado do bau esta vazio
+            row.RegisterCallback<NavigationMoveEvent>(e =>
+            {
+                if (e.direction != NavigationMoveEvent.Direction.Up) return;
+                var from = row.focusController.focusedElement;
+                row.schedule.Execute(() => { if (row.focusController.focusedElement == from) amount.Focus(); });
+            });
+            amount.RegisterCallback<NavigationMoveEvent>(e =>
+            {
+                if (e.direction != NavigationMoveEvent.Direction.Down) return;
+                row.schedule.Execute(() => { if (row.focusController.focusedElement == amount) Ui.FocusFirst(row); });
+            });
         }
 
         void Label() => amount.text = all ? "Mover: tudo" : "Mover: 1 por vez";
@@ -88,7 +100,7 @@ namespace Whiskers
             int n = all ? fromChest ? inv.Stored(it.id) : inv.Count(it.id) : 1;
             string why = fromChest ? inv.Retrieve(it.id, n) : inv.Store(it.id, n);
             note.text = why ?? $"{it.name}{(n > 1 ? $" x{n}" : "")} {(fromChest ? "na mochila" : "no baú")}.";
-            if (why == null) Interactions.Sound("pano", 0.25f);
+            Sound.Ui(why == null ? "ui_item" : "ui_nao");
             bool left = (fromChest ? inv.Stored(it.id) : inv.Owned(it.id)) > 0;   // acabou: o foco acompanha o item
             Refresh(it.id, left ? fromChest : !fromChest);
         }

@@ -14,6 +14,7 @@ namespace Whiskers
         Ui.Prompt prompt;
         Vector3 nudge, spot;
         float landed, hintUntil;
+        float rolls;
         bool carried, returned;
 
         public bool InPlay => cat != null;
@@ -49,7 +50,8 @@ namespace Whiskers
             if (landed > 0f) return;
             landed = Time.time;
             rb.linearDamping = 1.6f; rb.angularDamping = 3f;
-            Interactions.Sound("patinha", 0.3f);
+            Sound.Play(item.id == "ratinho" ? "ratinho_cai" : "bolinha_cai", 0.4f, this);
+            if (item.id == "bolinha" && c.relativeVelocity.magnitude > 2f) rolls = Time.time + 0.45f;
         }
 
         void Update()
@@ -61,6 +63,7 @@ namespace Whiskers
                 Return();
                 return;
             }
+            if (rolls > 0f && Time.time > rolls) { rolls = 0f; if (!InPlay && rb.linearVelocity.magnitude > 0.35f) Sound.Play("bolinha_rola", 0.25f, this); }
             if (Reachable && !izzy.Busy && izzy.UseInteract()) izzy.GetComponent<Interactions>().PickUp(this);
         }
 
@@ -81,7 +84,7 @@ namespace Whiskers
 
         // Com o gato nao colide: na boca seria um obstaculo eterno na frente dele.
         public void Catch(CatPartner by) { cat = by; carried = false; nudge = Vector3.zero; rb.isKinematic = true; rb.detectCollisions = false; rb.interpolation = RigidbodyInterpolation.None; }
-        public void Nudge(float side) { nudge = new Vector3(side * -0.075f, 0f, 0.07f); Interactions.Sound("patinha", 0.18f); }
+        public void Nudge(float side) { nudge = new Vector3(side * -0.075f, 0f, 0.07f); Sound.Play("patada", 0.3f, this, gap: 0.12f); }
         public void Carry(CatPartner by) { cat = by; carried = true; }
 
         /// <summary>O gato largou: fica no chao, recolhivel.</summary>

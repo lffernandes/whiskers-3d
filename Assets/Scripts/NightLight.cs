@@ -10,7 +10,7 @@ namespace Whiskers
         static readonly float[] Flicker = { 0.07f, 0.09f, 0.05f, 0.16f, 0.06f };   // aceso/apagado alternado, depois fica aceso
 
         // Acende pelo relogio continuo (fim da tarde), nao pela troca de periodo.
-        void OnEnable() => GameTime.LightsChanged += Apply;
+        void OnEnable() { GameTime.LightsChanged += Apply; if (GameTime.Instance != null) Set(GameTime.Instance.LightsOn); }   // ligada no meio da noite (enfeite, feira) ja acende
         void OnDisable() => GameTime.LightsChanged -= Apply;
 
         void Apply(bool on)

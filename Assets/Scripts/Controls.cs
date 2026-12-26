@@ -11,7 +11,7 @@ namespace Whiskers
     // Mapa UI (navegar, confirmar, voltar) e fixo: nenhuma troca consegue trancar o jogador num menu.
     public static class Controls
     {
-        public static InputAction Move, Look, Interact, Sprint, Crouch, QuickItem, QuickPrevious, QuickNext, Inventory, Phone, Journal, Photo, Inspect, Lantern, Pause;
+        public static InputAction Move, Look, Interact, Sprint, Crouch, QuickItem, QuickPrevious, QuickNext, Inventory, Phone, Journal, Map, Photo, Inspect, Lantern, Pause;
         public static InputAction Shoot, Post, ZoomIn, ZoomOut;
         public static InputAction Navigate, Submit, Cancel, TabPrevious, TabNext;
 
@@ -36,7 +36,7 @@ namespace Whiskers
             foreach (var map in asset.actionMaps) foreach (var a in map.actions) byName[a.name] = a;
             Move = byName["Move"]; Look = byName["Look"]; Interact = byName["Interact"]; Sprint = byName["Sprint"]; Crouch = byName["Crouch"];
             QuickItem = byName["QuickItem"]; QuickPrevious = byName["QuickPrevious"]; QuickNext = byName["QuickNext"];
-            Inventory = byName["Inventory"]; Phone = byName["Phone"]; Journal = byName["Journal"]; Photo = byName["Photo"];
+            Inventory = byName["Inventory"]; Phone = byName["Phone"]; Journal = byName["Journal"]; Map = byName["Map"]; Photo = byName["Photo"];
             Inspect = byName["Inspect"]; Lantern = byName["Lantern"]; Pause = byName["Pause"];
             Shoot = byName["Shoot"]; Post = byName["Post"]; ZoomIn = byName["ZoomIn"]; ZoomOut = byName["ZoomOut"];
             Navigate = byName["Navigate"]; Submit = byName["Submit"]; Cancel = byName["Cancel"]; TabPrevious = byName["TabPrevious"]; TabNext = byName["TabNext"];

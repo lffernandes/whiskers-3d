@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace Whiskers
 {
     // Ciclo manha/tarde/noite (GDD §6.4, §8.2 regra 1, §14.3 paleta, §15.3 HUD).
-    // Periodo corre em tempo real; a noite acaba -> Izzy volta pra casa e dorme sozinha (fail-soft §10.2).
+    // O tempo nunca corre sozinho: so encerrar uma saida (SaveGame) e dormir (Home) trocam o periodo. Cada periodo tem a sua hora fixa de luz.
     public class GameTime : MonoBehaviour
     {
         public enum Period { Manha, Tarde, Noite }
@@ -15,13 +15,14 @@ namespace Whiskers
         static void ResetStatic() { Instance = null; PeriodChanged = null; LightsChanged = null; }   // Play rapido: sem restos do Play anterior
         public static event Action<Period> PeriodChanged;
 
-        [Tooltip("Segundos reais por periodo (GDD §12 sistema 4, a balancear).")]
-        public float periodSeconds = 120f;
         public Light sun;
+        /// <summary>Claridade do periodo (0,3 de noite a 1 de dia), pra particula sem luz propria nao brilhar no escuro.</summary>
+        public static float Daylight => Instance == null || Instance.sun == null ? 1f : Mathf.Lerp(0.3f, 1f, Mathf.InverseLerp(0.15f, 0.9f, Instance.sun.intensity));
 
         public int Day { get; private set; } = 1;
         public Period Current { get; private set; } = Period.Manha;
-        public float Progress => elapsed / periodSeconds;
+        /// <summary>Ela acabou de dormir (falso quando so abriu o jogo salvo).</summary>
+        public bool Turned { get; private set; }
 
         // Postes e janelas: acendem no fim da tarde (por do sol) e apagam no comeco da manha.
         public static event Action<bool> LightsChanged;
@@ -31,15 +32,10 @@ namespace Whiskers
         [Tooltip("Hora do dia em que apagam (ja de manha).")]
         public float lightsOffAt = 0.12f;
 
-        /// <summary>Hora continua do dia: 0 = inicio da manha, 1 = inicio da tarde, 2 = inicio da noite, 3 = fim.</summary>
-        public float DayTime => (int)Current + Mathf.Clamp01(Progress);
+        /// <summary>Hora da luz na escala da Curve (0 = amanhecer, 1 = meio-dia, 2 = anoitecer).</summary>
+        public float DayTime => Current switch { Period.Manha => 0.55f, Period.Tarde => 1.5f, _ => 2.4f };
 
-        /// <summary>Mochila, celular ou conversa aberta: o dia espera (GDD §15.2).</summary>
-        [System.NonSerialized] public bool Hold;
-
-        float elapsed;
-
-        // Curva do dia (GDD §14.3): o sol anda e a luz muda o tempo todo, nao so na troca de periodo.
+        // Curva do dia (GDD §14.3).
         // (hora, cor do sol, intensidade, altura do sol, direcao do sol, forca da sombra, ambiente, fundo)
         // Sombra: forte ao meio-dia, suave de manha/tarde, quase some no crepusculo; a lua faz sombra fraca.
         static readonly (float t, string sun, float intensity, float pitch, float yaw, float shadow, string ambient, string sky)[] Curve =
@@ -58,8 +54,12 @@ namespace Whiskers
         [Tooltip("Acabamento aquarela no cenario (0 desliga). Personagens tem _WcAmount 0 e ficam nitidos.")]
         [Range(0f, 1f)] public float watercolor = 0.6f;
 
-        void Awake() { Instance = this; Shader.SetGlobalFloat("_Watercolor", watercolor); }
-        void OnValidate() => Shader.SetGlobalFloat("_Watercolor", watercolor);
+        [Tooltip("Sombra lilas no cenario com sol quente (0 desliga: a sombra pega o laranja do sol e vira marrom).")]
+        [Range(0f, 1f)] public float lilacShadow = 0.75f;
+
+        void Awake() { Instance = this; Finish(); }
+        void OnValidate() => Finish();
+        void Finish() { Shader.SetGlobalFloat("_Watercolor", watercolor); Shader.SetGlobalFloat("_SombraLilas", lilacShadow); }
 
         void Start()
         {
@@ -67,29 +67,50 @@ namespace Whiskers
             UpdateLight();
         }
 
-        void Update()
-        {
-            UpdateLight();
-            if (Menus.Open || Hold) return;
-            elapsed += Time.deltaTime;
-            if (elapsed < periodSeconds) return;
-            Advance();   // shortcut: fim da noite so vira o dia (sem levar a Izzy pra casa); voltar ao fail-soft do GDD §10.2 quando decidir
-        }
+        void Update() => UpdateLight();
 
-        public void Advance()
+        /// <summary>O periodo em que ela chega em casa ao encerrar uma saida.</summary>
+        public static (int day, Period period) After(int day, Period p) => p == Period.Noite ? (day + 1, Period.Manha) : (day, p + 1);
+
+        /// <summary>Dormir: sempre a manha do dia seguinte, seja qual for a hora.</summary>
+        public void NextMorning()
         {
-            elapsed = 0f;
-            if (Current == Period.Noite) { Current = Period.Manha; Day++; }
-            else Current++;
+            Day++; Current = Period.Manha;
+            Dawn(PhotoMode.Taken, FindAnyObjectByType<Whiskbook>()?.HomeCount ?? 0);
+            if (Garden.Instance != null) Garden.Instance.Night(Day);   // antes do Apply: o save desta manha ja leva as plantas crescidas
+            Turned = true;
             Apply();
+            Turned = false;
         }
 
-        public void Write(SaveData d) { d.day = Day; d.period = Current; d.progress = Progress; }
-        public void Read(SaveData d) { Day = d.day; Current = d.period; elapsed = d.progress * periodSeconds; }
+        /// <summary>Espera ate a noite do mesmo dia (feira, no banco da praca). Falso = ja e noite.</summary>
+        public bool Evening()
+        {
+            if (Current == Period.Noite) return false;
+            Current = Period.Noite;
+            Apply();
+            UpdateLight();
+            return true;
+        }
+
+        /// <summary>Contas do comeco do dia, pro resumo ao acordar (Home).</summary>
+        public int DawnPhotos { get; private set; }
+        public int DawnHome { get; private set; }
+        void Dawn(int photos, int home) { DawnPhotos = photos; DawnHome = home; }
+
+        public void Write(SaveData d) { d.day = Day; d.period = Current; d.dawnDay = Day; d.dawnPhotos = DawnPhotos; d.dawnHome = DawnHome; }
+        public void Read(SaveData d)
+        {
+            Day = d.day; Current = d.period;
+            if (d.dawnDay == d.day) Dawn(d.dawnPhotos, d.dawnHome);
+            else Dawn(d.photosTaken, d.requests.FindAll(r => r.state == Whiskbook.RequestState.Delivered).Count);   // o dia virou na viagem (ou save antigo): conta daqui
+        }
 
         // Interpola a curva do dia na hora atual; roda todo frame.
         void UpdateLight()
         {
+            // personagens legiveis fora do poste: piso de luz fria so neles (WhiskersToon)
+            Shader.SetGlobalColor(LuzGenteId, Current == Period.Noite ? NightPeople : Color.black);
             float t = DayTime;
             int i = 0;
             while (i < Curve.Length - 2 && t > Curve[i + 1].t) i++;
@@ -112,12 +133,15 @@ namespace Whiskers
             // a noite o clareado quase some: neblina branca deixava mar, morros e ceu cinza-claros
             float nightK = sun != null ? 1f - Mathf.InverseLerp(0.15f, 0.6f, sun.intensity) : 0f;
             // de dia puxa pro creme do papel (luz quente), nao pro branco; a noite quase nao clareia
-            if (Camera.main != null) RenderSettings.fogColor = Color.Lerp(Camera.main.backgroundColor, Color.Lerp(Paper, Color.white, nightK), Mathf.Lerp(0.38f, 0.05f, nightK));
+            if (Camera.main != null) RenderSettings.fogColor = Color.Lerp(Camera.main.backgroundColor, Color.Lerp(Paper, Color.white, nightK), Mathf.Lerp(0.26f, 0.05f, nightK));
+            if (Look.Instance != null) RenderSettings.fogColor = Look.Instance.Hazed(RenderSettings.fogColor);
             // ceu (Whiskers/Sky): horizonte = neblina, alto = cor do periodo mais funda
             var skyCol = Color.Lerp(Hex(a.sky), Hex(b.sky), k);
             Shader.SetGlobalColor(SkyHorizonId, RenderSettings.fogColor.linear);   // SetGlobalColor nao converte: sem .linear o ceu saia claro (cinza de noite)
             Color.RGBToHSV(skyCol, out float hh, out float ss, out float vv);
-            Shader.SetGlobalColor(SkyTopId, Color.HSVToRGB(hh, Mathf.Min(1f, ss * 1.5f + 0.08f), vv * 0.82f).linear);
+            var top = Color.HSVToRGB(hh, Mathf.Min(1f, ss * 1.5f + 0.08f), vv * 0.82f);
+            if (sun != null) top = Color.Lerp(top, Hex("#58AEE0"), Mathf.InverseLerp(0.3f, 0.75f, -sun.transform.forward.y) * (1f - nightK));   // sol alto: azul limpo, nao cinza
+            Shader.SetGlobalColor(SkyTopId, top.linear);
             if (sun != null)
             {
                 float night = 1f - Mathf.InverseLerp(0.15f, 0.6f, sun.intensity);
@@ -139,7 +163,7 @@ namespace Whiskers
             // Luzes da rua reavaliadas na hora (ex.: dormiu de noite -> manha apaga na hora certa).
             LightsChanged?.Invoke(LightsOn = DayTime >= lightsOnAt || DayTime < lightsOffAt);
 
-            // Quem so existe em certos periodos (gato noturno, dona dormindo).
+            // Quem so existe em certos periodos (gato noturno, tutora dormindo).
             foreach (var a in FindObjectsByType<PeriodAvailability>(FindObjectsInactive.Include))
                 a.Refresh(Current);
 
@@ -147,6 +171,8 @@ namespace Whiskers
             Debug.Log($"[GameTime] Dia {Day} - {Current}");
         }
 
+        static readonly Color NightPeople = new(0.30f, 0.32f, 0.42f);   // linear
+        static readonly int LuzGenteId = Shader.PropertyToID("_LuzGente");
         static readonly int SkyHorizonId = Shader.PropertyToID("_SkyHorizon"), SkyTopId = Shader.PropertyToID("_SkyTop"),
                             SkySunDirId = Shader.PropertyToID("_SkySunDir"), SkySunColorId = Shader.PropertyToID("_SkySunColor");
 
@@ -158,10 +184,12 @@ namespace Whiskers
         }
 
         public static string Name(Period p) => p == Period.Manha ? "Manhã" : p == Period.Tarde ? "Tarde" : "Noite";
+        /// <summary>"de manhã", "à tarde", "à noite".</summary>
+        public static string When(Period p) => p == Period.Manha ? "de manhã" : p == Period.Tarde ? "à tarde" : "à noite";
 
-        // Relogio do HUD (GDD §15.3): sol/por do sol/lua, dia, periodo e o que resta dele.
-        VisualElement clockIcon, barFill, bar;
-        Label dayLabel, periodLabel;
+        // Relogio do HUD (GDD §15.3): sol/por do sol/lua, dia e periodo.
+        VisualElement clockIcon;
+        Label dayLabel, placeLabel;
 
         static readonly string[] Week = { "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo" };
         /// <summary>Dia 1 do jogo e' uma segunda-feira.</summary>
@@ -173,10 +201,8 @@ namespace Whiskers
             Ui.Corner("hud-tl").Insert(0, card);
             clockIcon = Ui.Icon("light_mode", "", card);
             var col = Ui.El("grow", card);
-            var row = Ui.El("row", col);
-            dayLabel = Ui.Text("", "title", row);
-            periodLabel = Ui.Text("", "subtitle sp", row);
-            bar = Ui.Bar("", col, out barFill);
+            dayLabel = Ui.Text("", "title", col);
+            placeLabel = Ui.Text("", "caption", col);
         }
 
         string shownIcon; int shownDay = -1;
@@ -184,7 +210,7 @@ namespace Whiskers
         {
             if (clockIcon == null) { BuildClock(); shownIcon = null; }
             float t = DayTime;
-            string icon = t < 1.6f ? "light_mode" : t < 2.1f ? "wb_twilight" : "dark_mode";
+            string icon = t < 1f ? "light_mode" : t < 2.1f ? "wb_twilight" : "dark_mode";
             if (icon != shownIcon || Day != shownDay)   // so mexe no relogio quando muda (sem texto novo por quadro)
             {
                 shownIcon = icon; shownDay = Day;
@@ -192,16 +218,10 @@ namespace Whiskers
                 clockIcon.EnableInClassList("icon--honey", icon == "light_mode");
                 clockIcon.EnableInClassList("icon--terracotta", icon == "wb_twilight");
                 clockIcon.EnableInClassList("icon--lilac", icon == "dark_mode");
-                dayLabel.text = WeekDay(Day);   // o periodo ja aparece no simbolo
-                periodLabel.text = $"dia {Day}";
+                dayLabel.text = $"Dia {Day}, {Name(Current).ToLower()}";
+                var here = Worlds.Here;
+                placeLabel.text = $"{WeekDay(Day)}, {(here != null && here.outing ? $"em saída: {here.name}" : Fair.Open ? "na ilha. Feira de adoção na praça!" : Current == Period.Noite ? "na ilha. Saídas e entregas voltam de manhã." : Fair.Ahead ? "na ilha. Feira de adoção hoje à noite." : "na ilha")}";
             }
-            
-            Ui.Fill(barFill, 1f - Progress);
-            // Fim do periodo: barra fica terracota e pulsa (GDD §15.3).
-            bool ending = Progress > 0.85f;
-            bar.EnableInClassList("bar--terracotta", ending);
-            Ui.Show(bar, !Prefs.Now.calmClock);
-            barFill.style.opacity = ending && !Prefs.Now.reduceMotion ? 0.6f + 0.4f * Mathf.Sin(Time.time * 8f) : 1f;
             // A noite os paineis pegam a luz quente das janelas (classe .night no guia).
             Ui.Root.EnableInClassList("night", LightsOn);
         }

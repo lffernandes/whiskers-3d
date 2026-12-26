@@ -43,7 +43,7 @@ namespace Whiskers
                 if (s.source != null)
                 {
                     s.mine = new Material(s.source) { name = s.source.name };   // o nome diz o som do passo (Footsteps)
-                    foreach (var r in s.root.GetComponentsInChildren<Renderer>(true)) if (r.sharedMaterial == s.source) r.sharedMaterial = s.mine;
+                    foreach (var r in s.root.GetComponentsInChildren<Renderer>(true)) if (Array.IndexOf(r.sharedMaterials, s.source) >= 0) r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, m => m == s.source ? s.mine : m);
                 }
                 Apply(s);
             }
@@ -76,7 +76,6 @@ namespace Whiskers
             s.mine.SetFloat(Scale, o.scale); s.mine.SetFloat(Strength, o.strength);
             s.mine.SetFloat(World, o.detail != null ? 1f : 0f);
             if (o.detail != null) s.mine.EnableKeyword("_WORLD_DETAIL"); else s.mine.DisableKeyword("_WORLD_DETAIL");
-            Interior.Repaint(s.mine);
         }
 
         // Grava o nome da opcao, nao a posicao: a lista pode crescer no meio.

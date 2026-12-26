@@ -10,8 +10,8 @@ namespace Whiskers.EditorTools
     // Exploracao (floresta, outras cidades, regioes) fica em mapas proprios e maiores; daqui se sai de barco pelo pier (lado leste).
     // Agua em volta (a Izzy anda na areia, nao entra no mar). No pier a camera abaixa e vira pro mar aberto: horizonte.
     // Predios dos dois lados da rua, porta pra rua mas girados um pouco pro sul: a fachada aparece pra camera (que olha pro norte).
-    //   casa da Izzy (a maior, com sotao e quintal dos 4 gatos) de frente pra Praca dos Gatos; Dona Cida, mercado, veterinario,
-    //   pet shop e padaria ao longo da rua; caminho de pedra ate o pier.
+    //   casa da Izzy (a maior, com sotao e quintal dos 4 gatos) de frente pra Praca dos Gatos; mercado,
+    //   pet shop e padaria ao longo da rua; trilha de areia ate o pier. O veterinario fica na cidade (Floresta.cs).
     // So alguns lugares tem interior (Interior.cs).
     public static partial class GreyboxBuilder
     {
@@ -23,8 +23,8 @@ namespace Whiskers.EditorTools
         static readonly string[] HouseRoofs = { "#8E5A6E", "#5E8F9E", "#9C7A4E", "#B5654A", "#7A8F5E" };
 
         // Pontos que o resto do builder usa (spawn, cama, gatos), calculados a partir do traçado.
-        static Transform izzyHouse, cidaHouse;
-        static Vector3 izzySpawn, melSpawn, fumacaSpawn;
+        static Transform izzyHouse;
+        static Vector3 melSpawn, fumacaSpawn, plaza;
         static Bounds izzyYard, horizonZone;
         static Vector3[] sandLines = new Vector3[0];
 
@@ -33,18 +33,18 @@ namespace Whiskers.EditorTools
             var before = new HashSet<GameObject>(UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects());
             grassHoles.Clear();
             taken.Clear();
-            izzyHouse = cidaHouse = null;
+            izzyHouse = null;
 
             var rimE = Rim(0.42f);   // costa leste, um pouco ao norte do meio: pier
             pierDir = new Vector3(1f, 0f, 0.15f).normalized;
             pierStart = Toward(rimE, -1.6f);   // pier nasce no meio da areia e sobe
             pierStart.y = 0f;
             Island(ground);
-            var rua = new Via(2.5f, 4f, new(-9f, -50f), new(-7f, -36f), new(-3f, -22f), new(-2f, -8f), new(2f, 6f), new(3f, 20f), new(7f, 34f), new(9f, 50f));
+            var rua = new Via(1.55f, 2.65f, new(-9f, -50f), new(-7f, -36f), new(-3f, -22f), new(-2f, -8f), new(2f, 6f), new(3f, 20f), new(7f, 34f), new(9f, 50f));
             float sPier = rua.SAtZ(pierStart.z);
             // trilha de areia fina: sai da calcada (por baixo dela) e serpenteia ate o comeco do pier
             var nP = Via.Normal(rua.Tangent(sPier)); if (Vector3.Dot(nP, pierStart - rua.At(sPier)) < 0f) nP = -nP;
-            var p0 = rua.At(sPier) + nP * (rua.half + 1.2f);
+            var p0 = rua.At(sPier) + nP * (rua.edge - 0.3f);
             Vector2 F(Vector3 v) => new(v.x, v.z);
             var pierPath = new Via(0.75f, 1f, F(p0), F(p0 + nP * 2f), F(Vector3.Lerp(p0, pierStart, 0.45f) + Vector3.forward * 1.6f),
                                    F(Vector3.Lerp(p0, pierStart, 0.75f) - Vector3.forward * 1.2f), F(pierStart - pierDir * 1.2f), F(pierStart + pierDir * 0.3f));
@@ -56,8 +56,8 @@ namespace Whiskers.EditorTools
             bool Cut(Vector3 q) => Beach(q);
             Ribbon("Via Rua", road, rua, -rua.half, rua.half, 0.01f, Beach, sandFloor: true);   // nas pontas a areia da praia cobre a rua
             // calcada comeca depois do meio-fio: as duas faixas sobrepostas tinham parede no mesmo plano e piscavam
-            Ribbon("Via Calcada", calcada, rua, rua.half + 0.22f, rua.half + 1.5f, 0.16f, Cut, sandFloor: true);
-            Ribbon("Via Calcada", calcada, rua, -rua.half - 1.5f, -rua.half - 0.22f, 0.16f, Cut, sandFloor: true);
+            Ribbon("Via Calcada", calcada, rua, rua.half + 0.22f, rua.edge, 0.16f, Cut, sandFloor: true);
+            Ribbon("Via Calcada", calcada, rua, -rua.edge, -rua.half - 0.22f, 0.16f, Cut, sandFloor: true);
             // meio-fio: pedra clara na beira da calcada, um dedo mais alta, marca o degrau da rua
             var meioFio = Mat("MeioFio", "#D2C3A8");
             Ribbon("Via Meio-fio", meioFio, rua, rua.half, rua.half + 0.22f, 0.18f, Cut, sandFloor: true);
@@ -69,8 +69,6 @@ namespace Whiskers.EditorTools
             Pier(pierStart, pierDir);
             horizonZone = new Bounds(pierStart + pierDir * 7f, new Vector3(13f, 4f, 13f));
 
-            var outside = pierPath.p.Where(q => rua.Dist(q) > rua.edge + 0.5f).ToList();
-            bool Blocked(Vector3 pos) => !InIsland(pos, 9f) || outside.Any(q => (q - pos).sqrMagnitude < 5f * 5f);
             // Porta pra rua, girada um pouco pro sul (camera): lado +1 = oeste da rua, -1 = leste.
             (Vector3 pos, float yaw) Facing(float at, int side, float dist)
             {
@@ -92,7 +90,7 @@ namespace Whiskers.EditorTools
             // Casa da Izzy no lado oeste, no comeco da subida; a Praca dos Gatos do outro lado da rua, de frente pra ela.
             float best = rua.SAtZ(-18f);
             {
-                var (pos, yaw) = Facing(best, 1, 11f + IzzySetback);
+                var (pos, yaw) = Facing(best, 1, rua.edge + 6.1f + IzzySetback);
                 izzyHouse = House(pos, yaw, true, "Casa da Izzy", wall, roof);
                 izzyHouse.localScale = Vector3.one * IzzyScale;   // a maior casa da rua
                 IzzyHome(izzyHouse, wall, roof);
@@ -100,125 +98,112 @@ namespace Whiskers.EditorTools
                 IzzyLot(izzyHouse, leaf, trunk);
                 taken.Add((pos, 6.4f));
                 taken.Add((izzyHouse.TransformPoint(new Vector3(0f, 0f, HomeBack - 1.5f)), 5.2f));   // a parte dos fundos
-                taken.Add((YardCenter(izzyHouse), 4.8f));
+                taken.Add((YardCenter(izzyHouse), 5.2f));
             }
-            var praca = rua.At(best) + Via.Normal(rua.Tangent(best)) * -9.5f;
-            taken.Add((praca, 6.2f));
-            Praca(praca, leaf, trunk, 0.62f);
+            var praca = rua.At(best) + Via.Normal(rua.Tangent(best)) * -(rua.edge + 4.5f);
+            taken.Add((praca, 6.2f)); taken.Add((praca + Vector3.forward * 5.5f, 4f)); plaza = praca;
+            var sips = Praca(praca, leaf, trunk, 0.62f);
             DecorSetup(izzyHouse, praca, 0.62f);
-            CatSanctuary(praca, 0.62f);
+            var life = PlazaLife(praca, sips);
             // gatos da praca: vivem no anel entre a fonte e os bancos, sempre fazendo alguma coisa (HouseCat)
             // shortcut: reusam modelos dos gatos da Izzy/estatua ate chegarem os modelos novos
             foreach (var (n, m) in new[] { ("Bolacha", "Rei"), ("Pipoca", "Heitor"), ("Tigrinho", "Graveto") })
             {
                 var pc = HouseCatAt(n, new Bounds(praca, Vector3.one * 8f), m);
                 if (pc == null) continue;
-                pc.ringCenter = praca; pc.ringInner = 2.1f; pc.ringOuter = 4.0f;
+                pc.ringCenter = praca; pc.ringInner = life.ringInner; pc.ringOuter = life.ringOuter; pc.plaza = life;
                 float a0 = n.Length * 1.3f;
                 pc.transform.position = praca + new Vector3(Mathf.Cos(a0), 0.06f, Mathf.Sin(a0)) * 3.1f;   // em cima do piso da praca
             }
             var praRua = rua.At(best) - praca; praRua.y = 0f;
             KingStatue(praca, (praRua.normalized * 0.35f + Vector3.back).normalized);   // quase de frente pra camera
 
-            // Subindo a rua, alternando os lados: Dona Cida e as lojas que a Izzy usa; sobrando vaga, casas.
-            var lugares = new List<System.Func<Vector3, float, Transform>>
+            // Lotes fixos ao longo da rua: a vizinha e as lojas que a Izzy usa, com respiro entre eles (os cantinhos moram ali).
+            // O veterinario fica na cidade (Cidade()); aqui o Pet Shop vende o que resolve ferimento leve em casa.
+            var tile = Mat("FloorTile", "#E9E4D8");
+            var lugares = new List<(float z, int side, System.Func<Vector3, float, Transform> make)>
             {
-                (p, y) => cidaHouse = House(p, y, true, "Casa da Dona Cida"),
-                (p, y) => { var t = Building("Mercado", p, y, Mat("WallMercado", "#E9C99A"), roof, true, Kind.Loja, "Mercado", "#6FA86A", Mat("FloorTile", "#E9E4D8")); FurnishMercado(t); return t; },
-                (p, y) => { var t = Building("Veterinario", p, y, Mat("WallVet", "#E4EEF4"), Mat("RoofVet", "#5E7F9E"), true, Kind.Loja, "Veterinário", "#7FA6C9", Mat("FloorTile", "#E9E4D8")); FurnishVet(t); return t; },
-                (p, y) => { var t = Building("Pet Shop", p, y, Mat("WallPetShop", "#A8D1C8"), Mat("RoofPetShop", "#5E8F9E"), true, Kind.Loja, "Pet Shop", "#5B8FC9", wood); FurnishPetShop(t); return t; },
-                (p, y) => Building("Padaria", p, y, Mat("WallPadaria", "#F2D3A2"), roof, false, Kind.Loja, "Padaria", "#D98C6A"),
+                (3.5f, 1, (p, y) => House(p, y)),   // vizinha, fechada (a Dona Cida mora na cidade)
+                (17f, 1, (p, y) => { var t = Building("Mercado", p, y, Mat("WallMercado", "#E9C99A"), roof, true, Kind.Loja, "Mercado", "#6FA86A", tile); FurnishMercado(t); return t; }),
+                (-3.5f, -1, (p, y) => { var t = Building("Pet Shop", p, y, Mat("WallPetShop", "#A8D1C8"), Mat("RoofPetShop", "#5E8F9E"), true, Kind.Loja, "Pet Shop", "#5B8FC9", wood); FurnishPetShop(t); return t; }),
+                (8f, -1, (p, y) => Building("Padaria", p, y, Mat("WallPadaria", "#F2D3A2"), roof, false, Kind.Loja, "Padaria", "#D98C6A")),
+                (29f, 1, (p, y) => House(p, y)),
+                (-30.5f, -1, (p, y) => House(p, y)),
             };
-            int next = 0;
             var built = new List<Transform> { izzyHouse };
             var lojas = new List<Transform>();
-            foreach (int side in new[] { 1, -1 })
-                for (float at = 5f; at < rua.Length - 3f; at += 9.5f)
-                {
-                    if (Mathf.Abs(at - best) < 14f) continue;
-                    int k = Hash(at, side);
-                    bool lugar = at > best && next < lugares.Count;
-                    bool loja = lugar && next >= 1;
-                    var (pos, yaw) = Facing(at, side, loja ? 13f : 11f + k % 4 * 0.15f);   // loja: recuo pro estacionamento
-                    if (Blocked(pos) || taken.Any(tk => Vector3.Distance(tk.c, pos) < tk.r + 3f)) continue;
-                    taken.Add((pos, 5.2f));
-                    var b = lugar ? lugares[next++](pos, yaw) : House(pos, yaw);
-                    (loja ? lojas : built).Add(b);
-                }
+            foreach (var (z, side, make) in lugares)
+            {
+                var (pos, yaw) = Facing(rua.SAtZ(z), side, rua.edge + 6.1f);
+                if (taken.Any(tk => Vector3.Distance(tk.c, pos) < tk.r + 2.5f)) Debug.LogWarning($"[Greybox] lote em z={z} encosta noutro");
+                var b = make(pos, yaw); bool loja = b.name != "Casa";
+                taken.Add((pos, loja ? 5f : 6f));
+                (loja ? lojas : built).Add(b);
+            }
+            Corners(rua, praca, trunk, leaf);
             // Caminho de pedra de cada porta ate a calcada: sai reto pela folga da cerca e curva ate a rua.
             var pedra = Mat("Caminho", "#D9C6A5");
             foreach (var b in built)
             {
                 Vector2 P(Vector3 w) => new(w.x, w.z);
                 var a0 = b.TransformPoint(new Vector3(0f, 0f, -D / 2 - 0.1f));
-                var a1 = b.TransformPoint(new Vector3(0f, 0f, -D / 2 - 1.8f));
+                var a1 = b.TransformPoint(new Vector3(0f, 0f, LotFront - 0.3f));
                 int ni = 0;
                 for (int i = 1; i < rua.p.Count; i++) if ((rua.p[i] - a1).sqrMagnitude < (rua.p[ni] - a1).sqrMagnitude) ni = i;
                 float at = rua.s[ni];   // ponto da rua mais perto da saida da porta
                 var n = Via.Normal(rua.Tangent(at)) * Mathf.Sign(Vector3.Dot(a1 - rua.At(at), Via.Normal(rua.Tangent(at))));
-                var end = rua.At(at) + n * (rua.half + 0.5f);   // termina sob a calcada: sem emenda aparente
-                var pre = rua.At(at) + n * (rua.half + 2.6f);   // chega reto na calcada
-                var side = Vector3.Cross(Vector3.up, end - a1).normalized * (Hash(b.position.x, b.position.z) % 2 == 0 ? 1f : -1f);
+                var end = rua.At(at) + n * (rua.edge - 0.4f);   // termina sob a calcada: sem emenda aparente
+                var pre = rua.At(at) + n * (rua.edge + 0.7f);   // chega reto na calcada
+                var side = Vector3.Cross(Vector3.up, end - a1).normalized * (Hash(b.position.x, b.position.z) % 2 == 0 ? 1f : -1f) * Mathf.Clamp01((pre - a1).magnitude / 4f);
                 var m1 = Vector3.Lerp(a1, pre, 0.3f) + side * 0.8f;   // sempre um S: vai pra um lado, volta pro outro
                 var m2 = Vector3.Lerp(a1, pre, 0.7f) - side * 0.8f;
                 var c = new Via(0.7f, 1f, P(a0), P(a1), P(m1), P(m2), P(pre), P(end));
                 Ribbon("Via Caminho", pedra, c, -c.half, c.half, 0.035f, _ => false);
             }
-            // Lojas: estacionamento com vagas pintadas da calcada ate a calcadinha da loja.
-            var asfalto = Mat("Estacionamento", "#8C8986");
-            var faixa = MatUnlit("Faixa", "#F3EBDD");
+            // Lojas: adro de pedra da calcada da rua ate a calcadinha da loja, com floreiras e uma bicicleta (na ilha ninguem tem carro).
             foreach (var b in lojas)
             {
-                int ni = 0;
-                for (int i = 1; i < rua.p.Count; i++) if ((rua.p[i] - b.position).sqrMagnitude < (rua.p[ni] - b.position).sqrMagnitude) ni = i;
                 float z0 = -D / 2 - 1.4f;   // fim da calcadinha da loja
                 var dir = b.TransformDirection(Vector3.back);
-                // distancia, de cada ponto da frente da loja, ate entrar 0.3 m sob a calcada (segue a curva da rua)
+                // distancia, de cada ponto da frente da loja, ate entrar sob a calcada (segue a curva da rua)
                 float Reach(float x)
                 {
                     var o = b.TransformPoint(new Vector3(x, 0f, z0));
                     float t = 0f;
-                    while (t < 20f && rua.Dist(o + dir * t) > rua.half + 1.2f) t += 0.1f;
+                    while (t < 20f && rua.Dist(o + dir * t) > rua.edge - 0.3f) t += 0.05f;
                     return t;
                 }
                 var verts = new List<Vector3>(); var tris = new List<int>(); var uvs = new List<Vector2>();
-                float hw = (W + 3f) / 2f;
+                const float hw = (W + 0.6f) / 2f;
                 for (int i = 0; i <= 12; i++)
                 {
                     float x = Mathf.Lerp(-hw, hw, i / 12f);
-                    var o = b.TransformPoint(new Vector3(x, 0f, z0)) + Vector3.up * 0.03f;
+                    var o = b.TransformPoint(new Vector3(x, 0f, z0)) + Vector3.up * 0.035f;
                     verts.Add(o); verts.Add(o + dir * Reach(x));
                     uvs.Add(new Vector2(x, 0f)); uvs.Add(new Vector2(x, 1f));
                     if (i > 0) { int k = verts.Count - 4; tris.AddRange(new[] { k, k + 1, k + 2, k + 2, k + 1, k + 3 }); }
                 }
-                MeshObject("Estacionamento", asfalto, verts, tris, uvs).transform.SetParent(b, true);
-                for (float x = -hw + 0.15f; x <= hw; x += 2.5f)   // faixas das vagas: 70% do comprimento de cada uma
-                {
-                    float len = Reach(x) * 0.7f;
-                    var f = Flat("Faixa", faixa, Vector3.zero, new Vector3(0.1f, 0.02f, len));
-                    f.transform.SetParent(b, false);
-                    f.transform.localPosition = new Vector3(x, 0.07f, z0 - len / 2f - 0.2f);
-                    f.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    if (x + 2.5f <= hw)   // batente de roda no fundo de cada vaga
-                        Part(b, "Batente", Mat("Calcada", "#E3D9C8"), new Vector3(x + 1.25f, 0.08f, z0 - 0.5f), new Vector3(1.1f, 0.1f, 0.2f));
-                }
+                var adro = MeshObject("Adro", pedra, verts, tris, uvs);
+                adro.AddComponent<MeshCollider>().sharedMesh = adro.GetComponent<MeshFilter>().sharedMesh;
+                adro.transform.SetParent(b, true);
+                Vector3 L(float x, float z) => b.TransformPoint(new Vector3(x, 0.035f, z));
+                FlowerBarrel(b, L(-hw + 0.35f, z0 - 0.5f), b.name.Length); FlowerBarrel(b, L(hw - 0.35f, z0 - 0.5f), b.name.Length + 1);
+                if (b.name != "Mercado") Thing(b, "Bicicleta", L(b.name == "Padaria" ? -1.9f : 1.9f, z0 - 0.45f), b.eulerAngles.y + 90f, (new Vector3(0f, 0.45f, 0f), new Vector3(0.4f, 0.9f, 1.6f)));
             }
-            if (next < lugares.Count) Debug.LogWarning($"[Greybox] {lugares.Count - next} lugares sem vaga na rua");
 
             // Pontos de jogo derivados do traçado
-            izzySpawn = rua.At(best) + Vector3.up * 0.05f;
-            melSpawn = Beside(rua, best + 16f, -1, 3.2f).pos;
-            fumacaSpawn = Beside(rua, best + 30f, 1, 3.2f).pos;
+            melSpawn = Beside(rua, best + 16f, -1, 2f).pos;
+            fumacaSpawn = Beside(rua, best + 30f, 1, 2f).pos;
 
             // Postes nas calcadas, entre as vagas e alternando o lado: acendem no fim da tarde (NightLight)
             int post = 0;
             foreach (var v in new[] { rua })
                 for (float at = 10f; at < v.Length - 2f; at += 9.5f)
                 {
-                    // meio da calcada (vai de half ate edge), assentado na altura dela
-                    var (pos, _) = Beside(v, at + 4.75f, (int)(at / 9.5f) % 2 == 0 ? 1 : -1, (v.half + v.edge) / 2f);
-                    pos.y = 0.16f;
+                    // no gramado, rente a calcada: ela ficou estreita e o poste no meio fecharia a passagem
+                    var (pos, _) = Beside(v, at + 4.75f, (int)(at / 9.5f) % 2 == 0 ? 1 : -1, v.edge + 0.28f);
                     if (!InIsland(pos, 4.5f) || vias.Any(o => o != v && o.Dist(pos) < o.edge + 1f)) continue;
+                    if (Vector3.Distance(pos, praca) < 7.5f || taken.Any(tk => tk.r < 1.5f && Vector3.Distance(tk.c, pos) < 2.4f)) continue;   // a praca ja tem os dela; nem em cima de banco
                     StreetLight(pos, post++);
                 }
 
@@ -251,7 +236,7 @@ namespace Whiskers.EditorTools
             var deco = new GameObject("Fachada da Izzy").transform;
             deco.SetParent(house, false);
             var branco = Mat("Caixilho", "#F4EEE2");
-            var vidro = Mat("VidroJanela", "#A9C4CC");
+            var vidro = Mat("VidroAceso", "#F6DFA8");
             var fio = Mat("FioVermelho", "#C23A33", painted: false);
             const float z = -D / 2 - 0.04f;
             foreach (float dx in new[] { -1.8f, 1.8f })
@@ -299,7 +284,10 @@ namespace Whiskers.EditorTools
             Part(deco, "Arandela vidro", Mat("VidroLampada", "#F2E3B8"), new Vector3(1.05f, 2.08f, z - 0.17f), new Vector3(0.15f, 0.2f, 0.15f), false);
             var luz = house.Find("Janelas");
             Part(luz, "Brilho", MatUnlit("Glow", "#FFD58A"), new Vector3(1.05f, 2.08f, z - 0.17f), new Vector3(0.16f, 0.21f, 0.16f), false).GetComponent<Renderer>().enabled = false;
+            // a unica luz de verdade acrescentada: a porta dela e o ponto mais quente da rua a noite
+            PointLight(luz, "Luz da porta", "#FFA45A", new Vector3(0.75f, 2.1f, z - 1.05f), 2.6f, 5.5f).enabled = false;
 
+            Doormat(house, 0f);
             // vasos de barro dos dois lados da porta
             foreach (float sx in new[] { -1f, 1f })
             {
@@ -309,20 +297,24 @@ namespace Whiskers.EditorTools
                 planta.transform.SetParent(house, true);
             }
 
-            // muro baixo amarelo no lugar da cerca branca da frente, com portao de ferro aberto pra dentro
+            // muro baixo amarelo na frente da casa, com pilares e portao de ferro aberto pra dentro; dali a cerca do lote segue (IzzyLot)
             float zm = -D / 2 - 1.55f;
-            foreach (Transform c in house.Cast<Transform>().ToList())
-                if (c.name.StartsWith("Cerca") && Mathf.Abs(c.localPosition.z - zm) < 0.05f) Object.DestroyImmediate(c.gameObject);
             var muro = Mat("Wall", "#F4CB45");
             foreach (float sx in new[] { -1f, 1f })
             {
                 float x0 = sx * 0.9f, x1 = sx * (W / 2 + 1.3f);
                 Part(house, "Muro", muro, new Vector3((x0 + x1) / 2f, 0.35f, zm), new Vector3(Mathf.Abs(x1 - x0), 0.7f, 0.22f));
                 Part(house, "Muro topo", Mat("Calcada", "#E3D9C8"), new Vector3((x0 + x1) / 2f, 0.73f, zm), new Vector3(Mathf.Abs(x1 - x0) + 0.06f, 0.06f, 0.3f), false);
+                foreach (float x in new[] { x0, x1 })
+                {
+                    Part(house, "Muro pilar", muro, new Vector3(x, 0.45f, zm), new Vector3(0.32f, 0.9f, 0.32f));
+                    Part(house, "Muro topo", Mat("Calcada", "#E3D9C8"), new Vector3(x, 0.93f, zm), new Vector3(0.42f, 0.07f, 0.42f), false);
+                    Ball(house, "Muro bola", muro, new Vector3(x, 1.04f, zm), 0.2f);
+                }
             }
             var portao = new GameObject("Portao").transform;
             portao.SetParent(house, false);
-            portao.localPosition = new Vector3(0.9f, 0f, zm);
+            portao.localPosition = new Vector3(0.72f, 0f, zm);
             portao.localRotation = Quaternion.Euler(0f, 100f, 0f);   // aberto, encostado no muro por dentro
             for (int i = 0; i < 7; i++)
                 Part(portao, "Grade", ferro, new Vector3(-0.1f - i * 0.12f, 0.45f, 0f), new Vector3(0.03f, 0.9f, 0.03f), false);
@@ -361,7 +353,7 @@ namespace Whiskers.EditorTools
         }
 
         // Estatua do Sr. Theodoro I no meio da fonte: maine coon gordo e peludo, bronze com patina (StatueColors) e coroa de ouro.
-        // Rei.fbx (Art/cat_build.py) posado sentado e assado numa malha fixa (estatua nao anima, sai mais leve);
+        // Rei.fbx (Art/PrototypeV6/cat_v6_build.py) posado sentado e assado numa malha fixa (estatua nao anima, sai mais leve);
         // assentada no pedestal pela propria malha. Placa na frente que a Izzy le (Readable).
         static void KingStatue(Vector3 c, Vector3 face)
         {
@@ -374,11 +366,9 @@ namespace Whiskers.EditorTools
             const float topY = 1.17f;
             Cyl(root, "Pedestal", stone, new Vector3(0f, 0.55f, 0f), new Vector3(1.5f, 0.55f, 1.5f), true);
             Cyl(root, "Pedestal topo", stone, new Vector3(0f, 1.13f, 0f), new Vector3(1.75f, 0.04f, 1.75f));
-            foreach (var g in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
-                if (g != null && g.name == "Fonte coluna" && (g.position - c).sqrMagnitude < 4f) Object.DestroyImmediate(g.gameObject);
 
             var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{CatSetup.Dir}/Rei.fbx");
-            if (model == null) { Debug.LogWarning("[Greybox] sem modelo do Rei (rodar Art/cat_build.py Rei)"); return; }
+            if (model == null) { Debug.LogWarning("[Greybox] sem modelo do Rei (rodar Art/PrototypeV6/cat_v6_build.py Rei)"); return; }
             const float k = 4.2f;   // tamanho: uns 2,5 m de gato
             var rig = (GameObject)PrefabUtility.InstantiatePrefab(model);
             rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
@@ -450,59 +440,37 @@ namespace Whiskers.EditorTools
                        "Dizem que até hoje é ele quem manda na praça.";
         }
 
-        // Praca dos Gatos: casinhas, caminhas, comedouro e bebedouro em volta da fonte, e a placa.
-        static void CatSanctuary(Vector3 c, float s)
-        {
-            var root = new GameObject("Praca dos Gatos").transform;
-            var madeira = Mat("Caixote", "#B88A5C");
-            var feltro = Mat("Feltro", "#C9746A");
-            string[] cores = { "#F2C14E", "#6FB58A", "#E8A0BF" };
-            for (int i = 0; i < 3; i++)
-            {
-                var dir = Quaternion.Euler(0f, 150f + i * 30f, 0f) * Vector3.forward;   // arco do lado sul, longe da rua
-                var casa = new GameObject("Casinha de gato").transform;
-                casa.SetParent(root, false);
-                casa.SetPositionAndRotation(c + dir * 6.2f * s, Quaternion.LookRotation(-dir));
-                Part(casa, "Casinha", Mat($"Casinha{i}", cores[i]), new Vector3(0f, 0.3f, 0f), new Vector3(0.8f, 0.6f, 0.7f));
-                foreach (float sx in new[] { -1f, 1f })
-                {
-                    var t = Part(casa, "Casinha telhado", madeira, new Vector3(sx * 0.22f, 0.72f, 0f), new Vector3(0.55f, 0.07f, 0.8f));
-                    t.transform.localRotation = Quaternion.Euler(0f, 0f, -sx * 35f);
-                }
-                Part(casa, "Porta", Mat("Door", "#6B4A3A"), new Vector3(0f, 0.22f, 0.351f), new Vector3(0.3f, 0.32f, 0.02f), false);
-            }
-            foreach (float a in new[] { 60f, 300f })
-            {
-                var p = c + Quaternion.Euler(0f, a, 0f) * Vector3.forward * 3.2f * s;
-                Part(root, "Caminha", feltro, p + new Vector3(0f, 0.08f, 0f), new Vector3(0.7f, 0.16f, 0.55f)).transform.SetParent(root, true);
-            }
-            var pote = c + Vector3.right * 2.4f * s + Vector3.back * 1.6f * s;
-            Part(root, "Comedouro", Mat("Racao", "#6A9FD4"), pote + new Vector3(0f, 0.06f, 0f), new Vector3(0.32f, 0.12f, 0.32f), false);
-            Cyl(root, "Bebedouro", Mat("Agua", "#8FD0E8"), pote + new Vector3(0.45f, 0.06f, 0f), new Vector3(0.32f, 0.06f, 0.32f));
-            var placa = Sign(root, "Praça dos Gatos");
-            placa.transform.localPosition = c + new Vector3(0f, 1.1f, 15f * s / 2f - 0.2f);
-            placa.transform.localScale = Vector3.one * 0.6f;
-            foreach (float x in new[] { -1.1f, 1.1f })
-                Cyl(root, "Placa poste", Mat("Pole", "#4A4550"), c + new Vector3(x * 0.6f * (0.4f + "Praça dos Gatos".Length * 0.32f) / 2f, 0.4f, 15f * s / 2f - 0.15f), new Vector3(0.07f, 0.4f, 0.07f));
-        }
-
         // Lote da Izzy: quintal cercado a oeste da casa (os 4 gatos moram ali), caixa de correio, placa com o nome,
-        // e os enfeites que aparecem conforme ela devolve gatos aos donos (HomeUpgrades).
+        // e os enfeites que aparecem conforme ela devolve gatos aos tutores (HomeUpgrades).
         static void IzzyLot(Transform house, Material leaf, Material trunk)
         {
             var yard = new GameObject("Quintal da Izzy").transform;
             yard.SetPositionAndRotation(YardCenter(house), house.rotation);   // fora da casa: nao herda a escala dela
             float hw = 3.9f, hd = 3.6f;
-            Fence(yard, new Vector3(-hw, 0f, -hd), new Vector3(-0.9f, 0f, -hd));   // portao aberto no meio da frente
-            Fence(yard, new Vector3(0.9f, 0f, -hd), new Vector3(hw, 0f, -hd));
-            Fence(yard, new Vector3(-hw, 0f, -hd), new Vector3(-hw, 0f, hd));
-            Fence(yard, new Vector3(-hw, 0f, hd), new Vector3(hw, 0f, hd));
+            // um lote so: o muro amarelo da frente continua em cerca branca, da a volta no quintal e fecha na parede da casa.
+            // Quem entra pelo portao chega no jardim e no quintal sem cruzar cerca nenhuma.
+            var lote = new GameObject("Lote da Izzy").transform; lote.SetPositionAndRotation(house.position, house.rotation);
+            {
+                Vector3 P(float x, float z) => new(x, 0f, z);
+                float front = (-D / 2 - 1.55f) * IzzyScale, end = (W / 2 + 1.3f) * IzzyScale, wall = W / 2 * IzzyScale, far = wall + 4.6f + hw, back = 0.4f - IzzySetback * 0.5f + hd;
+                Fence(lote, P(end, front), P(far, front)); Fence(lote, P(far, front), P(far, back)); Fence(lote, P(far, back), P(wall + 0.08f, back));
+                Fence(lote, P(-end, front), P(-end, -0.6f)); Fence(lote, P(-end, -0.6f), P(-wall - 0.08f, -0.6f));
+            }
+            Thing(yard, "Varal", yard.TransformPoint(new Vector3(0.9f, 0f, -2f)), yard.eulerAngles.y, (new Vector3(-1.8f, 1f, 0f), new Vector3(0.2f, 2f, 0.2f)), (new Vector3(1.8f, 1f, 0f), new Vector3(0.2f, 2f, 0.2f)), (new Vector3(-1.25f, 0.15f, 0.95f), new Vector3(0.5f, 0.3f, 0.5f)))
+                .gameObject.AddComponent<Pennant>().Hang();
+            Thing(yard, "Bicicleta", house.position + house.rotation * new Vector3(4f, 0f, (-D / 2 - 1.55f) * IzzyScale - 0.45f), house.eulerAngles.y + 90f, (new Vector3(0f, 0.45f, 0f), new Vector3(0.4f, 0.9f, 1.6f)));
             Part(yard, "Caminha", Mat("Feltro", "#C9746A"), new Vector3(2.2f, 0.08f, 2.4f), new Vector3(0.8f, 0.16f, 0.6f));
             Part(yard, "Pote", Mat("Racao", "#6A9FD4"), new Vector3(2.9f, 0.06f, 1.6f), new Vector3(0.3f, 0.12f, 0.3f), false).AddComponent<BoxCollider>().size = new Vector3(1f, 5f, 1f);   // alto: gato contorna o pote em vez de pisar nele
             var arranhador = Mat("Sisal", "#D9B98C");
-            Cyl(yard, "Arranhador", arranhador, new Vector3(-2.6f, 0.5f, 2.3f), new Vector3(0.22f, 0.5f, 0.22f), true);
-            Part(yard, "Arranhador topo", Mat("Feltro", "#C9746A"), new Vector3(-2.6f, 1.05f, 2.3f), new Vector3(0.6f, 0.08f, 0.6f));
+            Cyl(yard, "Arranhador", arranhador, new Vector3(-3.3f, 0.5f, 1.3f), new Vector3(0.22f, 0.5f, 0.22f), true);
+            Part(yard, "Arranhador topo", Mat("Feltro", "#C9746A"), new Vector3(-3.3f, 1.05f, 1.3f), new Vector3(0.6f, 0.08f, 0.6f));
             Tree(yard.TransformPoint(new Vector3(-2.4f, 0f, -0.2f)), trunk, leaf, "Arvore_Florida", Mat("LeafFlor", "#F0AFC6")).transform.SetParent(yard, true);
+            // canteiros dos gatos da casa, no fundo do quintal
+            foreach (var (x, id) in new[] { (-1.2f, "casa_sul"), (0.87f, "casa_norte") })
+            {
+                var bed = Child(yard, "Canteiro dos gatos"); bed.localPosition = new Vector3(x, 0f, 2.95f); bed.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                CatBed(bed, id, "casa");
+            }
             izzyYard = new Bounds(yard.position + new Vector3(0.6f, 0f, 0f), new Vector3(2 * hw - 1.6f, 1f, 2 * hd - 1.4f));
 
             // caminho comprido ate a calcada; caixa de correio la na beira da rua
@@ -516,7 +484,8 @@ namespace Whiskers.EditorTools
             var stages = new List<GameObject>();
             var jardim = new GameObject("Evolucao 1 - Jardim").transform;
             jardim.SetParent(house, false);
-            for (int i = 0; i < 6; i++) FlowerPatchLocal(jardim, new Vector3(-2.6f + i * 1.05f, 0f, -D / 2 - 0.35f), i);
+            // atras do muro, tres de cada lado: em linha na parede, dois nasciam em cima do capacho e tapavam a porta
+            for (int i = 0; i < 6; i++) FlowerPatchLocal(jardim, new Vector3((i < 3 ? -1f : 1f) * (1.65f + i % 3 * 0.95f), 0f, -D / 2 - 1.17f), i);
             stages.Add(jardim.gameObject);
             var luzes = new GameObject("Evolucao 2 - Luzinhas").transform;
             luzes.SetParent(house, false);
@@ -528,12 +497,15 @@ namespace Whiskers.EditorTools
             varanda.SetParent(house, false);
             var madeira = Mat("Cerca", "#F3EBDD");
             Part(varanda, "Deck", Mat("FloorWood", "#C99B6D"), new Vector3(0f, 0.08f, -D / 2 - 0.7f), new Vector3(W, 0.16f, 1.2f));
+            Doormat(varanda, 0.16f);   // o deck cobre o do chao
             Part(varanda, "Banco", Mat("Banco", "#A9714B"), new Vector3(2.1f, 0.3f, -D / 2 - 0.45f), new Vector3(1.3f, 0.1f, 0.4f), false);
             var toldo = Part(varanda, "Toldo", madeira, new Vector3(0f, 2.5f, -D / 2 - 0.45f), new Vector3(1.9f, 0.1f, 0.85f), false);   // so em cima da porta: a placa fica a vista
             stages.Add(varanda.gameObject);
             house.gameObject.AddComponent<Whiskers.HomeUpgrades>().stages = stages.ToArray();
             var it = house.GetComponent<Whiskers.Interior>();   // presos na parede da frente: somem com ela
-            it.offInside = it.offInside.Concat(new[] { toldo.gameObject }).Concat(luzes.Cast<Transform>().Select(l => l.gameObject)).ToArray();
+            // chamine da casa dela: fumaca o dia todo, mais cheia de noite (some junto com o telhado)
+            it.offInside = it.offInside.Append(Smoke(house, new Vector3(1.5f, Ridge + 0.62f, 4.1f), 0.3f, 0.34f, 0.45f)).Concat(new[] { toldo.gameObject }).Concat(luzes.Cast<Transform>().Select(l => l.gameObject))
+                .Concat(house.GetComponentsInChildren<Light>(true).Where(l => l.name == "Luz da porta").Select(l => l.gameObject)).ToArray();   // sem sombra, ela atravessaria a parede
         }
 
         static void FlowerPatchLocal(Transform root, Vector3 at, int i)
@@ -617,7 +589,7 @@ namespace Whiskers.EditorTools
                 if (root.name != "Mapa" && !root.name.StartsWith("Regiao")) continue;
                 foreach (var r in root.GetComponentsInChildren<Renderer>(true))
                 {
-                    if (r.GetComponent<TextMesh>() != null || r.name is "Ground" or "Grama" or "Limite" or "Arvore" or "Arbusto" or "Flor" or "Mar" or "Areia" or "Folhas caidas" or "Folhas caindo" or "Palmeira" || r.name.StartsWith("Via")) continue;
+                    if (r.GetComponent<TextMesh>() != null || r.name is "Ground" or "Cerca" or "Letras" or "Grama" or "Limite" or "Arvore" or "Arbusto" or "Flor" or "Mar" or "Areia" or "Folhas caidas" or "Folhas caindo" or "Palmeira" || r.name.StartsWith("Via")) continue;
                     var b = r.bounds;
                     if (b.min.y > 0.3f || b.max.y < -0.1f) continue;
                     ex.Add(new Vector4(b.min.x - 0.15f, b.min.z - 0.15f, b.max.x + 0.15f, b.max.z + 0.15f));
@@ -648,6 +620,20 @@ namespace Whiskers.EditorTools
             g.sandPath = sandLines.Select(p => new Vector2(p.x, p.z)).ToArray();
             g.sandHalf = 0.9f;
             g.shade = treeShade.ToArray();
+            Cover(new Rect(-26f, -50f, 52f, 102f), (x, z) =>
+            {
+                if (!InIsland(new Vector3(x, 0f, z), 6.5f)) return -1f;
+                float d = 9f;
+                foreach (var e in ex) { d = Mathf.Min(d, RectDist(e, x, z)); if (d <= 0f) return -1f; }
+                foreach (var p in g.sandPath) { float s = Vector2.Distance(p, new Vector2(x, z)) - g.sandHalf; if (s < 0f) return -1f; d = Mathf.Min(d, s); }
+                return d;
+            }, false);
+
+            Pollen(izzy);
+            // bruma rente a agua, em volta da ilha: de manha cedo e de noite
+            var sea = new List<Vector3>();
+            for (int i = 0; i < islandRim.Length; i++) sea.Add(Toward(islandRim[i], 3f + 3f * (i * 7 % 5)) + Vector3.up * (0.75f + 0.22f * (i % 4)));
+            Mist(new GameObject("Ar do mar").transform, "BrumaMar", sea, "#E4E8F2", (0.16f, 0f, 0.2f), new Vector2(7f, 12f), 46f);
         }
 
         // Static batching: a Unity junta paredes, moveis e arvores em poucos lotes de desenho.
@@ -659,7 +645,7 @@ namespace Whiskers.EditorTools
             {
                 var mf = r.GetComponent<MeshFilter>();
                 bool meshLod = mf != null && mf.sharedMesh != null && mf.sharedMesh.lodCount > 1;   // lote estatico prenderia no LOD 0
-                bool moves = r.GetComponentInParent<Drift>() != null || r.name is "Mouse" or "Tampa" || r.transform.parent != null && r.transform.parent.name == "Tampa" || r.name.StartsWith("Espuma");   // barco, boia, feixe do farol; em casa, o que mexe com o uso
+                bool moves = r.GetComponentInParent<Drift>() != null || r.GetComponentInParent<Ferry>() != null || r.GetComponentInParent<Pennant>() != null || r.GetComponentInParent<Vessel>() != null || r.GetComponentInParent<FishingRod>() != null || r.GetComponentInParent<Gull>() != null || r.GetComponentInParent<Dolphin>() != null || r.GetComponentsInParent<Transform>(true).Any(x => x.name == "Peixe da gaivota") || r.name == "Mar" || r.name is "Mouse" or "Tampa" || r.transform.parent != null && r.transform.parent.name == "Tampa" || r.name.StartsWith("Espuma");   // barco, boia, feixe do farol; em casa, o que mexe com o uso
                 if (!swaps.Contains(r) && r.GetComponent<TextMesh>() == null && !meshLod && !moves)
                     GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
                 // miudeza (flor, pedrinha, prego, placa pequena) nao lanca sombra: some da passada de sombra, ninguem nota
@@ -674,27 +660,28 @@ namespace Whiskers.EditorTools
         {
             var root = new GameObject(name).transform;
             root.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
-            var telhado = Part(root, "Telhado", roof, new Vector3(0f, H + 0.25f, 0f), new Vector3(W + 0.4f, 0.5f, D + 0.4f));
+            root.gameObject.AddComponent<HouseShell>().shell = new Bounds(new Vector3(0f, (H + 1f) / 2f, 0f), new Vector3(W + 0.3f, H + 1f, D + 0.3f));
+            bool izzy = label == "Casa da Izzy";   // a dela tem casca propria (IzzyHome, IzzyFacade); as outras ganham o acabamento do Finish
+            var pedra = Mat("Embasamento", "#C2B19B");
+            var telhado = izzy ? Part(root, "Telhado", roof, new Vector3(0f, H + 0.25f, 0f), new Vector3(W + 0.4f, 0.5f, D + 0.4f)) : null;
 
             var offInside = new List<GameObject>();
             var doorDecor = new List<GameObject>();
-            var janelas = new GameObject("Janelas").transform;
-            janelas.SetParent(root, false);
-            janelas.gameObject.AddComponent<NightLight>();
-            var glow = MatUnlit("Glow", "#FFD58A");
-            foreach (float dx in new[] { -1.8f, 1.8f })
-                Part(janelas, "Brilho", glow, new Vector3(dx, 1.7f, -D / 2 - 0.03f), new Vector3(1f, 0.8f, 0.05f), false).GetComponent<Renderer>().enabled = false;
-            doorDecor.Add(janelas.gameObject);
-            if (awningHex != null)
-                Part(root, "Toldo", Mat("Toldo" + awningHex.TrimStart('#'), awningHex), new Vector3(0f, 2.55f, -D / 2 - 0.45f), new Vector3(2.4f, 0.1f, 0.9f), false);
-            if (kind != Kind.Casa && label != null) offInside.Add(Sign(root, label));
+            if (izzy)
+            {
+                var janelas = new GameObject("Janelas").transform;
+                janelas.SetParent(root, false);
+                janelas.gameObject.AddComponent<NightLight>();
+                foreach (float dx in new[] { -1.8f, 1.8f })
+                    Part(janelas, "Brilho", MatUnlit("Glow", "#FFD58A"), new Vector3(dx, 1.7f, -D / 2 - 0.03f), new Vector3(1f, 0.8f, 0.05f), false).GetComponent<Renderer>().enabled = false;
+                doorDecor.Add(janelas.gameObject);
+            }
+            if (kind != Kind.Casa && label != null) offInside.Add(Sign(root, label, awningHex, name == "Padaria" ? 0.47f : 0.52f));
             if (kind != Kind.Casa)
             {
                 // calcadinha da loja ate a calcada da rua, caixotes e um vaso na fachada
-                var apron = Flat("Calcada", Mat("Calcada", "#E3D9C8"), Vector3.zero, new Vector3(W + 0.6f, 0.12f, 1.4f));
-                apron.transform.SetParent(root, false);
-                apron.AddComponent<BoxCollider>();
-                apron.transform.localPosition = new Vector3(0f, 0.06f, -D / 2 - 0.7f);
+                // (material proprio: o da rua vira areia conforme a UV, e a calcada da loja saia metade praia)
+                Part(root, "Calcada", Mat("CalcadaLoja", "#E3D9C8"), new Vector3(0f, 0f, -D / 2 - 0.7f), new Vector3(W + 0.6f, 0.24f, 1.4f));
                 var crate = Mat("Caixote", "#B88A5C");
                 Part(root, "Caixote", crate, new Vector3(2.25f, 0.4f, -D / 2 - 0.4f), new Vector3(0.55f, 0.55f, 0.55f));
                 if (name.Length % 2 == 0) Part(root, "Caixote", crate, new Vector3(2.3f, 0.9f, -D / 2 - 0.4f), new Vector3(0.42f, 0.42f, 0.42f), false);
@@ -706,8 +693,7 @@ namespace Whiskers.EditorTools
             if (kind == Kind.Casa)
             {
                 Flowerbeds(root);
-                foreach (float sx in new[] { -1f, 1f })
-                    Fence(root, new Vector3(sx * 0.9f, 0f, -D / 2 - 1.55f), new Vector3(sx * (W / 2 + 1.3f), 0f, -D / 2 - 1.55f));
+                if (!izzy) Lot(root);   // o dela tem muro e quintal: IzzyFacade e IzzyLot
                 foreach (float sx in new[] { -1f, 1f })
                 {
                     Tree(root.TransformPoint(new Vector3(sx * (W / 2 + 0.7f), 0f, -D / 2 + 0.6f)), null, null, "Arbusto",
@@ -718,7 +704,10 @@ namespace Whiskers.EditorTools
             if (!enterable)
             {
                 Part(root, "Corpo", wall, new Vector3(0f, H / 2, 0f), new Vector3(W, H, D));
-                Part(root, "Porta", Mat("Door", "#6B4A3A"), new Vector3(0f, 1f, -D / 2 - 0.05f), new Vector3(1.2f, 2f, 0.1f));
+                Part(root, "Embasamento", pedra, new Vector3(0f, 0.15f, 0f), new Vector3(W + 0.08f, 0.3f, D + 0.08f), false);
+                var shell = new List<GameObject>();
+                shell.AddRange(Finish(root, name, kind, wall, roof, label, awningHex, false, shell));
+                Merge(root, shell, false);
                 return root;
             }
 
@@ -740,15 +729,19 @@ namespace Whiskers.EditorTools
             foreach (var g in walls.Concat(front))
                 if (g.name != "Frente_Topo")
                 {
-                    var rp = Part(root, "Rodape", wall, g.transform.localPosition, g.transform.localScale + new Vector3(0.02f, 0f, 0.02f), false);
-                    rp.transform.localPosition = new Vector3(rp.transform.localPosition.x, 0.15f, rp.transform.localPosition.z);
-                    rp.transform.localScale = new Vector3(rp.transform.localScale.x, 0.3f, rp.transform.localScale.z);
+                    var c = g.transform.localPosition; var s = g.transform.localScale;
+                    Part(root, "Rodape", izzy ? wall : pedra, new Vector3(c.x, 0.15f, c.z), new Vector3(s.x + (izzy ? 0.02f : 0.07f), 0.3f, s.z + (izzy ? 0.02f : 0.07f)), false);
                 }
+
+            var extra = new List<GameObject>();
+            var tops = izzy ? new List<GameObject> { telhado } : Finish(root, name, kind, wall, roof, label, awningHex, true, extra);
+
+            if (!izzy) { extra = Merge(root, extra, true); tops = Merge(root, tops, false); }
 
             var it = root.gameObject.AddComponent<Interior>();
             it.displayName = label;
-            it.roof = new[] { telhado.GetComponent<Renderer>() };
-            it.walls = walls.Concat(front).Select(g => g.GetComponent<Renderer>()).ToArray();
+            it.roof = tops.Select(g => g.GetComponent<Renderer>()).ToArray();
+            it.walls = walls.Concat(front).Concat(extra).Select(g => g.GetComponent<Renderer>()).ToArray();
             it.doorDecor = doorDecor.ToArray();
             it.offInside = offInside.ToArray();
             it.area = new Bounds(new Vector3(0f, H / 2, 0f), new Vector3(W - 2 * T, H, D - 2 * T));
@@ -762,7 +755,7 @@ namespace Whiskers.EditorTools
             if (kind == Kind.Loja)
             {
                 foreach (float x in new[] { -1.4f, 1.4f })
-                    PointLight(root, "Luz da loja", "#EEF3FF", new Vector3(x, 2.6f, 0.3f), 3.2f, 5.5f);
+                    PointLight(root, "Luz da loja", "#FFF1DC", new Vector3(x, 2.6f, 0.3f), 1.9f, 5.5f);   // 3,2 estourava a parede clara do veterinario
                 return;
             }
             PointLight(root, "Luz ambiente", "#FFC27A", new Vector3(0f, 2.5f, 0.3f), kind == Kind.Cafe ? 1.4f : 1f, 5f);
@@ -790,58 +783,65 @@ namespace Whiskers.EditorTools
             PointLight(p, "Luz do abajur", "#FFB566", at + new Vector3(0f, height + 0.05f, 0f), 1.5f, 3f);
         }
 
-        static GameObject Sign(Transform root, string text)
+        static GameObject Sign(Transform root, string text, string hex = "#A9714B", float up = 0.5f)
         {
             var g = new GameObject("Placa").transform;
             g.SetParent(root, false);
-            g.localPosition = new Vector3(0f, H + 0.95f, -D / 2 + 0.3f);
-            g.localRotation = Quaternion.Euler(25f, 0f, 0f);   // na fachada (virada pra camera), deitada um pouco pra tras
-            var board = Part(g, "Fundo", Mat("Placa", "#FBF3E6"), Vector3.zero, new Vector3(text.Length * 0.32f + 0.6f, 0.75f, 0.06f), false);
+            g.localPosition = new Vector3(0f, H + up, -D / 2 - 0.13f);
+            g.localRotation = Quaternion.Euler(9f, 0f, 0f);   // presa na fachada, deitada um dedo pra tras: a camera olha de cima
+            Part(g, "Moldura", Mat("Toldo" + hex.TrimStart('#'), hex), new Vector3(0f, 0f, 0.03f), new Vector3(text.Length * 0.32f + 0.76f, 0.8f, 0.05f), false).GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            var board = Part(g, "Fundo", Mat("Placa", "#FBF3E6"), Vector3.zero, new Vector3(text.Length * 0.32f + 0.6f, 0.64f, 0.06f), false);
             board.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             var t = new GameObject("Texto").AddComponent<TextMesh>();
             t.transform.SetParent(g, false);
             t.transform.localPosition = new Vector3(0f, 0f, -0.05f);
             t.text = text.ToUpperInvariant();
-            t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            t.GetComponent<MeshRenderer>().sharedMaterial = t.font.material;
+            t.font = AssetDatabase.LoadAssetAtPath<Font>("Assets/UI/Fonts/Fredoka.ttf");   // a mesma letra da interface
+            t.GetComponent<MeshRenderer>().sharedMaterial = SignText(t.font);
             t.fontSize = 64;
-            t.characterSize = 0.07f;
+            t.characterSize = 0.062f;
+            t.fontStyle = FontStyle.Bold;
             t.anchor = TextAnchor.MiddleCenter;
             t.alignment = TextAlignment.Center;
             t.color = HexColor("#4A3530");
             return g.gameObject;
         }
 
+        static Material SignText(Font font)
+        {
+            string path = $"{MatDir}/Letreiro.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) AssetDatabase.CreateAsset(m = new Material(Shader.Find("Whiskers/Sign")), path);
+            m.mainTexture = font.material.mainTexture; EditorUtility.SetDirty(m);
+            return m;
+        }
+
         static void Flowerbeds(Transform root)
         {
             var bed = Mat("Canteiro", "#7DB36B");
-            string[] flowers = { "#F2A5C0", "#F7D26B", "#FFFFFF" };
             foreach (float sx in new[] { -1f, 1f })
             {
                 var c = new Vector3(sx * 1.75f, 0f, -D / 2 - 0.4f);
                 Part(root, "Canteiro", bed, c + new Vector3(0f, 0.15f, 0f), new Vector3(1.1f, 0.3f, 0.45f));
-                for (int k = 0; k < 3; k++)
-                    Part(root, "Flor", Mat($"Flor{k}", flowers[k]), c + new Vector3(-0.35f + k * 0.35f, 0.36f, 0f), Vector3.one * 0.14f, false);
+                Flowers(root, c + Vector3.up * 0.3f, new Vector2(0.5f, 0.16f), 8, (int)(sx * 3f) + 40, sx < 0f ? 0 : 1, 2 % FlowerKinds.Length, 0.2f);
             }
         }
 
         // Praca redonda: piso de pedra, fonte no meio, canteiros, bancos virados pra fonte, postes e arvores em volta.
-        static void Praca(Vector3 c, Material leaf, Material trunk, float s = 1f)
+        static Transform[] Praca(Vector3 c, Material leaf, Material trunk, float s = 1f)
         {
             var root = new GameObject("Praca").transform;
-            var stone = Mat("PedraFonte", "#B8B2AA");   // nao o piso: com a mesma textura a fonte sumia no chao
             Cyl(root, "Piso", Mat("Caminho", "#D9C6A5"), c + new Vector3(0f, 0.03f, 0f), new Vector3(15f * s, 0.03f, 15f * s), true);
-            Cyl(root, "Fonte base", stone, c + new Vector3(0f, 0.25f, 0f), new Vector3(3.2f, 0.25f, 3.2f), true);
-            Cyl(root, "Fonte agua", Mat("Agua", "#8FD0E8"), c + new Vector3(0f, 0.46f, 0f), new Vector3(2.8f, 0.03f, 2.8f));
-            Cyl(root, "Fonte coluna", stone, c + new Vector3(0f, 0.9f, 0f), new Vector3(0.4f, 0.6f, 0.4f));
+            var sips = Fountain(root, c);
             var bench = Mat("Banco", "#A9714B");
             var bed = Mat("Canteiro", "#7DB36B");
             for (int i = 0; i < 8; i++)
             {
-                var dir = Quaternion.Euler(0f, 22.5f + i * 45f, 0f) * Vector3.forward;
+                var dir = Quaternion.Euler(0f, i == 0 ? 150f : 22.5f + i * 45f, 0f) * Vector3.forward;   // o norte fica livre: e a passagem dos abrigos
                 var spot = new GameObject(i % 2 == 0 ? "Banco" : "Canteiro").transform;
                 spot.SetParent(root, false);
                 spot.SetPositionAndRotation(c + dir * (i % 2 == 0 ? 5.6f : 3.6f) * Mathf.Max(s, 0.8f), Quaternion.LookRotation(-dir));
+                if (i is 1 or 7) { CatBed(spot, i == 1 ? "praca_leste" : "praca_norte", "praça"); continue; }   // duas das quatro floreiras sao dos gatos: a Izzy planta
                 if (i % 2 == 0)
                 {
                     Part(spot, "Banco", bench, new Vector3(0f, 0.25f, 0f), new Vector3(1.6f, 0.12f, 0.5f));
@@ -864,6 +864,7 @@ namespace Whiskers.EditorTools
             }
             foreach (var g in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
                 if (g.name.StartsWith("Poste_100")) g.transform.SetParent(root, true);
+            return sips;
         }
 
         static void StreetLight(Vector3 pos, int i)
@@ -948,6 +949,7 @@ namespace Whiskers.EditorTools
             g.transform.SetParent(root, false);
             g.transform.localPosition = local;
             g.transform.localScale = size;
+            Soften(g, size);
             if (!collider) Object.DestroyImmediate(g.GetComponent<Collider>());
             return g;
         }
@@ -993,61 +995,6 @@ namespace Whiskers.EditorTools
 
         // Balcao que tambem atende gato no colo.
         static void Care(Shop shop, CareMenu.Place at) { shop.offersCare = true; shop.careAt = at; }
-
-        static void FurnishMercado(Transform p)
-        {
-            Shelf(p, new Vector3(-1.2f, 0f, 2.0f), 2.6f, 1.5f);
-            Shelf(p, new Vector3(1.6f, 0f, 2.0f), 1.8f, 1.5f);
-            Shelf(p, new Vector3(-1.75f, 0f, 0.3f), 1.5f, 1.0f);
-            Sell(Part(p, "Balcao do caixa", Mat("Counter", "#8C5A3C"), new Vector3(1.85f, 0.5f, -0.9f), new Vector3(1.3f, 1f, 0.7f)), "Mercado", "racao");
-            Part(p, "Caixa registradora", Mat("Register", "#5B5F6B"), new Vector3(1.85f, 1.12f, -0.9f), new Vector3(0.45f, 0.25f, 0.35f), false);
-            Part(p, "Cesto de frutas", Mat("Produto0", ProductHex[0]), new Vector3(1.6f, 0.35f, 0.6f), new Vector3(0.9f, 0.7f, 0.9f));
-        }
-
-        static void FurnishPetShop(Transform p)
-        {
-            var sack = Mat("Racao", "#D9B26F");
-            for (int k = 0; k < 3; k++)
-                Part(p, "Saco de racao", sack, new Vector3(-2.2f + k * 0.55f, 0.4f, 2.0f), new Vector3(0.45f, 0.8f, 0.35f));
-            Shelf(p, new Vector3(0.2f, 0f, 2.0f), 1.4f, 1.3f);
-            var sisal = Mat("Sisal", "#C8A27A"); var felt = Mat("Feltro", "#B9A3D6");
-            Part(p, "Arranhador base", felt, new Vector3(1.9f, 0.08f, 1.6f), new Vector3(0.9f, 0.16f, 0.9f));
-            Part(p, "Arranhador poste", sisal, new Vector3(1.9f, 0.8f, 1.6f), new Vector3(0.2f, 1.4f, 0.2f));
-            Part(p, "Arranhador plataforma", felt, new Vector3(1.9f, 1.55f, 1.6f), new Vector3(0.7f, 0.12f, 0.7f), false);
-            Care(Sell(Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.6f), new Vector3(1.3f, 1f, 0.8f)), "Pet Shop", "caixa", "racao", "sache", "bolinha", "ratinho", "varinha"), CareMenu.Place.PetShop);
-            Part(p, "Aquario", Mat("Aquario", "#8FD0E8"), new Vector3(-1.85f, 1.25f, -0.6f), new Vector3(0.9f, 0.5f, 0.45f), false);
-            Part(p, "Potes", Mat("Produto3", ProductHex[3]), new Vector3(1.7f, 0.08f, -0.4f), new Vector3(0.6f, 0.16f, 0.3f), false);
-        }
-
-        static void FurnishVet(Transform p)
-        {
-            var white = Mat("Armario", "#E8EEF0");
-            Part(p, "Mesa de exame", Mat("MesaExame", "#BFD3E0"), new Vector3(1.2f, 0.45f, 0.9f), new Vector3(1.4f, 0.9f, 0.7f));
-            Part(p, "Armario", white, new Vector3(-1.4f, 0.9f, 2.05f), new Vector3(2.2f, 1.8f, 0.45f));
-            Care(Sell(Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(-1.85f, 0.5f, -0.9f), new Vector3(1.3f, 1f, 0.7f)), "Veterinário", "curativo"), CareMenu.Place.Veterinario);
-            Part(p, "Computador", Mat("Register", "#5B5F6B"), new Vector3(-1.85f, 1.2f, -0.8f), new Vector3(0.5f, 0.4f, 0.1f), false);
-            var chair = Mat("CadeiraVet", "#6FA8C9");
-            for (int k = 0; k < 3; k++)
-                Part(p, "Cadeira de espera", chair, new Vector3(2.4f, 0.25f, -1.7f + k * 0.6f), new Vector3(0.5f, 0.5f, 0.5f));
-            Part(p, "Caixa de transporte", Mat("Transporte", "#E3B5C4"), new Vector3(1.2f, 1.05f, 0.9f), new Vector3(0.5f, 0.3f, 0.35f), false);
-        }
-
-        static void FurnishCafe(Transform p)
-        {
-            Part(p, "Balcao", Mat("Counter", "#8C5A3C"), new Vector3(0.3f, 0.5f, 1.95f), new Vector3(3.6f, 1f, 0.6f));
-            Part(p, "Vitrine de doces", Mat("Vitrine", "#F3E3C3"), new Vector3(1.2f, 1.2f, 1.95f), new Vector3(1.2f, 0.4f, 0.5f), false);
-            Part(p, "Cafeteira", Mat("Register", "#5B5F6B"), new Vector3(-0.8f, 1.2f, 2.0f), new Vector3(0.4f, 0.4f, 0.35f), false);
-            var table = Mat("MesaCafe", "#A9714B"); var chair = Mat("CadeiraCafe", "#C9746A");
-            foreach (var c in new[] { new Vector3(-1.8f, 0f, 0.2f), new Vector3(1.8f, 0f, 0.2f), new Vector3(-1.9f, 0f, -1.5f), new Vector3(1.9f, 0f, -1.5f) })
-            {
-                Cyl(p, "Mesa", table, c + new Vector3(0f, 0.36f, 0f), new Vector3(0.75f, 0.36f, 0.75f), true);
-                foreach (float sx in new[] { -0.6f, 0.6f })
-                    Part(p, "Cadeira", chair, c + new Vector3(sx, 0.22f, 0f), new Vector3(0.38f, 0.44f, 0.38f));
-            }
-            Lamp(p, new Vector3(-1.8f, 0.72f, 0.2f), 0.3f);
-            Lamp(p, new Vector3(1.8f, 0.72f, 0.2f), 0.3f);
-            Lamp(p, new Vector3(-2.5f, 0.06f, 1.95f), 1.3f);
-        }
 
         static void FurnishHome(Transform p)
         {

@@ -74,6 +74,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _PieceMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _SandMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -106,6 +110,7 @@ Material:
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
     - _Cull: 0
+    - _Cut: 0
     - _Cutoff: 0.45
     - _DetailAlbedoMapScale: 1
     - _DetailNormalMapScale: 1
@@ -123,6 +128,7 @@ Material:
     - _GlossyReflections: 0
     - _Hair: 0
     - _HairSpecCut: 0.88
+    - _JointShade: 0
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _OutlineTangent: 0
@@ -130,6 +136,9 @@ Material:
     - _PaintScale: 0.8
     - _PaintStrength: 0.1
     - _Parallax: 0.005
+    - _PieceSize: 2.6
+    - _PieceTone: 0.16
+    - _Preso: 0
     - _QueueOffset: 0
     - _RampSmooth: 0.06
     - _RampThreshold: 0.5
@@ -137,6 +146,9 @@ Material:
     - _RimStrength: 0.25
     - _SandBlend: 0
     - _SandScale: 0.5
+    - _See: 0
+    - _Sheen: 0
+    - _SheenCut: 0.93
     - _Smoothness: 0.15
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
@@ -158,6 +170,7 @@ Material:
     - _HairSpecColor: {r: 1, g: 0.86, b: 0.72, a: 1}
     - _OutlineColor: {r: 0.17999998, g: 0.10999996, b: 0.09999997, a: 1}
     - _PaintTint: {r: 1, g: 0.94, b: 0.86, a: 1}
+    - _PieceCell: {r: 1, g: 1, b: 0, a: 0}
     - _SandColor: {r: 0.92, g: 0.85, b: 0.69, a: 1}
     - _ShadowColor: {r: 0.72, g: 0.62, b: 0.78, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}

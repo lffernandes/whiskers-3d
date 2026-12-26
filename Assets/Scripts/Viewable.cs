@@ -36,7 +36,7 @@ namespace Whiskers
             {
                 if (CatPartner.InCarrier != null && CatPartner.InCarrier.gameObject == gameObject) return false;
                 var c = Cat;
-                return c == null || c.CurrentState is StreetCat.State.Idle or StreetCat.State.Alert;
+                return c == null || c.CurrentState is StreetCat.State.Idle or StreetCat.State.Alert or StreetCat.State.Sheltered;
             }
         }
 

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Whiskers
 {
-    // Ponto de uso da casa e da praca (cama, notebook, bau, canto dos gatos, tintas): chega perto, aparece a dica, E usa.
+    // Ponto de uso da casa e da praca (cama, notebook, bau, canto dos gatos, barco): chega perto, aparece a dica, E usa.
     // So um por vez: o mais perto, no mesmo andar. Gato solto ao lado ganha do movel (a roda dele usa o mesmo E).
     [DefaultExecutionOrder(-5)]
     public abstract class Spot : MonoBehaviour
@@ -35,6 +35,10 @@ namespace Whiskers
             d.y = 0f;
             return d.magnitude <= radius ? d.magnitude : float.PositiveInfinity;
         }
+
+        /// <summary>Ganha do gato solto quando ela esta mais perto deste ponto que dele.</summary>
+        protected virtual bool BeforeCats => false;
+        public static bool Beats(Vector3 from, float cat) { foreach (var s in all) if (s.BeforeCats && Reach(from, s.transform.position, s.radius) < cat && s.Offer != null) return true; return false; }
 
         bool Mine
         {

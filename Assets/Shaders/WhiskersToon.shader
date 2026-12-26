@@ -26,7 +26,10 @@ Shader "Whiskers/Toon"
         _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
         [Toggle(_ALPHATEST_ON)] _AlphaClip ("Recortar pelo alfa (raminhos de folha)", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Lados", Float) = 2
-        _Fade ("Sumir (interiores)", Range(0, 1)) = 0
+        _Fade ("Sombra sumindo (interiores)", Range(0, 1)) = 0
+        _See ("Ver atraves (arvores)", Range(0, 1)) = 0
+        [HideInInspector] _SrcBlend ("", Float) = 1
+        [HideInInspector] _DstBlend ("", Float) = 0
         [Header(Detalhe no mundo (ambiente))]
         [Toggle(_WORLD_DETAIL)] _WorldDetail ("Textura pelo mundo", Float) = 0
         [NoScaleOffset] _DetailMap ("Detalhe (0.5 = neutro)", 2D) = "grey" {}
@@ -35,7 +38,16 @@ Shader "Whiskers/Toon"
         _DetailStrength ("Forca na cor", Range(0, 1)) = 1
         _DetailNormalScale ("Forca do relevo", Range(0, 2)) = 1
         _DetailSwap ("Girar no chao", Float) = 0
-        _DetailParallax ("Profundidade no chao (m)", Range(0, 0.08)) = 0
+        [ToggleUI] _JointShade ("Junta na penumbra (altura no alfa)", Float) = 0
+        [Header(Variacao por peca)]
+        [NoScaleOffset] _PieceMap ("Pecas (Art/pecas.py)", 2D) = "grey" {}
+        _PieceTone ("Variacao de tom", Range(0, 0.4)) = 0
+        _PieceCell ("Sorteio novo a cada repeticao (x, y)", Vector) = (1, 1, 0, 0)
+        _PieceSize ("Sem mapa: tamanho da variacao (m)", Float) = 0
+        [Header(Brilho fosco)]
+        _Sheen ("Brilho", Range(0, 0.6)) = 0
+        _SheenCut ("Corte do brilho", Range(0.7, 0.995)) = 0.93
+        [ToggleUI] _Preso ("Pintura presa a peca (o que se move)", Float) = 0
         [Header(Cabelo (mascara na cor por vertice R))]
         [Toggle(_HAIR)] _Hair ("Brilho de cabelo", Float) = 0
         _HairSpecColor ("Cor do brilho", Color) = (1, 0.86, 0.72, 1)
@@ -49,9 +61,6 @@ Shader "Whiskers/Toon"
         _SandColor ("Cor da areia", Color) = (0.92, 0.85, 0.69, 1)
         _SandScale ("Areia: repeticoes por metro", Float) = 0.5
         _WcAmount ("Aquarela (cenario 1, personagem pouco)", Range(0, 1)) = 1
-        [HideInInspector] _SrcBlend ("", Float) = 1
-        [HideInInspector] _DstBlend ("", Float) = 0
-        [HideInInspector] _ZWrite ("", Float) = 1
     }
 
     SubShader
@@ -63,7 +72,6 @@ Shader "Whiskers/Toon"
             Name "ToonForward"
             Tags { "LightMode" = "UniversalForward" }
             Blend [_SrcBlend] [_DstBlend]
-            ZWrite [_ZWrite]
             Cull [_Cull]
 
             HLSLPROGRAM
@@ -90,49 +98,61 @@ Shader "Whiskers/Toon"
 
             TEXTURE2D(_DetailMap); SAMPLER(sampler_DetailMap);
             TEXTURE2D(_DetailNormal);
+            TEXTURE2D(_PieceMap);
+            half _Relevo, _Pecas, _BrilhoFosco;   // globais (Look): forca de cada efeito, 0 desliga
+            float _PecasSemente;
             TEXTURE2D(_SandMap); SAMPLER(sampler_SandMap);
 
             // Textura de ambiente pelo mundo (telha, tabua, paralelepipedo...): escala real em qualquer caixa,
             // sem UV. Barato: so a projecao da face dominante (2 leituras), nao as 3 de um triplanar completo.
-            void WorldDetail(float3 posWS, inout half3 albedo, inout half3 N)
+            // Caixas, telhados e empenas trazem a propria medida (duv.z = 1): a textura acompanha a peca girada ou inclinada, sem esticar.
+            void WorldDetail(float3 posWS, float3 duv, half3 T, half3 B, inout half3 albedo, inout half3 N, out half gloss)
             {
                 half3 a = abs(N);
                 float2 uv;
                 half3 tn;
-                half depthShade = 1.0h;
-                if (a.y >= a.x && a.y >= a.z)
+                half k = _DetailNormalScale * _Relevo;
+                if (duv.z > 0.5)
                 {
-                    uv = _DetailSwap > 0.5h ? posWS.zx : posWS.xz;
-                    uv *= _DetailScale;
-                    if (_DetailParallax > 0.0001h)
-                    {
-                        // nivel: pedra/tabua alta "sobe", junta afunda (altura no alfa do detalhe, 2 passos)
-                        float3 V = GetWorldSpaceNormalizeViewDir(posWS);
-                        float2 dir = (_DetailSwap > 0.5h ? V.zx : V.xz) / (V.y + 0.42) * _DetailParallax * _DetailScale;
-                        half h = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).a;
-                        uv += dir * (h - 0.5h) * 0.5;
-                        h = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).a;
-                        uv += dir * (h - 0.5h) * 0.5;
-                        h = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).a;
-                        depthShade = lerp(0.78h, 1.08h, h);   // o que esta mais baixo (junta, pedra afundada) fica na penumbra
-                    }
-                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), _DetailNormalScale);
+                    uv = duv.xy * _DetailScale;
+                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), k);
+                    N = normalize(T * tn.x + B * tn.y + N);
+                }
+                else if (a.y >= a.x && a.y >= a.z)
+                {
+                    uv = (_DetailSwap > 0.5h ? posWS.zx : posWS.xz) * _DetailScale;
+                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), k);
                     N = normalize((_DetailSwap > 0.5h ? half3(tn.y, 0, tn.x) : half3(tn.x, 0, tn.y)) + N);
                 }
                 else if (a.x >= a.z)
                 {
                     uv = posWS.zy * _DetailScale * float2(sign(N.x), 1);
-                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), _DetailNormalScale);
+                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), k);
                     N = normalize(half3(0, tn.y, tn.x * sign(N.x)) + N);
                 }
                 else
                 {
                     uv = posWS.xy * _DetailScale * float2(-sign(N.z), 1);
-                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), _DetailNormalScale);
+                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), k);
                     N = normalize(half3(-tn.x * sign(N.z), tn.y, 0) + N);
                 }
-                half3 d = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).rgb;
-                albedo *= lerp(1.0h, d * 2.0h, _DetailStrength) * depthShade;
+                half4 d = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv);
+                albedo *= lerp(1.0h, d.rgb * 2.0h, _DetailStrength);
+                gloss = saturate(0.4h + (Luminance(d.rgb) - 0.42h) * 5.0h);   // brilho so no alto da peca, nunca na junta
+                if (_JointShade > 0.5h) albedo *= lerp(0.78h, 1.08h, d.a);     // o que esta mais baixo (junta, placa afundada) fica na penumbra
+
+                // cada telha, pedra e tabua no seu tom. O mapa diz a peca; a repeticao da textura gira o sorteio
+                half tone = _PieceTone * _Pecas;
+                if (tone > 0.001h)
+                {
+                    half4 pc = SAMPLE_TEXTURE2D(_PieceMap, sampler_DetailMap, uv) * 2.0h - 1.0h;
+                    float2 cell = floor(uv) * _PieceCell.xy + _PecasSemente;
+                    float g = 6.2832 * frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);
+                    half2 r = half2(cos(g), sin(g));
+                    albedo *= 1.0h + dot(pc.xy, r) * tone;
+                    half warm = dot(pc.zw, r) * tone * 0.35h;
+                    albedo *= half3(1.0h + warm, 1.0h, 1.0h - warm);
+                }
             }
 
             struct Attributes
@@ -141,6 +161,7 @@ Shader "Whiskers/Toon"
                 float3 normalOS : NORMAL;
                 float4 tangentOS : TANGENT;
                 float2 uv : TEXCOORD0;
+                float3 duv : TEXCOORD3;    // metros ao longo da peca; z = 1 quando a malha traz (sem o canal vem 0)
                 #if defined(_VERTEX_COLOR) || defined(_HAIR)
                 half4 color : COLOR;
                 #endif
@@ -158,11 +179,15 @@ Shader "Whiskers/Toon"
                 #if defined(_VERTEX_COLOR) || defined(_HAIR)
                 half3 color : TEXCOORD5;   // copa: sombra interna e luz no topo, assadas no Blender
                 #endif
+                float3 duv : TEXCOORD6;
+                float3 paintPos : TEXCOORD7;   // onde a pintura e lida: no mundo, ou na peca (_Preso)
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             float4 _Pushers[8];      // global (GrassField): xyz = pes de quem passa (Izzy, gatos), w = raio
             float _PusherCount;
+            float4 _Vento;          // global (Wind): x relogio, z forca nas copas, w ligado
+            half4 _LuzGente;        // global (GameTime): luz minima dos personagens a noite
 
             Varyings vert(Attributes v)
             {
@@ -179,10 +204,12 @@ Shader "Whiskers/Toon"
                     float3 ws = TransformObjectToWorld(v.positionOS.xyz);
                     float hgt = max(0.0, ws.y);
                     float ph = dot(ws.xz, float2(0.13, 0.19));
-                    float t = _Time.y;
+                    float gust = _Vento.w > 0.5 ? _Vento.z : 1.0;
+                    float t = _Vento.w > 0.5 ? _Vento.x : _Time.y;
                     float bend = hgt * hgt / 16.0;
-                    float3 off = float3(sin(t * 0.9 + ph) + 0.4 * sin(t * 2.1 + ph * 1.7), 0, 0.6 * cos(t * 0.7 + ph * 1.3)) * 0.07 * bend;
-                    off += sin(t * 4.5 + dot(ws, float3(3.1, 2.3, 2.7))) * 0.018 * v.color.a * saturate(hgt / 0.6) * float3(1, 0.5, 1);
+                    float3 off = float3(sin(t * 0.9 + ph) + 0.4 * sin(t * 2.1 + ph * 1.7), 0, 0.6 * cos(t * 0.7 + ph * 1.3)) * 0.07 * bend * gust;
+                    off.xz += float2(0.928, 0.371) * max(0.0, gust - 1.0) * 0.045 * bend;   // na rajada a copa tambem cede pro lado do vento
+                    off += sin(t * 4.5 + dot(ws, float3(3.1, 2.3, 2.7))) * 0.018 * v.color.a * saturate(hgt / 0.6) * float3(1, 0.5, 1) * gust;
                     // moita e flor abrem quando a Izzy ou um gato passa (igual a grama); so perto do chao e so folha (alfa 1)
                     float low = saturate((1.6 - ws.y) / 0.6) * v.color.a * saturate(hgt / 0.35);
                     for (int k = 0; k < 8; k++)
@@ -208,6 +235,9 @@ Shader "Whiskers/Toon"
                 #endif
                 o.tangentWS = half4(n.tangentWS, v.tangentOS.w * GetOddNegativeScale());
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
+                o.duv = v.duv;
+                float4x4 m = GetObjectToWorldMatrix();
+                o.paintPos = _Preso > 0.5h ? v.positionOS.xyz * float3(length(m._m00_m10_m20), length(m._m01_m11_m21), length(m._m02_m12_m22)) : p.positionWS;
                 o.fog = ComputeFogFactor(p.positionCS.z);
                 return o;
             }
@@ -248,10 +278,15 @@ Shader "Whiskers/Toon"
                 return smoothstep(_RampThreshold - _RampSmooth, _RampThreshold + _RampSmooth, ndl * 0.5h + 0.5h);
             }
 
+            half SheenBand(half3 N, half3 L, half3 V)
+            {
+                half nh = saturate(dot(N, normalize(L + V)));
+                return smoothstep(_SheenCut - 0.05h, min(_SheenCut + 0.05h, 1.0h), nh);
+            }
+
             half4 frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-                clip(0.999h - _Fade);
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
                 #if defined(_ALPHATEST_ON)
                 clip(tex.a - _Cutoff);
@@ -265,7 +300,7 @@ Shader "Whiskers/Toon"
                 // mantendo a cor base (paleta nao muda). Forca 0 = desligado.
                 if (_PaintStrength > 0.001h)
                 {
-                    half paint = PaintedVariation(i.positionWS);
+                    half paint = PaintedVariation(i.paintPos);
                     half3 painted = albedo * _PaintTint.rgb * (0.82h + 0.36h * paint);
                     albedo = lerp(albedo, painted, _PaintStrength);
                 }
@@ -276,15 +311,29 @@ Shader "Whiskers/Toon"
                 #if defined(_SAND_BLEND)
                 half3 sandAlb = _SandColor.rgb * SAMPLE_TEXTURE2D(_SandMap, sampler_SandMap, i.positionWS.xz * _SandScale).rgb * 2.0h;
                 #endif
+                if (_PieceSize > 0.01)   // copa, moita, vaso: cada um puxa um pouco pra um lado (muda devagar pelo mundo, vizinhos saem diferentes)
+                {
+                    float3 q = i.positionWS / _PieceSize + _PecasSemente; q.y *= 0.35;
+                    half v = (half)PaintNoise(q) * 2.0h - 1.0h, w = (half)PaintNoise(q * 1.7 + 19.1) * 2.0h - 1.0h, tone = _PieceTone * _Pecas;
+                    albedo *= (1.0h + v * tone) * half3(1.0h + w * tone * 0.6h, 1.0h, 1.0h - w * tone * 0.4h);
+                }
+                half gloss = 1.0h;
                 #if defined(_WORLD_DETAIL)
-                WorldDetail(i.positionWS, albedo, N);
+                if (_Preso > 0.5h)
+                {
+                    float3x3 m = (float3x3)GetObjectToWorldMatrix();
+                    half3 n = normalize(mul(N, m)), nt = normalize(mul(i.tangentWS.xyz, m)), nb = normalize(mul(bit, m));
+                    WorldDetail(i.paintPos, i.duv, nt, nb, albedo, n, gloss);
+                    N = normalize(mul(m, n));
+                }
+                else WorldDetail(i.positionWS, i.duv, i.tangentWS.xyz, bit, albedo, N, gloss);
                 #endif
                 half wc = (half)_Watercolor * _WcAmount;
                 half wash = 0.5h;
                 if (wc > 0.001h)
                 {
-                    wash = WcWash(i.positionWS);
-                    albedo = WcAlbedo(albedo, i.positionWS, wash, wc);
+                    wash = WcWash(i.paintPos);
+                    albedo = WcAlbedo(albedo, i.paintPos, wash, wc);
                 }
                 half ambient = _AmbientStrength;
                 #if defined(_SAND_BLEND)
@@ -312,7 +361,7 @@ Shader "Whiskers/Toon"
                 half bleed = (wash - 0.5h) * wc;
                 half shadow = smoothstep(0.15h, 0.85h, mainLight.shadowAttenuation + bleed * 0.3h);   // sombra projetada tambem em faixa; mais estreita que isso apaga sombra fina (haste de poste) e faz a borda tremer
                 half lit = Band(dot(N, mainLight.direction) + bleed * 0.35h) * shadow * mainLight.distanceAttenuation;
-                half3 color = albedo * mainLight.color * lerp(_ShadowColor.rgb, 1.0h, lit);
+                half3 color = albedo * lerp(_ShadowColor.rgb * ShadeLight(mainLight.color, _WcAmount < 0.01h ? 0.0h : 1.0h), mainLight.color, lit);   // personagem (_WcAmount 0) fica como esta
 
                 // Luz ambiente do ceu (acompanha o ciclo do dia).
                 color += albedo * SampleSH(N) * ambient;
@@ -335,6 +384,11 @@ Shader "Whiskers/Toon"
                 }
                 #endif
 
+                // brilho fosco: mancha larga e macia de cor da luz, so em metal, louca e azulejo (_Sheen 0 = nada)
+                half sheen = _Sheen * _BrilhoFosco * gloss;
+                if (sheen > 0.001h) color += SheenBand(N, mainLight.direction, V) * sheen * lit * mainLight.color;
+
+                half3 extra = 0;   // luzes praticas
                 #if defined(_ADDITIONAL_LIGHTS)
                 uint count = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(count)
@@ -342,13 +396,20 @@ Shader "Whiskers/Toon"
                     half a = min(l.distanceAttenuation, 1.0h) * l.shadowAttenuation;   // a menos de 1 m nao cresce mais: a chapa colada na lampada chegava a 9000 e o bloom virava bola
                     // Mesma intensidade do Lit (lanterna/postes calibrados nele), so a face vira degrau.
                     half band = smoothstep(0.0h, 0.15h, dot(N, l.direction));
-                    color += albedo * l.color * a * band;
+                    extra += albedo * l.color * a * band;
+                    if (sheen > 0.001h) extra += SheenBand(N, l.direction, V) * sheen * min(a, 0.35h) * l.color * band;
                 LIGHT_LOOP_END
                 #endif
+                // a lanterna na mao dela estourava casaco e rosto: em personagem a luz pratica soma no maximo a cor dele
+                if (_WcAmount < 0.01h) { half m = max(extra.r, max(extra.g, extra.b)) / max(max(albedo.r, max(albedo.g, albedo.b)), 0.02h); extra /= max(1.0h, m / 0.85h); }
+                color += extra;
 
-                if (wc > 0.001h) color = WcFinish(color, i.positionWS, lit, wc);
+                // noite: quem importa nunca some. So personagem (_WcAmount 0); o volume continua, mais claro de frente pra camera
+                if (_WcAmount < 0.01h) color = max(color, albedo * _LuzGente.rgb * (0.62h + 0.38h * saturate(dot(N, V))));
+
+                if (wc > 0.001h) color = WcFinish(color, i.paintPos, lit, wc);
                 color = MixFog(color, i.fog);
-                return half4(color, 1.0h - _Fade);
+                return half4(color, 1.0h - _See);
             }
             ENDHLSL
         }
@@ -389,7 +450,7 @@ Shader "Whiskers/Toon"
             half4 frag(Varyings i) : SV_Target
             {
                 clip(_OutlineWidth - 1e-5);
-                clip(0.001h - _Fade);   // sem contorno enquanto some
+                clip(0.001h - _See);   // sem contorno no que esta translucido
                 return half4(MixFog(WcOutline(_OutlineColor.rgb, _BaseColor.rgb, (half)_Watercolor * _WcAmount), i.fog), 1);
             }
             ENDHLSL
@@ -402,12 +463,14 @@ Shader "Whiskers/Toon"
             ZWrite On ZTest LEqual ColorMask 0 Cull [_Cull]
             HLSLPROGRAM
             #pragma vertex ShadowPassVertex
-            #pragma fragment ShadowPassFragment
+            #pragma fragment ShadowFragment
             #pragma multi_compile_instancing
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             #pragma shader_feature_local _ALPHATEST_ON
             #include "ToonInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
+            // telhado saindo: a sombra dele rareia aos poucos, em vez de a luz entrar de um golpe
+            half4 ShadowFragment(Varyings i) : SV_TARGET { clip(InterleavedGradientNoise(i.positionCS.xy, 0) - _Fade); return ShadowPassFragment(i); }
             ENDHLSL
         }
 

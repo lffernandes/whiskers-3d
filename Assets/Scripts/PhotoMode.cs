@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using System.IO;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -23,15 +23,16 @@ namespace Whiskers
         public static int Taken { get; private set; }   // conta fotos tiradas (o album para em MaxAlbum, o contador nao)
 
         // As fotos ficam em PNG fora do save.json; o save guarda so o numero de cada uma.
-        static string FileOf(int n) => Path.Combine(Application.persistentDataPath, "Photos", $"foto_{n:D3}.png");
+        static string FileOf(int n) => $"Photos/foto_{n:D3}.png";
 
         /// <summary>Foto pelo numero: a do album, ou lida do disco. Nulo se o arquivo sumiu.</summary>
         public static Texture2D ImageOf(int file)
         {
+            Flush();
             foreach (var p in Album) if (p.file == file) return p.image;
-            if (file <= 0 || !File.Exists(FileOf(file))) return null;
+            if (file <= 0 || Disk.ReadBytes(FileOf(file)) is not { } png) return null;
             var tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
-            if (tex.LoadImage(File.ReadAllBytes(FileOf(file)))) return tex;
+            if (tex.LoadImage(png)) return tex;
             Destroy(tex);
             return null;
         }
@@ -72,10 +73,38 @@ namespace Whiskers
         float blend = 1f;                     // entrada: da vista de cima pra altura dos olhos com ease (0..1)
         Vector3 fromPos; Quaternion fromRot; float fromFov;
         const float BlendSeconds = 0.45f;
+        const float BodyClear = 1.1f;         // m entre a camera e o peito dela pro corpo voltar a aparecer
+        Renderer[] hiddenBody;
         Photo? lastShot;
         float lastShotUntil;
 
         void Awake() => izzy = GetComponent<Izzy>();
+
+        /// <summary>Pra onde a camera abre: o gato mais perto na frente dela, senao reto e um pouco pra baixo.</summary>
+        public static (float yaw, float pitch) Aim(Vector3 eye, float facing, System.Collections.Generic.IEnumerable<Vector3> cats)
+        {
+            float best = 6f; var aim = (facing, 20f);
+            foreach (var c in cats)
+            {
+                var to = c - eye; float flat = new Vector2(to.x, to.z).magnitude, side = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+                if (flat >= best || flat < 0.05f || Mathf.Abs(Mathf.DeltaAngle(facing, side)) > 70f) continue;
+                best = flat; aim = (side, Mathf.Clamp(-Mathf.Atan2(to.y, flat) * Mathf.Rad2Deg, -30f, 60f));
+            }
+            return aim;
+        }
+
+        internal void HideBody()
+        {
+            if (hiddenBody != null) ShowBody();
+            hiddenBody = System.Array.FindAll(GetComponentsInChildren<Renderer>(), r => r.enabled);
+            foreach (var r in hiddenBody) r.enabled = false;
+        }
+
+        void ShowBody()
+        {
+            foreach (var r in hiddenBody) if (r != null) r.enabled = true;
+            hiddenBody = null;
+        }
 
         void Update()
         {
@@ -121,11 +150,13 @@ namespace Whiskers
             if (follow != null) follow.enabled = !on;
             UnityEngine.Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None;
             // Camera fica na altura dos olhos da Izzy: esconde o corpo dela pra nao aparecer na foto.
-            foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = !on;
+            // Na saida ele so volta quando a camera ja saiu de dentro da cabeca dela (LateUpdate).
+            if (on) HideBody();
             if (on)
             {
-                yaw = transform.eulerAngles.y;
-                pitch = 20f;
+                var cats = new List<Vector3>();
+                foreach (var c in FindObjectsByType<CatPartner>()) if (!c.Boxed) cats.Add(c.transform.position + Vector3.up * 0.25f);
+                (yaw, pitch) = Aim(transform.position + Vector3.up * (izzy.IsCrouching ? eyeHeight * 0.6f : eyeHeight), transform.eulerAngles.y, cats);
                 fov = 45f;
                 stillTime = 0f;
                 fromPos = cam.transform.position; fromRot = cam.transform.rotation; fromFov = cam.fieldOfView;
@@ -140,7 +171,7 @@ namespace Whiskers
             var pos = transform.position + Vector3.up * (izzy.IsCrouching ? eyeHeight * 0.6f : eyeHeight);
             var rot = Quaternion.Euler(pitch, yaw, 0f);
             blend = Mathf.MoveTowards(blend, 1f, Time.deltaTime / BlendSeconds);
-            float e = blend * blend * (3f - 2f * blend);
+            float e = Prefs.Now.reduceMotion ? 1f : Ease.InOut(blend);
             cam.transform.SetPositionAndRotation(Vector3.Lerp(fromPos, pos, e), Quaternion.Slerp(fromRot, rot, e));
             cam.fieldOfView = Mathf.Lerp(fromFov, fov, e);
         }
@@ -198,11 +229,13 @@ namespace Whiskers
 
         public void Shoot()
         {
+            Sound.Play("camera", 0.5f);
             const int W = 640, H = 360;
-            var rt = RenderTexture.GetTemporary(W, H, 24);
+            var rt = RenderTexture.GetTemporary(W, H, 0); var hdr = RenderTexture.GetTemporary(W, H, 24, RenderTextureFormat.DefaultHDR);   // numa textura comum o brilho das luzes se perde
             var prevTarget = cam.targetTexture;
-            cam.targetTexture = rt;
+            cam.targetTexture = hdr;
             cam.Render();
+            Graphics.Blit(hdr, rt); RenderTexture.ReleaseTemporary(hdr);
             cam.targetTexture = prevTarget;
             var prevActive = RenderTexture.active;
             RenderTexture.active = rt;
@@ -224,11 +257,40 @@ namespace Whiskers
                 if (old != null && (book == null || !book.Published(old))) Destroy(old);
             }
             lastShot = photo;
-            lastShotUntil = Time.unscaledTime + 3f;
+            lastShotUntil = Time.unscaledTime + ShotSeconds;
 
-            Directory.CreateDirectory(Path.GetDirectoryName(FileOf(photo.file)));
-            File.WriteAllBytes(FileOf(photo.file), tex.EncodeToPNG());
+            shotAt = Time.unscaledTime;
+            Keep(FileOf(photo.file), tex.GetRawTextureData(), tex.graphicsFormat, W, H);
             Debug.Log($"[Photo] #{Taken} gato={photo.catName ?? "nenhum"} nota={photo.score}");
+        }
+
+        // PNG e disco fora do quadro do clique, uma foto depois da outra.
+        static Task writing = Task.CompletedTask;
+        static void Keep(string file, byte[] pixels, UnityEngine.Experimental.Rendering.GraphicsFormat format, int w, int h)
+        {
+            var save = Disk.Writer(file);
+            writing = writing.ContinueWith(_ => save(ImageConversion.EncodeArrayToPNG(pixels, format, (uint)w, (uint)h)));
+        }
+        /// <summary>Espera as fotos tiradas chegarem ao disco (antes de gravar o jogo ou de ler uma delas).</summary>
+        public static void Flush() => writing.Wait();
+
+        // Obturador: as duas folhas escuras fecham em 0,06 s e abrem em 0,12 s. A polaroid sobe, passa um tiquinho e assenta; a imagem se revela.
+        const float ShutterClose = 0.06f, ShutterOpen = 0.12f, PolaroidIn = 0.5f, PolaroidOut = 0.25f, Reveal = 0.8f, ShotSeconds = 3f;
+        float shotAt = -9f;
+        VisualElement shutterTop, shutterBottom, unrevealed;
+
+        void Animate()
+        {
+            float t = Time.unscaledTime - shotAt;
+            bool calm = Prefs.Now.reduceMotion;
+            float shut = !Active || calm || t >= ShutterClose + ShutterOpen ? 0f : t < ShutterClose ? t / ShutterClose : 1f - Ease.Out((t - ShutterClose) / ShutterOpen);
+            shutterTop.style.height = shutterBottom.style.height = Length.Percent(shut * 51f);
+            if (t > ShotSeconds + 0.1f) return;
+            float start = calm ? 0f : ShutterClose + ShutterOpen;
+            float rise = calm ? 1f : Ease.Settle((t - start) / PolaroidIn), end = Mathf.Clamp01((ShotSeconds - t) / PolaroidOut);
+            polaroid.style.opacity = Mathf.Min(Mathf.Clamp01((t - start) / 0.15f), end);
+            polaroid.style.translate = new Translate(0f, (1f - rise) * 90f);
+            unrevealed.style.opacity = calm ? 0f : 1f - Ease.InOut((t - start - 0.15f) / Reveal);
         }
 
         // Visor (cantos do quadro, mira, nota ao vivo; verde = foto boa) e a polaroid da ultima foto.
@@ -237,7 +299,7 @@ namespace Whiskers
 
         void BuildUi()
         {
-            finder = Ui.El("layer", Ui.Layer("screens"));
+            finder = Ui.El("layer vf", Ui.Layer("screens"));
             finder.pickingMode = PickingMode.Ignore;
             foreach (var (h, v) in new[] { ("left", "top"), ("right", "top"), ("left", "bottom"), ("right", "bottom") })
             {
@@ -246,6 +308,8 @@ namespace Whiskers
                 if (h == "left") { c.style.left = 40; c.style.borderLeftWidth = 5; } else { c.style.right = 40; c.style.borderRightWidth = 5; }
                 if (v == "top") { c.style.top = 40; c.style.borderTopWidth = 5; } else { c.style.bottom = 40; c.style.borderBottomWidth = 5; }
             }
+            shutterTop = Ui.El("vf__shutter", finder); shutterTop.style.top = 0;
+            shutterBottom = Ui.El("vf__shutter", finder); shutterBottom.style.bottom = 0;
             Ui.El("vf__cross", finder);
             info = Ui.Chip("photo_camera", "", "vf__info", finder);
             infoText = info.Q<Label>();
@@ -256,11 +320,12 @@ namespace Whiskers
                 Ui.Key(k, h);
                 Ui.Text(label, "", h);
             }
-            Ui.Show(finder, false);
+            finder.AddToClassList("away");
 
-            polaroid = Ui.El("polaroid", Ui.Layer("toasts"));
+            polaroid = Ui.El("polaroid", Ui.Layer("screens"));   // os avisos esperam enquanto a camera esta aberta
             polaroid.pickingMode = PickingMode.Ignore;
             polaroidImage = Ui.El("photo", polaroid);
+            unrevealed = Ui.El("photo__blank", polaroidImage);
             polaroidText = Ui.Text("", "strong", polaroid);
             Ui.Show(polaroid, false);
         }
@@ -268,7 +333,9 @@ namespace Whiskers
         void LateUpdate()
         {
             if (finder == null) BuildUi();
-            Ui.Show(finder, Active);
+            if (!Active && hiddenBody != null && (cam == null || Vector3.Distance(cam.transform.position, transform.position + Vector3.up) > BodyClear)) ShowBody();
+            Ui.Fade(finder, Active);
+            Animate();
             if (Active)
             {
                 finder.EnableInClassList("vf--good", LiveScore >= GoodPhoto);

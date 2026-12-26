@@ -49,6 +49,7 @@ Material:
     - _AmbientStrength: 0.35
     - _BumpScale: 0.6
     - _Cull: 2
+    - _Cut: 0
     - _Cutoff: 0.5
     - _DetailNormalScale: 1
     - _DetailParallax: 0
@@ -63,11 +64,13 @@ Material:
     - _OutlineWidth: 0
     - _PaintScale: 0.8
     - _PaintStrength: 0.55
+    - _Preso: 0
     - _RampSmooth: 0.06
     - _RampThreshold: 0.5
     - _RimStrength: 0.25
     - _SandBlend: 0
     - _SandScale: 0.5
+    - _See: 0
     - _SrcBlend: 1
     - _VertexColor: 0
     - _WcAmount: 1

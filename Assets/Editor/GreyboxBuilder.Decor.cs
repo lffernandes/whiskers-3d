@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Whiskers.EditorTools
 {
     // O que da pra escolher na casa e na praca (Decor). So cores da paleta e texturas que o projeto ja tinha.
-    // level = gatos devolvidos ao dono pra liberar (os mesmos da casa que evolui, HomeUpgrades).
+    // level = gatos devolvidos ao tutor pra liberar (os mesmos da casa que evolui, HomeUpgrades).
     public static partial class GreyboxBuilder
     {
         static Decor.Option Opt(string name, int level, string hex, string tex = null, float scale = 0.5f, float strength = 0.7f, GameObject thing = null)
@@ -32,16 +32,16 @@ namespace Whiskers.EditorTools
                 Opt("Tijolinho", 1, "#F1D6D0", "Tijolo", 0.45f, 0.6f), Opt("Tábuas", 2, "#EFE4D0", "Madeira", 0.5f, 0.6f), Opt("Azul calmo", 3, "#B9CFE0", "Reboco", 0.5f, 0.45f));
             Surface("terreo", "sala_piso", "Piso", house, "FloorTerreo", Opt("Madeira mel", 0, "#BF8C5C", "Assoalho", 0.5f, 0.8f), Opt("Madeira clara", 0, "#D1B992", "Assoalho", 0.5f, 0.8f),
                 Opt("Cerâmica", 1, "#B47C68", "Ceramica", 0.55f, 0.7f), Opt("Madeira café", 2, "#93684C", "Assoalho", 0.5f, 0.8f), Opt("Ladrilho verde", 3, "#7FA897", "Ceramica", 0.55f, 0.7f));
-            Surface("terreo", "sala_tapete", "Tapete da sala", house, "TapeteSala", Opt("Terracota", 0, "#C05A43"), Opt("Verde folha", 0, "#5F9468"), Opt("Lilás", 1, "#B48FB5"), Opt("Azul mar", 2, "#7FA6C9"));
-            Surface("terreo", "sala_sofa", "Sofá", house, "SofaCasa", Opt("Azul", 0, "#7FA6C9"), Opt("Rosa", 0, "#DE9AA6"), Opt("Verde", 1, "#8FB08A"), Opt("Mostarda", 2, "#DDA544"));
+            Surface("terreo", "sala_tapete", "Tapete da sala", house, "TapeteSala", Opt("Terracota", 0, "#C05A43", "Tecido", 1.4f, 0.7f), Opt("Verde folha", 0, "#5F9468", "Tecido", 1.4f, 0.7f), Opt("Lilás", 1, "#B48FB5", "Tecido", 1.4f, 0.7f), Opt("Azul mar", 2, "#7FA6C9", "Tecido", 1.4f, 0.7f));
+            Surface("terreo", "sala_sofa", "Sofá", house, "SofaCasa", Opt("Azul", 0, "#7FA6C9", "Tecido", 1.4f, 0.7f), Opt("Rosa", 0, "#DE9AA6", "Tecido", 1.4f, 0.7f), Opt("Verde", 1, "#8FB08A", "Tecido", 1.4f, 0.7f), Opt("Mostarda", 2, "#DDA544", "Tecido", 1.4f, 0.7f));
             var down = house.Find("Terreo");
             Surface("terreo", "sala_quadro", "Quadro", null, null, Opt("Paisagem", 0, "#6A9FD4", thing: Picture(down, 0)), Opt("Farol", 0, "#F2C89B", thing: Picture(down, 1)), Opt("Gatinho", 1, "#B9A3D6", thing: Picture(down, 2)));
 
             Surface("quarto", "quarto_parede", "Paredes", house, "ParedeQuarto", Opt("Rosa claro", 0, "#E9D3DA", "Reboco", 0.5f, 0.45f), Opt("Creme", 0, "#F3E4C6", "Reboco", 0.5f, 0.45f),
                 Opt("Lavanda", 1, "#D3C6E4", "Reboco", 0.5f, 0.45f), Opt("Tábuas", 2, "#EFE3D3", "Madeira", 0.5f, 0.6f), Opt("Verde água", 3, "#C2DEDA", "Reboco", 0.5f, 0.45f));
             Surface("quarto", "quarto_piso", "Piso", house, "FloorQuarto", Opt("Madeira clara", 0, "#D1B992", "Assoalho", 0.5f, 0.8f), Opt("Madeira mel", 0, "#BC8656", "Assoalho", 0.5f, 0.8f), Opt("Madeira café", 2, "#93684C", "Assoalho", 0.5f, 0.8f));
-            Surface("quarto", "quarto_colcha", "Colcha", house, "ColchaIzzy", Opt("Rosa antigo", 0, "#C9788A"), Opt("Azul", 0, "#7FA6C9"), Opt("Verde", 1, "#8FB08A"), Opt("Lilás", 2, "#A98BC0"));
-            Surface("quarto", "quarto_tapete", "Tapete", house, "TapeteQuarto", Opt("Lilás", 0, "#B48FB5"), Opt("Menta", 0, "#9CC7B4"), Opt("Terracota", 1, "#C05A43"));
+            Surface("quarto", "quarto_colcha", "Colcha", house, "ColchaIzzy", Opt("Rosa antigo", 0, "#C9788A", "Tecido", 1.4f, 0.7f), Opt("Azul", 0, "#7FA6C9", "Tecido", 1.4f, 0.7f), Opt("Verde", 1, "#8FB08A", "Tecido", 1.4f, 0.7f), Opt("Lilás", 2, "#A98BC0", "Tecido", 1.4f, 0.7f));
+            Surface("quarto", "quarto_tapete", "Tapete", house, "TapeteQuarto", Opt("Lilás", 0, "#B48FB5", "Tecido", 1.4f, 0.7f), Opt("Menta", 0, "#9CC7B4", "Tecido", 1.4f, 0.7f), Opt("Terracota", 1, "#C05A43", "Tecido", 1.4f, 0.7f));
 
             var praca = GameObject.Find("Praca").transform;
             Surface("praca", "praca_piso", "Piso", praca, "Caminho", Opt("Pedra clara", 0, "#D9C6A5", "Caminho", 0.6f, 0.9f), Opt("Pedra rosada", 0, "#DDB9A6", "Caminho", 0.6f, 0.9f),
@@ -59,24 +59,15 @@ namespace Whiskers.EditorTools
             var decor = new GameObject("Decoracao").AddComponent<Decor>();
             decor.surfaces = list.ToArray();
 
-            // bancadas: uma em cada lugar, e cada uma so muda o lugar dela
-            Station(house, new Vector3(-2.15f, Ground2, 0.35f), "terreo", "Decorar o térreo");
-            Station(house, new Vector3(-1.95f, Floor2, 1.35f), "quarto", "Decorar o quarto");
+            // a casa se muda pelo notebook da sala (Downstairs); a praca tem bancada propria
             var at = plaza + Quaternion.Euler(0f, 88f, 0f) * Vector3.forward * 6.6f * s;
             var banca = Child(praca, "Bancada da praca"); banca.SetPositionAndRotation(at, Quaternion.Euler(0f, 90f, 0f));
             Paints(banca, 0.55f);
-            var st = Station(banca, new Vector3(0f, 0.06f, -0.45f), "praca", "Decorar a praça");
-            st.radius = 1.3f;
+            var st = Place<DecorStation>(banca, "Decorar praca", new Vector3(0f, 0.06f, -0.45f), 1.3f);
+            st.area = "praca"; st.title = "Decorar a praça"; st.verb = "Decorar";
         }
 
-        static DecorStation Station(Transform p, Vector3 at, string area, string title)
-        {
-            var d = Place<DecorStation>(p, "Decorar " + area, at, 1.1f);
-            d.area = area; d.title = title;
-            return d;
-        }
-
-        // Mesinha com latas de tinta (praca e quarto). O z dela e o comprido.
+        // Mesinha com latas de tinta. O z dela e o comprido.
         static void Paints(Transform t, float h)
         {
             Part(t, "Mesinha", Mat("CasaMadeiraClara", "#C99B6D"), new Vector3(0f, h, 0f), new Vector3(0.9f, 0.05f, 0.4f));
@@ -117,7 +108,7 @@ namespace Whiskers.EditorTools
         static GameObject Pots(Transform p, float s)
         {
             var t = Child(p, "Vasos");
-            foreach (float a in new[] { 20f, 70f, 250f, 340f }) Plant(t, Quaternion.Euler(0f, a, 0f) * Vector3.forward * 6.9f * s, 1.25f, true);
+            foreach (float a in new[] { 55f, 74f, 238f, 266f }) Plant(t, Quaternion.Euler(0f, a, 0f) * Vector3.forward * 6.9f * s, 1.25f, true);
             return t.gameObject;
         }
 
@@ -125,7 +116,7 @@ namespace Whiskers.EditorTools
         static GameObject Strings(Transform p, float s, bool lights)
         {
             var t = Child(p, lights ? "Luzinhas" : "Bandeirinhas");
-            if (lights) t.gameObject.AddComponent<NightLight>();
+            if (lights) t.gameObject.AddComponent<NightLight>(); else t.gameObject.AddComponent<Pennant>();
             var fio = Mat("FioVermelho", "#C23A33", painted: false);
             string[] pano = { "#EEA324", "#C9463D", "#8DBF7A", "#7FA6C9", "#F4EEE2" };
             for (int side = 0; side < 4; side++)

@@ -3,7 +3,7 @@ using UnityEngine.UIElements;
 
 namespace Whiskers
 {
-    // Cama da Izzy: dormir passa um periodo (manha, tarde, noite; da noite pra manha vira o dia), sempre perguntando antes.
+    // Cama da Izzy: dormir leva sempre pra manha do dia seguinte, perguntando antes.
     // A coreografia (sentar, escurecer, acordar ao lado da cama) e do Interactions; aqui ficam a pergunta e a cortina escura.
     // Este ponto fica no chao ao lado da cama, com o +z virado pra fora dela.
     public class Home : Spot
@@ -14,20 +14,20 @@ namespace Whiskers
         static void ResetStatics() => Asleep = false;
 
         public Collider bed;
+        public Vector3 pillow, feet;   // onde ela deita (mundo)
 
         VisualElement dark;
-        Label when;
+        Label when, yesterday;
+        Light[] lamps; float[] power;
 
         protected override (string, string)? Offer => ("bedtime", "Dormir");
-
-        static string Next(GameTime.Period p) => p switch { GameTime.Period.Manha => "à tarde", GameTime.Period.Tarde => "à noite", _ => "de manhã" };
 
         public override void Use()
         {
             var now = GameTime.Instance;
             izzy.Frozen = true;
-            string wake = Next(now.Current), day = now.Current == GameTime.Period.Noite ? $"{GameTime.WeekDay(now.Day + 1)}, dia {now.Day + 1}" : $"{GameTime.WeekDay(now.Day)}, dia {now.Day}";
-            Ui.Confirm("bedtime", $"Dormir e acordar {wake}?", $"Agora é {GameTime.Name(now.Current).ToLower()}. A Izzy acorda no começo do próximo período ({day}).", "Dormir", "Agora não",
+            int day = now.Day + 1;
+            Ui.Confirm("bedtime", $"Dormir até amanhã?", $"Agora é {GameTime.Name(now.Current).ToLower()}. A Izzy acorda de manhã, no dia seguinte ({GameTime.WeekDay(day)}, dia {day}).{(Fair.Ahead ? "\n\nA feira de adoção é hoje à noite. Dormindo agora, a próxima é no sábado que vem. Os gatos continuam bem na praça." : "")}", "Dormir", "Agora não",
                        () => { izzy.Frozen = false; Sleep(); }, () => izzy.Frozen = false);
         }
 
@@ -46,18 +46,43 @@ namespace Whiskers
                 Ui.Icon("bedtime", "icon--xl icon--honey", dark);
                 when = Ui.Text("", "title", dark);
                 when.style.color = new Color(0.98f, 0.95f, 0.9f);
+                yesterday = Ui.Text("", "body", dark);
+                yesterday.style.color = new Color(0.86f, 0.82f, 0.9f); yesterday.style.marginTop = 8;
             }
+            if (k <= 0.001f) when.text = yesterday.text = "";
             dark.style.opacity = k;
             Ui.Show(dark, k > 0.001f);
         }
 
-        /// <summary>Um periodo so, mesmo que o relogio tenha virado sozinho enquanto ela se deitava.</summary>
-        internal void Advance(GameTime.Period from)
+        /// <summary>O que se le na cortina escura.</summary>
+        internal void Caption(string text) { Dark(0.002f); when.text = text; }
+
+        /// <summary>Abajur da cabeceira: 1 aceso como estava, 0 apagado.</summary>
+        internal void Lamp(float k)
+        {
+            if (lamps == null)
+            {
+                lamps = System.Array.FindAll(FindObjectsByType<Light>(), l => l.type == LightType.Point && Vector3.Distance(l.transform.position, pillow) < 1.8f);
+                power = System.Array.ConvertAll(lamps, l => l.intensity);
+            }
+            for (int i = 0; i < lamps.Length; i++) lamps[i].intensity = power[i] * k;
+        }
+
+        /// <summary>O dia que acabou, numa linha.</summary>
+        public static string Recap(int photos, string home) =>
+            home != null ? $"Ontem {home} voltou para casa."
+            : photos > 0 ? $"Ontem a Izzy tirou {photos} {(photos == 1 ? "foto" : "fotos")}."
+            : "Ontem foi um dia tranquilo.";
+
+        internal void NextMorning()
         {
             var t = GameTime.Instance;
-            if (t.Current == from) t.Advance();   // grava o jogo (PeriodChanged)
+            var recap = Recap(PhotoMode.Taken - t.DawnPhotos, izzy.GetComponent<Whiskbook>().HomeSince(t.DawnHome));
+            t.NextMorning();   // grava o jogo (PeriodChanged)
             Dark(1f);
             when.text = $"{GameTime.WeekDay(t.Day)}, {GameTime.Name(t.Current).ToLower()}";
+            var garden = Garden.Instance != null ? Garden.Instance.Morning : null;
+            yesterday.text = garden != null ? $"{recap}\n{garden}" : recap;
         }
 
         void OnDestroy() => Asleep = false;

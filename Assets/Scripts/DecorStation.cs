@@ -3,14 +3,15 @@ using UnityEngine.UIElements;
 
 namespace Whiskers
 {
-    // Bancada de tintas: muda a cara do lugar onde ela esta. A tela fica de lado pra ver a mudanca acontecer.
+    // Muda a cara do lugar: o notebook da sala cuida da casa inteira, a bancada da praca cuida da praca.
+    // A tela fica de lado pra ver a mudanca acontecer. Com mais de um lugar, cada um tem o seu titulo.
     public class DecorStation : Spot
     {
-        public string area = "terreo", title = "Decorar o térreo";
+        public string area = "terreo,quarto", title = "Melhorias da casa", verb = "Melhorias da casa";
         Ui.Screen screen;
         Label note;
 
-        protected override (string, string)? Offer => ("auto_awesome", "Decorar");
+        protected override (string, string)? Offer => ("auto_awesome", verb);
 
         public override void Use()
         {
@@ -34,9 +35,11 @@ namespace Whiskers
         {
             screen.body.Clear();
             Button target = null;
-            foreach (var s in Decor.Instance.In(area))
+            var areas = area.Split(',');
+            foreach (var part in areas)
+            foreach (var s in Decor.Instance.In(part))
             {
-                Ui.Text(s.label, "section", screen.body);
+                Ui.Text(areas.Length > 1 ? $"{(part == "quarto" ? "Quarto" : "Térreo")} · {s.label}" : s.label, "section", screen.body);
                 var grid = Ui.El("grid", screen.body);
                 for (int i = 0; i < s.options.Length; i++)
                 {
@@ -61,11 +64,11 @@ namespace Whiskers
             if (!Decor.Instance.Pick(id, k))
             {
                 int n = Decor.Missing(o);
-                note.text = $"{o.name}: devolva mais {n} {(n == 1 ? "gato" : "gatos")} ao dono para liberar.";
+                note.text = $"{o.name}: devolva mais {n} {(n == 1 ? "gato" : "gatos")} {(n == 1 ? "ao tutor" : "aos tutores")} para liberar.";
                 return;
             }
             note.text = $"{o.name}: pronto!";
-            Interactions.Sound("pano", 0.25f);
+            Sound.Ui("ui_item");
             FindAnyObjectByType<SaveGame>()?.Save();
             Refresh(id + k);
         }

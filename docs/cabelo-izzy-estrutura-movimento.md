@@ -80,7 +80,7 @@ Feitos no `HairSpring.cs`: colisores de corpo (cabeça, peito, costas/mochila, o
 ângulo (35° na raiz, 60° na ponta), rigidez em gradiente (raiz e mecha do rosto mais rígidas), vento
 na mesma onda das árvores, passo fixo de 60 Hz (até 4 passos por quadro) e reset em teleporte com
 teto de velocidade na ponta. O osso da ponta de cada cadeia, que antes ficava parado, agora também
-simula. Estrutura no `Art/izzy_v3_build.py`: 7 blocos largos atrás (7 cadeias), 2 de cada lado,
+simula. Estrutura da versão anterior, já apagada (a atual está em `izzy-v4.md`): 7 blocos largos atrás (7 cadeias), 2 de cada lado,
 4 gomos de franja, camada de baixo presa na mesma cadeia. Cada cadeia tem 2 ossos, não 3.
 Falta: o vídeo de prova.
 

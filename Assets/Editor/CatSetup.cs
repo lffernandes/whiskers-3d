@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Whiskers.EditorTools
 {
-    // Configura os gatos feitos no Blender (Art/cat_build.py): rig Generic, clipes em loop,
+    // Configura os gatos feitos no Blender (Art/PrototypeV6/cat_v6_build.py): rig Generic, clipes em loop,
     // material toon com as texturas de cada gato e um Animator compartilhado.
     public static class CatSetup
     {
@@ -39,7 +39,7 @@ namespace Whiskers.EditorTools
                 {
                     c.name = c.takeName.Split('|').Last();
                     c.events = Events.Where(e => e.clip == c.name).Select(e => new AnimationEvent { functionName = "AnimEvent", stringParameter = e.name, time = e.at, messageOptions = SendMessageOptions.DontRequireReceiver }).ToArray();
-                    c.loopTime = !(c.name == "Groom" || c.name == "BatToy" || c.name == "Meow" || c.name == "Pounce");
+                    c.loopTime = !(c.name == "Groom" || c.name == "BatToy" || c.name == "Meow" || c.name == "Pounce" || c.name == "Roll");
                 }
                 imp.clipAnimations = clips;
                 imp.SaveAndReimport();
@@ -140,7 +140,21 @@ namespace Whiskers.EditorTools
                 back.hasExitTime = false; back.duration = 0.25f;
                 back.AddCondition(AnimatorConditionMode.NotEqual, id, "Pose");
             }
-            var actions = new[] { ("Higiene", "Groom", 1), ("Brinca", "BatToy", 2), ("Mia", "Meow", 3), ("Bote", "Pounce", 4) };
+            // De uma pose direto pra outra: gato sentado deita e deitado senta, sem ficar em pe no meio. Tem que vir antes da volta pro andar.
+            var rests = new[] { ("Sentada", 1), ("Deitada", 2), ("Alerta", 3), ("Espreguica", 4) };
+            foreach (var from in sm.states.Select(x => x.state).Where(x => x != loco && x.name != "NaCaixa").ToArray())
+            {
+                var home = from.transitions;
+                foreach (var (name, id) in rests)
+                {
+                    if (from.name == name || from.name == "Impulso" && id != 3) continue;
+                    var to = from.AddTransition(sm.states.First(x => x.state.name == name).state);
+                    to.hasExitTime = false; to.duration = 0.45f; to.AddCondition(AnimatorConditionMode.Equals, id, "Pose");
+                    to.AddCondition(AnimatorConditionMode.Less, 0.25f, "Speed");
+                }
+                from.transitions = from.transitions.Except(home).Concat(home).ToArray();
+            }
+            var actions = new[] { ("Higiene", "Groom", 1), ("Brinca", "BatToy", 2), ("Mia", "Meow", 3), ("Bote", "Pounce", 4), ("Rola", "Roll", 5) };
             foreach (var (stateName, clip, id) in actions)
             {
                 var st = sm.AddState(stateName);
@@ -154,9 +168,12 @@ namespace Whiskers.EditorTools
                     var walk = st.AddTransition(loco);   // saiu andando: larga o que estava fazendo
                     walk.hasExitTime = false; walk.duration = 0.15f;
                     walk.AddCondition(AnimatorConditionMode.Greater, 0.25f, "Speed");
-                    var sit = st.AddTransition(sm.states.First(x => x.state.name == "Sentada").state);   // estava sentado: volta sentado
-                    sit.hasExitTime = true; sit.exitTime = 0.96f; sit.duration = 0.18f;
-                    sit.AddCondition(AnimatorConditionMode.Equals, 1, "Pose");
+                    foreach (var (rest, pose) in new[] { ("Sentada", 1), ("Deitada", 2) })   // volta pra pose em que estava
+                    {
+                        var stay = st.AddTransition(sm.states.First(x => x.state.name == rest).state);
+                        stay.hasExitTime = true; stay.exitTime = 0.96f; stay.duration = 0.18f;
+                        stay.AddCondition(AnimatorConditionMode.Equals, pose, "Pose");
+                    }
                 }
                 var back = st.AddTransition(loco);
                 back.hasExitTime = true; back.exitTime = 0.96f; back.duration = 0.18f;

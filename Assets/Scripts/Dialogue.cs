@@ -54,6 +54,7 @@ namespace Whiskers
             beat = queue[0]; queue.RemoveAt(0);
             shown = 0f; waited = 0f; painted = -1;
             openFrame = Time.frameCount;   // o aperto que trouxe esta fala nao completa ela
+            Sound.Ui("ui_aba");
             journal.Heard(beat.who, beat.text);
             bool izzySpeaks = beat.who == "Izzy";
             name_.text = beat.who;

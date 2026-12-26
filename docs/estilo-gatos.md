@@ -4,14 +4,14 @@ A folha `referencias/gatos-referencia.png` é a referência visual principal
 (Mel e Fumaça: frente, lado, costas, poses e expressões). A linguagem combina
 formas redondas, corpo baixo, cabeça grande, patas curtas e leitura imediata.
 A referência vem antes das medidas do construtor antigo: os números atuais
-em `Art/cat_v3_build.py` descrevem a implementação existente e podem mudar
+em `Art/PrototypeV6/cat_v6_build.py` (gatos em uso) descrevem a implementação existente e podem mudar
 quando impedirem a silhueta da folha. `Little Kitty, Big City` é referência
 de linguagem, sem copiar assets.
 
 ## O estilo (Little Kitty adaptado ao Whiskers)
 
 Do Little Kitty, copiar:
-- Cabeça grande, orelhas triangulares grandes, olho oval preto simples
+- Cabeça grande, orelhas triangulares grandes, olho oval simples e colorido
   (sem brilho de vidro), narizinho rosa, boca pequena.
 - Corpo em feijão arredondado, pernas curtas e grossinhas, patas simples.
 - Rabo longo pra cima com curva suave — é o termômetro de humor do gato.
@@ -77,7 +77,7 @@ e rabo cheios), build 1,05.
 
 ## Regra de variação (gatos novos)
 
-O que muda entre gatos — sempre por ficha no `cat_v3_build.py`, nunca modelo
+O que muda entre gatos — sempre por ficha no `cat_v6_build.py`, nunca modelo
 novo do zero:
 - Cor base, cor/intensidade das listras, áreas brancas (peito, focinho,
   patas, barriga), cor do olho.

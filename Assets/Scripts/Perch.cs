@@ -24,7 +24,7 @@ namespace Whiskers
         public static bool On(Collider h, Vector3 from, System.Func<Vector3, bool> allowed, out Perch best)
         {
             best = default;
-            if (h == null || h is CharacterController || h.name == "Canteiro") return false;   // flor nao e poleiro
+            if (h == null || h is CharacterController || h.name == "Canteiro" || h.name.StartsWith("Fonte")) return false;   // flor nao e poleiro, nem a agua
             var b = h.bounds;
             float height = b.max.y - from.y;
             if (height < MinHeight || height > MaxHeight || Mathf.Max(b.size.x, b.size.z) > 4f) return false;

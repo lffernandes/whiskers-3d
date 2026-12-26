@@ -16,8 +16,10 @@ namespace Whiskers.EditorTools
         [MenuItem("Whiskers/Build Greybox Rua")]
         public static void Build()
         {
+            Floresta(); Cidade();   // antes: a ilha e a cena que fica aberta no fim
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            treeShade.Clear();
+            treeShade.Clear(); LoadBoxes();
+            Shape(new Vector3(0f, 0f, 1f), IslandRX, IslandRZ, PierHalf + 0.1f);
 
             // Paleta warm cozy do GDD §14.3 (sombra nunca preto puro).
             var ground = Mat("Ground", "#94C47A");
@@ -31,6 +33,81 @@ namespace Whiskers.EditorTools
             var catCalm = Mat("CatCalm", "#E39A4C", 0.012f, painted: false);
             var catCurious = Mat("CatCurious", "#6E6E78", 0.012f, painted: false);
 
+            var sun = Sun();
+            Town(ground, road, wall, roof, leaf, trunk);
+
+            // o jogo sempre comeca dentro de casa: logo depois da porta, virada pra sala
+            var izzy = Player(izzyHouse.TransformPoint(new Vector3(-0.1f, Ground2 + 0.02f, -1.2f)), izzyMat, hair, izzyHouse.eulerAngles.y);
+            Grass(izzy.transform);
+
+            // Mel tem tutora procurando no Whiskbook; Fumaca nao (testa foto do gato errado).
+            // Mel chega suja e doente: banho no pet shop e consulta no veterinario antes da foto valer (GDD §9.1 Dia 2).
+            var mel = Cat("Mel", catCalm, melSpawn, StreetCat.Temperament.Calm).GetComponent<StreetCat>();
+            mel.id = "mel";
+            mel.dirt = Dirt.Pesada;
+            mel.sick = true;
+            // Fumaca e' gato noturno: so aparece a noite (o tempo muda o que da pra fazer, GDD §1.5).
+            var fumaca = Cat("Fumaça", catCurious, fumacaSpawn, StreetCat.Temperament.Curious);
+            var avail = fumaca.AddComponent<PeriodAvailability>();
+            avail.manha = false;
+            avail.tarde = false;
+            // Fumaca tem so um arranhao: da pra tratar com a cura leve da mochila, com ela fora da caixa.
+            fumaca.GetComponent<StreetCat>().id = "fumaca";
+            fumaca.GetComponent<StreetCat>().injury = Injury.Leve;
+            fumaca.GetComponent<StreetCat>().dirt = Dirt.Leve;   // banho e curativo dela da pra fazer em casa
+
+            var home = new GameObject("Cama da Izzy").AddComponent<Home>();
+            // Dormir: na beira da cama, no quarto de cima; o +z e o lado pra onde ela senta virada
+            home.transform.SetPositionAndRotation(izzyHouse.TransformPoint(new Vector3(-0.42f, Floor2, 3.9f)), izzyHouse.rotation * Quaternion.Euler(0f, 90f, 0f));
+            home.radius = 1.2f;
+            home.promptHeight = 1.1f;
+            home.bed = izzyHouse.Find("Andar de cima/Cama base").GetComponent<Collider>();
+            home.pillow = izzyHouse.TransformPoint(new Vector3(-1.0f, Floor2 + 0.6f, 4.72f)); home.feet = izzyHouse.TransformPoint(new Vector3(-1.0f, Floor2 + 0.6f, 3.35f));
+
+            var time = new GameObject("GameTime").AddComponent<GameTime>();
+            time.sun = sun;
+
+            var follow = Eye(izzy.transform);
+            follow.horizonZone = horizonZone;
+            follow.horizonYaw = Mathf.Atan2(pierDir.x, pierDir.z) * Mathf.Rad2Deg;
+
+            // Os 4 gatos da Izzy no quintal (Art/PrototypeV6/cat_v6_build.py). Sem modelo ainda, o gato fica de fora.
+            foreach (var n in new[] { "Theo", "Gael", "Heitor", "Graveto" })
+                HouseCatAt(n, izzyYard);
+            IslandAtlas();
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            Whiskers.EditorTools.TitleSceneBuilder.List();
+            Debug.Log($"[Greybox] Cena salva em {ScenePath}");
+        }
+
+        static void DonaCida(Transform house)
+        {
+            // Dona Cida no portao de casa, do lado de fora da cerca; o fio vermelho se desenrola quando a entrega abre.
+            var cida = Character("Dona Cida", Mat("Owner", "#7FA6C9", 0.012f, painted: false), house.TransformPoint(new Vector3(-1.25f, 0f, -D / 2 - 2.15f)), 0.35f, 1.6f);   // ao lado do portao, sem bloquear a entrada
+            cida.transform.rotation = house.rotation * Quaternion.Euler(0f, 180f, 0f);
+            // modelo v3 (Art/izzy_v3_build.py, CHAR=cida) no lugar da capsula, mesmo esqueleto e idle da Izzy
+            var cidaFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/V3/Cida/Cida_V3.fbx");
+            if (cidaFbx != null)
+            {
+                var cbody = cida.transform.Find("Body");
+                foreach (Transform c in cbody.Cast<Transform>().ToList()) Object.DestroyImmediate(c.gameObject);
+                var art = (GameObject)PrefabUtility.InstantiatePrefab(cidaFbx, cbody);
+                art.name = "Cida_Modelo";
+                AttachAnimator(art);
+                var cm = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/V3/Cida/Cida_V3.mat");
+                foreach (var r in art.GetComponentsInChildren<Renderer>()) r.sharedMaterial = cm;
+            }
+            var tutor = cida.AddComponent<Tutor>();
+            tutor.tutorName = "Dona Cida";
+            tutor.catName = "Mel";
+            var fio = Child(cida.transform, "Fio vermelho"); fio.localPosition = new Vector3(0.62f, 0f, 0.25f);
+            var trilha = fio.gameObject.AddComponent<YarnTrail>();
+            trilha.ball = Ball(fio, "Novelo", Mat("FioVermelho", "#C23A33", painted: false), new Vector3(0f, 0.15f, 0f), 0.3f).transform;
+            trilha.ball.gameObject.SetActive(false);
+        }
+
+        static Light Sun()
+        {
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = HexColor("#FFE9C7");
@@ -39,11 +116,14 @@ namespace Whiskers.EditorTools
             sun.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = HexColor("#9C93A8");
+            return sun;
+        }
 
-            Town(ground, road, wall, roof, leaf, trunk);
-
-            var izzy = Character("Izzy", izzyMat, izzySpawn, 0.35f, 1.7f);
-            Grass(izzy.transform);
+        /// <summary>A Izzy com tudo o que ela leva pra qualquer cena, a lanterna e a interface.</summary>
+        static GameObject Player(Vector3 spawn, Material izzyMat, Material hair, float yaw)
+        {
+            var izzy = Character("Izzy", izzyMat, spawn, 0.35f, 1.7f);
+            izzy.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             // Modelo da Izzy feito no Blender (Art/izzy_v4_build.py); sem ele, fica a capsula cinza.
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(IzzyAnimSetup.ModelPath);
             var izzyBody = izzy.transform.Find("Body");
@@ -72,6 +152,7 @@ namespace Whiskers.EditorTools
             cc.radius = 0.35f;
             izzy.AddComponent<Izzy>();
             izzy.AddComponent<Footsteps>();
+            KickUp(izzy);
             izzy.AddComponent<PhotoMode>();
             izzy.AddComponent<ViewMode>();
             izzy.AddComponent<Whiskbook>();
@@ -85,20 +166,6 @@ namespace Whiskers.EditorTools
             var ui = new GameObject("UI").AddComponent<UnityEngine.UIElements.UIDocument>();
             ui.panelSettings = Whiskers.EditorTools.UiSetup.Ensure();
 
-            // Mel tem dona procurando no Whiskbook; Fumaca nao (testa foto do gato errado).
-            // Mel chega suja e doente: banho no pet shop e consulta no veterinario antes da foto valer (GDD §9.1 Dia 2).
-            var mel = Cat("Mel", catCalm, melSpawn, StreetCat.Temperament.Calm).GetComponent<StreetCat>();
-            mel.dirt = Dirt.Pesada;
-            mel.sick = true;
-            // Fumaca e' gato noturno: so aparece a noite (o tempo muda o que da pra fazer, GDD §1.5).
-            var fumaca = Cat("Fumaça", catCurious, fumacaSpawn, StreetCat.Temperament.Curious);
-            var avail = fumaca.AddComponent<PeriodAvailability>();
-            avail.manha = false;
-            avail.tarde = false;
-            // Fumaca tem so um arranhao: da pra tratar com a cura leve da mochila, com ela fora da caixa.
-            fumaca.GetComponent<StreetCat>().injury = Injury.Leve;
-            fumaca.GetComponent<StreetCat>().dirt = Dirt.Leve;   // banho e curativo dela da pra fazer em casa
-
             // Lanterna da Izzy: liga/desliga com L, bateria (Lantern.cs). Referencia do rewind02.
             var lantern = new GameObject("Lanterna").AddComponent<Light>();
             lantern.type = LightType.Point;
@@ -109,44 +176,11 @@ namespace Whiskers.EditorTools
             lantern.transform.localPosition = new Vector3(0f, 2.2f, 0.4f);
             lantern.enabled = false;
             izzy.AddComponent<Lantern>().lightSource = lantern;
+            return izzy;
+        }
 
-            var home = new GameObject("Cama da Izzy").AddComponent<Home>();
-            // Dormir: na beira da cama, no quarto de cima; o +z e o lado pra onde ela senta virada
-            home.transform.SetPositionAndRotation(izzyHouse.TransformPoint(new Vector3(-0.42f, Floor2, 3.9f)), izzyHouse.rotation * Quaternion.Euler(0f, 90f, 0f));
-            home.radius = 1.2f;
-            home.promptHeight = 1.1f;
-            home.bed = izzyHouse.Find("Andar de cima/Cama base").GetComponent<Collider>();
-
-            var time = new GameObject("GameTime").AddComponent<GameTime>();
-            time.sun = sun;
-
-            // Dona Cida na porta da ultima casa da rua, com farol que acende quando a missao de entrega abre.
-            var cida = Character("Dona Cida", Mat("Owner", "#7FA6C9", 0.012f, painted: false), cidaHouse.TransformPoint(new Vector3(-1.7f, 0f, -D / 2 - 0.7f)), 0.35f, 1.6f);   // ao lado da porta, sem bloquear a entrada
-            cida.transform.rotation = cidaHouse.rotation * Quaternion.Euler(0f, 180f, 0f);
-            // modelo v3 (Art/izzy_v3_build.py, CHAR=cida) no lugar da capsula, mesmo esqueleto e idle da Izzy
-            var cidaFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/V3/Cida/Cida_V3.fbx");
-            if (cidaFbx != null)
-            {
-                var cbody = cida.transform.Find("Body");
-                foreach (Transform c in cbody.Cast<Transform>().ToList()) Object.DestroyImmediate(c.gameObject);
-                var art = (GameObject)PrefabUtility.InstantiatePrefab(cidaFbx, cbody);
-                art.name = "Cida_Modelo";
-                AttachAnimator(art);
-                var cm = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/V3/Cida/Cida_V3.mat");
-                foreach (var r in art.GetComponentsInChildren<Renderer>()) r.sharedMaterial = cm;
-            }
-            var owner = cida.AddComponent<Owner>();
-            owner.ownerName = "Dona Cida";
-            owner.catName = "Mel";
-            var farol = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            farol.name = "Farol";
-            Object.DestroyImmediate(farol.GetComponent<Collider>());
-            farol.GetComponent<Renderer>().sharedMaterial = Mat("Beacon", "#F2C74D");
-            farol.transform.SetParent(cida.transform, false);
-            farol.transform.localPosition = new Vector3(0f, 5f, 0f);
-            farol.transform.localScale = new Vector3(0.35f, 3f, 0.35f);
-            farol.SetActive(false);
-
+        static TopDownCamera Eye(Transform izzy)
+        {
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 45f;   // perspectiva de verdade: fundo encolhe, frente ganha presenca (34 achatava a cena)
@@ -159,24 +193,16 @@ namespace Whiskers.EditorTools
             cam.backgroundColor = HexColor("#BFE3E8");
             camGo.AddComponent<AudioListener>();
             var follow = camGo.AddComponent<TopDownCamera>();
-            follow.target = izzy.transform;
-            follow.horizonZone = horizonZone;
-            follow.horizonYaw = Mathf.Atan2(pierDir.x, pierDir.z) * Mathf.Rad2Deg;
+            follow.veilShader = Shader.Find("Whiskers/Veil");
+            follow.target = izzy;
             cam.farClipPlane = 1200f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogStartDistance = 45f;
             RenderSettings.fogEndDistance = 420f;
             RenderSettings.fogColor = Color.Lerp(HexColor("#BFE3E8"), Color.white, 0.3f);
-
-            // Os 4 gatos da Izzy no quintal (Art/cat_build.py). Sem modelo ainda, o gato fica de fora.
-            foreach (var n in new[] { "Theo", "Gael", "Heitor", "Graveto" })
-                HouseCatAt(n, izzyYard);
-            camGo.transform.SetPositionAndRotation(izzy.transform.position + Quaternion.Euler(follow.pitch, 0f, 0f) * Vector3.back * follow.distance, Quaternion.Euler(follow.pitch, 0f, 0f));
-
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            Whiskers.EditorTools.TitleSceneBuilder.List();
-            Debug.Log($"[Greybox] Cena salva em {ScenePath}");
+            camGo.transform.SetPositionAndRotation(izzy.position + Quaternion.Euler(follow.pitch, 0f, 0f) * Vector3.back * follow.distance, Quaternion.Euler(follow.pitch, 0f, 0f));
+            return follow;
         }
 
         // Modelo Humanoid ganha o controller da Izzy (IzzyAnimSetup); movimento continua no CharacterController.
@@ -200,8 +226,8 @@ namespace Whiskers.EditorTools
         public static void TuneHair(HairSpring h, Animator anim)
         {
             h.head = anim.GetBoneTransform(HumanBodyBones.Head);
-            h.stiffness = 0.13f; h.tipStiffness = 0.6f; h.damping = 0.36f; h.air = 0.08f; h.fullLength = 0.3f;
-            h.maxAngleRoot = 28f; h.maxAngleTip = 45f; h.maxSpeed = 3f;
+            h.stiffness = 0.12f; h.tipStiffness = 0.6f; h.damping = 0.34f; h.air = 0.14f; h.fullLength = 0.2f; h.hang = 0.6f; h.cling = 0.3f;
+            h.maxAngleRoot = 20f; h.maxAngleTip = 30f; h.maxSpeed = 3f;   // tres ossos por mecha: o limite soma
         }
 
         // Vinheta quente e suave (luz quente, etapa 4): cantos levemente mais escuros e quentes, como borda de papel.
@@ -215,10 +241,23 @@ namespace Whiskers.EditorTools
             v.color.Override(new Color(0.36f, 0.22f, 0.16f));
             v.intensity.Override(0.22f);
             v.smoothness.Override(0.5f);
-            EditorUtility.SetDirty(profile);
+            // brilho so acima do branco (janela, lampada); a forca de cada periodo fica no Look
+            if (!profile.TryGet(out UnityEngine.Rendering.Universal.Bloom bloom)) bloom = profile.Add<UnityEngine.Rendering.Universal.Bloom>(false);
+            bloom.active = true; bloom.threshold.Override(0.97f); bloom.scatter.Override(0.6f); bloom.clamp.Override(3f); bloom.tint.Override(HexColor("#FFE3B8")); bloom.intensity.Override(0f);
+            bloom.downscale.Override(UnityEngine.Rendering.Universal.BloomDownscaleMode.Half); bloom.maxIterations.Override(5);
+            if (!profile.TryGet(out UnityEngine.Rendering.Universal.ColorAdjustments ca)) ca = profile.Add<UnityEngine.Rendering.Universal.ColorAdjustments>(false);
+            ca.active = true; ca.saturation.Override(0f); ca.contrast.Override(0f);
+            if (!profile.TryGet(out UnityEngine.Rendering.Universal.ShadowsMidtonesHighlights smh)) smh = profile.Add<UnityEngine.Rendering.Universal.ShadowsMidtonesHighlights>(false);
+            smh.active = true; smh.shadows.Override(new Vector4(1f, 1f, 1f, 0f)); smh.highlights.Override(new Vector4(1f, 1f, 1f, 0f));
+            if (!profile.TryGet(out UnityEngine.Rendering.Universal.DepthOfField dof)) dof = profile.Add<UnityEngine.Rendering.Universal.DepthOfField>(false);
+            dof.active = false; dof.mode.Override(UnityEngine.Rendering.Universal.DepthOfFieldMode.Gaussian); dof.gaussianStart.Override(60f); dof.gaussianEnd.Override(90f); dof.gaussianMaxRadius.Override(1f); dof.highQualitySampling.Override(false);
+            profile.components.RemoveAll(c => c == null);   // a vinheta antiga nunca foi gravada dentro do arquivo: sobrava um vazio
+            foreach (var c in profile.components) if (!AssetDatabase.Contains(c)) { c.name = c.GetType().Name; AssetDatabase.AddObjectToAsset(c, profile); }
+            EditorUtility.SetDirty(profile); AssetDatabase.SaveAssets();
             var vol = new GameObject("Luz Quente").AddComponent<UnityEngine.Rendering.Volume>();
             vol.isGlobal = true;
             vol.sharedProfile = profile;
+            vol.gameObject.AddComponent<Look>();
             UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam).renderPostProcessing = true;
         }
 
@@ -256,7 +295,7 @@ namespace Whiskers.EditorTools
         {
             modelName ??= name;
             var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{CatSetup.Dir}/{modelName}.fbx");
-            if (model == null) { Debug.LogWarning($"[Greybox] sem modelo do {modelName} (rodar Art/cat_build.py)"); return null; }
+            if (model == null) { Debug.LogWarning($"[Greybox] sem modelo do {modelName} (rodar Art/PrototypeV6/cat_v6_build.py)"); return null; }
             int k = name.Length;
             var root = new GameObject(name);
             root.transform.SetPositionAndRotation(yard.center + new Vector3((k % 3 - 1) * 1.2f, 0f, (k % 2 - 0.5f) * 1.4f), Quaternion.Euler(0f, k * 70f, 0f));
@@ -292,7 +331,6 @@ namespace Whiskers.EditorTools
         {
             var body = cat.AddComponent<CatBody>();
             body.girth = Girth(cat.transform, "hips", "spine", "chest");
-            body.headGirth = Girth(cat.transform, "head", "Fur_cheek.L_1", "Fur_cheek.L_2", "Fur_cheek.R_1", "Fur_cheek.R_2");
         }
 
         // Meia largura da malha nesses ossos: o Rei e bem mais largo que a Mel.
@@ -316,7 +354,7 @@ namespace Whiskers.EditorTools
         {
             var root = new GameObject(name);
             root.transform.position = pos;
-            // Gato cozy feito no Blender (Art/cat_build.py), se existir; senao caixas cinza.
+            // Gato cozy feito no Blender (Art/PrototypeV6/cat_v6_build.py), se existir; senao caixas cinza.
             var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{CatSetup.Dir}/{name}.fbx");
             if (model != null)
             {
@@ -646,9 +684,12 @@ namespace Whiskers.EditorTools
                 m.SetTexture("_DetailNormal", AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}{tex}_Normal.png"));
                 m.SetFloat("_DetailScale", scale);
                 m.SetFloat("_DetailStrength", strength);
+                m.SetFloat("_DetailNormalScale", tex switch { "Tijolo" => 0.45f, "Reboco" => 0.6f, "Madeira" => 0.7f, _ => 1f });   // parede pintada, nao rocha: relevo so sugerido
                 m.SetFloat("_DetailSwap", name == "RoadAv" ? 1f : 0f);
-                // nivel aparente no chao (parallax): pedra e tabua "saltam", junta afunda
-                m.SetFloat("_DetailParallax", name switch { "Caminho" => 0.035f, "PisoPier" => 0.02f, "Estacionamento" => 0.01f, "Calcada" => 0.03f, "MeioFio" => 0.015f, _ => name.StartsWith("Road") ? 0.05f : 0f });
+                m.SetFloat("_JointShade", tex == "Calcada" ? 1f : 0f);   // so ela traz a altura no alfa
+                // cada peca no seu tom (Art/pecas.py). Tabua: sorteia so atravessado, senao ela mudaria de cor no meio
+                m.SetTexture("_PieceMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}{tex}_Pecas.png"));
+                m.SetVector("_PieceCell", tex switch { "Madeira" or "Assoalho" => new Vector4(0f, 1f), "Deck" => new Vector4(1f, 0f), _ => new Vector4(1f, 1f) });
                 m.SetFloat("_WorldDetail", 1f);
                 m.EnableKeyword("_WORLD_DETAIL");
             }
@@ -657,6 +698,10 @@ namespace Whiskers.EditorTools
                 m.SetFloat("_WorldDetail", 0f);
                 m.DisableKeyword("_WORLD_DETAIL");
             }
+            var (tone, size) = !painted || outline > 0f ? default : PieceFor(name, tex);
+            m.SetFloat("_PieceTone", tone); m.SetFloat("_PieceSize", size);
+            var (sheen, cut) = SheenFor(name);
+            m.SetFloat("_Sheen", sheen); m.SetFloat("_SheenCut", cut);
             // Chao da ilha: grama que vira areia (uv.x = quanto de areia) na beira da praia e na trilha
             if (name is "Ground" or "Road" or "Calcada" or "MeioFio")   // rua e calcada: areia por cima nas pontas da praia
             {
@@ -666,6 +711,9 @@ namespace Whiskers.EditorTools
                 m.SetColor("_SandColor", HexColor(SandHex));
                 m.SetFloat("_SandScale", 0.5f);   // igual ao material Areia: emenda sem costura
             }
+            // Sombra lilas (identidade), mas de parede: a padrao, forte, deixava reboco creme roxo na sombra
+            if (name.StartsWith("Wall") || name.StartsWith("Parede") || name.StartsWith("Barra") || name.StartsWith("Vidro") || name is "Caixilho" or "Placa" or "Embasamento" or "FarolBranco" or "ToldoClaro" or "CalcadaLoja")
+                m.SetColor("_ShadowColor", HexColor("#CDBCCB"));
             // Pincelada procedural por cima: forte onde nao ha textura de ambiente
             // (moveis, placas), leve onde ha (so quebra a repeticao do tiling).
             // Personagem (quem tem contorno) fica sem: textura ja assada do Blender.
@@ -675,6 +723,28 @@ namespace Whiskers.EditorTools
             EditorUtility.SetDirty(m);
             return m;
         }
+
+        // Variacao por peca: quanto o tom muda e, sem mapa de pecas, de quantos em quantos metros. Personagem nunca.
+        static (float tone, float size) PieceFor(string name, string tex)
+        {
+            if (name.StartsWith("Leaf") || name == "Trunk" || name.StartsWith("Trunk ")) return (0.16f, 2.6f);
+            if (name is "Vaso" or "Canteiro") return (0.2f, 0.9f);
+            return tex switch
+            {
+                "Telha" => (0.17f, 0f), "Tijolo" => (0.10f, 0f), "Calcada" => (0.10f, 0f), "Caminho" => (0.13f, 0f), "Paralelepipedo" => (0.12f, 0f),
+                "Madeira" => (0.09f, 0f), "Assoalho" => (0.08f, 0f), "Deck" => (0.11f, 0f), _ => (0f, 0f),
+            };
+        }
+
+        // Brilho fosco: so o que e polido de verdade. Parede, madeira, pano, planta, personagem e gato ficam foscos (0).
+        static (float sheen, float cut) SheenFor(string name) => name switch
+        {
+            "Pole" or "FarolFerro" or "IlhaFerro" or "MarFerro" or "IntFerro" => (0.10f, 0.93f),
+            "IntMetal" or "IntLatao" or "Latao" or "Prop_Metal" or "Bronze" => (0.22f, 0.93f),
+            "Cobre" or "PracaCobre" => (0.14f, 0.92f),
+            "FloorTile" or "BarraVet" or "BarraMercado" or "IntLouca" or "Prop_Pote" => (0.12f, 0.95f),
+            _ => (0f, 0.93f),
+        };
 
         // Textura de ambiente de cada material (Art/env_textures.py), repetida pelo mundo em escala real.
         // scale = repeticoes por metro (cada textura cobre 1 a 4 m). Sem textura: cor lisa (moveis, gatos, placas).
@@ -686,19 +756,27 @@ namespace Whiskers.EditorTools
             if (name is "Pole" or "FarolFerro") return ("Metal", 1.2f, 0.7f);
             if (name is "Ground" or "Grama") return ("Grama", 0.25f, 1f);
             if (name.StartsWith("Road")) return ("Paralelepipedo", 0.3f, 0.75f);
-            if (name == "Calcada") return ("Calcada", 0.45f, 0.6f);
+            if (name is "Calcada" or "CalcadaLoja") return ("Calcada", 0.45f, 0.6f);
+            if (name is "Embasamento" or "LajeTelhado") return ("Reboco", 0.6f, 0.9f);
+            if (name is "BarraVet" or "BarraMercado") return ("Ceramica", 0.9f, 0.7f);
+            if (name is "BarraPet" or "BarraCida" || name.StartsWith("Porta") || name.StartsWith("Veneziana")) return ("Madeira", 0.8f, 0.45f);
+            if (name is "Counter" or "Shelf" or "Banco" or "MesaCafe") return ("Madeira", 0.7f, 0.55f);
+            if (name is "IntCarvalho" or "IntMel" or "IntNogal") return ("Madeira", 0.9f, 0.5f);
+            if (name is "IntSalvia" or "IntCreme") return ("Reboco", 1.2f, 0.4f);   // movel pintado a mao
+            if (name.StartsWith("IntPano") || name.StartsWith("Tapete") || name is "SofaCasa" or "ColchaIzzy" or "IntPoltrona") return ("Tecido", 1.4f, 0.7f);
+            if (name is "IntVime" or "IntSisal") return ("Tecido", 2.2f, 1f);
+            if (name == "ChamineTijolo") return ("Tijolo", 0.7f, 0.6f);
             if (name == "MeioFio") return ("Caminho", 0.6f, 0.9f);   // mesma pedra do caminho das casas
             if (name is "Caminho" or "Pedra") return ("Caminho", 0.6f, 0.9f);
             if (name == "Areia") return ("Areia", 0.5f, 1f);
             if (name == "Rocha") return ("Reboco", 0.9f, 0.6f);
             if (name == "Cobre") return ("Patina", 1.6f, 1f);
             if (name == "PedraFonte") return ("Reboco", 0.8f, 0.7f);
-            if (name == "Estacionamento") return ("Asfalto", 0.35f, 1f);
             if (name == "PisoPier") return ("Deck", 0.28f, 0.85f);
             if (name is "FarolBranco" or "FarolVermelho") return ("Reboco", 0.7f, 0.8f);
             if (name == "FarolTelhado") return ("Telha", 0.8f, 0.9f);
                         if (name == "Morro") return ("Folhagem", 0.06f, 0.9f);   // de longe: mata
-            if (name is "Casco0" or "Casco1" or "Casco2") return ("Madeira", 0.6f, 0.6f);   // veleiros; o casco do barco da viagem e pintado
+            if (name is "MarMadeira" or "MarEscura") return ("Madeira", 0.6f, 0.6f);   // veleiros; o casco do barco da viagem e pintado
             if (name is "Cerca" or "Caixote") return ("Madeira", 0.8f, 0.7f);
             if (name is "FloorWood" or "FloorTerreo" or "FloorQuarto") return ("Assoalho", 0.5f, 0.8f);
             if (name.StartsWith("CasaMadeira")) return ("Madeira", 0.8f, 0.6f);
@@ -710,9 +788,9 @@ namespace Whiskers.EditorTools
             if (name.StartsWith("Roof"))
                 return name is "RoofVet" or "RoofFarmacia" or "RoofPetShop" or "RoofLavanderia" or "RoofBarbearia"
                     ? ("Zinco", 0.5f, 0.8f) : ("Telha", 0.5f, 0.9f);
-            if (name.StartsWith("WallCasa")) return (new[] { "Madeira", "Reboco", "Tijolo" }[(name[^1] - '0') % 3], 0.5f, 0.7f);
+            if (name.StartsWith("WallCasa")) return (new[] { "Madeira", "Reboco", "Tijolo" }[(name[^1] - '0') % 3], 0.5f, 0.5f);
             if (name is "WallFlores" or "WallSorvete") return ("Madeira", 0.5f, 0.7f);   // "Wall" (casa da Izzy) cai no reboco liso da referencia
-            if (name is "WallPadaria" or "WallLivraria" or "WallCafe" or "WallBarbearia") return ("Tijolo", 0.45f, 0.7f);
+            if (name is "WallPadaria" or "WallLivraria" or "WallCafe" or "WallBarbearia") return ("Tijolo", 0.6f, 0.5f);
             if (name.StartsWith("Wall")) return ("Reboco", 0.5f, 0.8f);
             return (null, 0f, 0f);
         }
@@ -723,9 +801,10 @@ namespace Whiskers.EditorTools
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null)
             {
-                m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                m = new Material(Shader.Find("Whiskers/Glow"));
                 AssetDatabase.CreateAsset(m, path);
             }
+            m.shader = Shader.Find("Whiskers/Glow");
             m.SetColor("_BaseColor", HexColor(hex));
             EditorUtility.SetDirty(m);
             return m;

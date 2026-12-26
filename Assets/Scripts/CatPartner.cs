@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace Whiskers
 {
     // O lado do gato em qualquer interacao com a Izzy, igual pra gato de rua (StreetCat) e de casa (HouseCat).
-    // Nao guarda confianca nem estado proprio: pergunta e devolve pra quem ja e dono (StreetCat, HouseCat).
+    // Nao guarda confianca nem estado proprio: pergunta e devolve pra quem ja guarda (StreetCat, HouseCat).
     // Enquanto Engaged, a vida normal do gato para e so quem engatou mexe nele.
     public class CatPartner : MonoBehaviour
     {
@@ -17,8 +17,13 @@ namespace Whiskers
 
         StreetCat street; HouseCat house; CatBody body; CatAnimator poser; Izzy izzy;
         public StreetCat Street => street != null ? street : street = GetComponent<StreetCat>();
-        public HouseCat House => house != null ? house : house = GetComponent<HouseCat>();
+        /// <summary>A vida solta dele; gato de rua so tem depois de acolhido (StreetCat liga e desliga).</summary>
+        public HouseCat House { get { if (house == null) house = GetComponent<HouseCat>(); return house != null && house.enabled ? house : null; } }
         public CatBody Body => body != null ? body : body = GetComponent<CatBody>();
+        CatVoice voice;
+        /// <summary>Vocalizacao dele (CatVoice.Say); sem nome, o miado proprio.</summary>
+        public void Voice(string sound = null, float volume = 0.6f) { if (voice != null || TryGetComponent(out voice)) voice.Say(sound, volume, true); }
+        public void Purr(float seconds) { if (voice != null || TryGetComponent(out voice)) voice.PurrFor(seconds); }
         CatAnimator Poser => poser != null ? poser : poser = GetComponent<CatAnimator>();
         Izzy Player => izzy != null ? izzy : izzy = FindAnyObjectByType<Izzy>();
 
@@ -26,7 +31,7 @@ namespace Whiskers
         public bool Boxed => InCarrier == this;
         public bool Engaged { get; private set; }
         /// <summary>Da pra comecar algo com ele agora: no chao, acordado e livre.</summary>
-        public bool Free => isActiveAndEnabled && !Engaged && !Boxed && Body != null && !Body.airborne && !Body.perched && (Street == null || Street.CurrentState != StreetCat.State.Delivered);
+        public bool Free => isActiveAndEnabled && !Engaged && !Boxed && Body != null && !Body.airborne && !Body.perched && (Street == null || !Street.Gone);
         public bool Scared => Street != null && Street.Scared;
         public bool Trusts(float level) => Street == null || Street.Trust >= level;
 
@@ -105,7 +110,7 @@ namespace Whiskers
         {
             if (Street != null) { Street.Say(text, seconds); return; }
             bubbleUntil = Time.time + seconds;
-            bubble ??= Ui.El("tag", Ui.Layer("world"));
+            bubble ??= Ui.El("tag away", Ui.Layer("world"));
             bubble.Clear();
             Ui.Text(text, "bubble", bubble);
         }
@@ -115,7 +120,7 @@ namespace Whiskers
         void LateUpdate()
         {
             if (bubble == null) return;
-            if (Time.time < bubbleUntil) Ui.Place(bubble, transform.position + Vector3.up * 0.9f); else Ui.Show(bubble, false);
+            if (Time.time < bubbleUntil) Ui.Place(bubble, transform.position + Vector3.up * 0.9f); else Ui.Fade(bubble, false);
         }
 
         /// <summary>Coracoes (ou gotas, brilhos) pequenos subindo do gato.</summary>
@@ -126,14 +131,14 @@ namespace Whiskers
                 var h = Ui.El("tag", Ui.Layer("world"));
                 Ui.Icon(icon, tint, h);
                 float born = Time.time + i * 0.35f, side = (i % 2 == 0 ? 1f : -1f) * 0.12f;
-                h.style.opacity = 0f;
+                h.style.opacity = 0f; h.style.transitionDuration = new System.Collections.Generic.List<TimeValue> { new(0f) };   // ja anima quadro a quadro
                 var cat = transform;
                 h.schedule.Execute(() =>
                 {
                     float t = (Time.time - born) / 1.1f;
                     if (t >= 1f || cat == null) { h.RemoveFromHierarchy(); return; }
                     if (t < 0f) return;
-                    if (Ui.Place(h, cat.position + Vector3.up * (0.5f + 0.35f * t) + Camera.main.transform.right * side)) h.style.opacity = Mathf.Sin(t * Mathf.PI);
+                    if (Ui.Place(h, cat.position + Vector3.up * (0.5f + 0.35f * Ease.Out(t)) + Camera.main.transform.right * side)) h.style.opacity = Mathf.Sin(t * Mathf.PI);
                 }).Every(16).Until(() => h.parent == null);
             }
         }
@@ -166,6 +171,7 @@ namespace Whiskers
             for (float t = 0f; t < total; t += Time.deltaTime) { transform.position = Perch.Arc(from, land, t, out _); yield return null; }
             transform.position = land;
             Body.airborne = false;
+            Sound.Play("salto", 0.76f, this);
             if (Poser != null) Poser.Pace = 1f;
         }
 
@@ -175,6 +181,7 @@ namespace Whiskers
             yield return Glide(box.Entry, 0.6f, 0.05f, 4f, box.FloorAt);
             yield return Glide(box.seat.position + box.seat.forward * 0.11f, 0.42f, 0.02f, 4f, box.FloorAt);   // focinho antes do fundo
             Pose(10);
+            Sound.Play("acomoda", 0.76f, this);
             for (float t = 0f; t < 1.6f && Body.Face(box.seat.forward, 230f) > 3f; t += Time.deltaTime)
             {
                 transform.position = Vector3.MoveTowards(transform.position, box.seat.position, 0.13f * Time.deltaTime);
@@ -209,11 +216,12 @@ namespace Whiskers
             yield return Glide(at + side.normalized * 0.44f, Trusts(70f) ? 0.55f : 0.3f);
             for (float t = 0f; t < 0.8f && Body.Face(at - transform.position) > 5f; t += Time.deltaTime) yield return null;
             Pose(7);
+            Sound.Play("fareja", 0.66f, this);
             yield return Until("cheirou", 1.9f);
             Pose(8);
             yield return Until("mordida", 1.2f);
             Ate = true;
-            Interactions.Sound("mastiga", 0.5f);
+            Sound.Play(food.id == "sache" ? "mastiga_umido" : "mastiga_seco", 0.95f, this);
             Offer(food.trust, $"*come {food.name.ToLower()}*");
             Hearts(2);
             var stuff = bowl.transform.childCount > 0 ? bowl.transform.GetChild(bowl.transform.childCount - 1) : null;
@@ -223,7 +231,27 @@ namespace Whiskers
                 yield return null;
             }
             Pose(-1);
+            Voice("trinado", 0.6f);
             for (float t = 0f; t < 0.35f; t += Time.deltaTime) { bowl.transform.localScale = Vector3.one * (1f - t / 0.35f); yield return null; }
+            if (food.id == "catnip") yield return Frolic();
+        }
+
+        // Catnip: deita, rola de costas duas vezes e fica ronronando.
+        IEnumerator Frolic()
+        {
+            Pose(2);
+            Say("*rola de alegria*", 3f);
+            Purr(9f);
+            yield return new WaitForSeconds(0.7f);
+            for (int k = 0; k < 2 && Poser != null; k++)
+            {
+                Poser.PlayAction(5);
+                Hearts(2);
+                yield return new WaitForSeconds(0.4f);   // o clipe entra
+                while (Poser.Busy) yield return null;
+            }
+            yield return new WaitForSeconds(1.2f);
+            Pose(-1);
         }
 
         bool heard;
@@ -276,7 +304,7 @@ namespace Whiskers
             }
             toy = thrown;
             toy.Catch(this);
-            Interactions.Sound("patinha", 0.4f);
+            Sound.Play("patada", 0.76f, this);
             inv.Played(this, thrown.item);
             Hearts(2);
             void Tap(string e) { if (e.StartsWith("patada") && toy != null) toy.Nudge(e.EndsWith("E") ? -1f : 1f); }
@@ -309,6 +337,7 @@ namespace Whiskers
             Body.Halt();
             Pose(1);
             Say("*não alcança*", 2.5f);
+            Voice();
             if (t != null) t.Hint();
             yield return new WaitForSeconds(1.4f);
         }
@@ -319,7 +348,7 @@ namespace Whiskers
         {
             faceIzzy = false;
             Taps = 0;
-            void Tap(string e) { if (e.StartsWith("patada") && Flat(lure.position) < 0.62f) { Taps++; Interactions.Sound("patinha", 0.35f); } }
+            void Tap(string e) { if (e.StartsWith("patada") && Flat(lure.position) < 0.62f) { Taps++; Sound.Play("pena", 0.66f, this); } }
             AnimEvent += Tap;
             bool near = false;
             try

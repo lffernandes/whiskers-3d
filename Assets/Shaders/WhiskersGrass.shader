@@ -14,6 +14,9 @@ Shader "Whiskers/Grass"
         _WindDir ("Direcao do vento (xz)", Vector) = (1, 0, 0.4, 0)
         _WindStrength ("Forca do vento (m)", Range(0, 0.5)) = 0.12
         _WindSpeed ("Velocidade do vento", Range(0, 5)) = 1.4
+        [ToggleUI] _ColorFromX ("Cor pelo uv.x (miudezas)", Float) = 0
+        _ShrinkFrom ("Encolhe a partir de (m, 0 = nunca)", Float) = 0
+        _ShrinkTo ("Some em (m)", Float) = 0
     }
 
     SubShader
@@ -33,10 +36,14 @@ Shader "Whiskers/Grass"
             float4 _WindDir;
             float _WindStrength;
             float _WindSpeed;
+            half _ColorFromX;
+            float _ShrinkFrom;
+            float _ShrinkTo;
         CBUFFER_END
 
         float4 _Pushers[8];    // global (GrassField): xyz = pes de quem passa (Izzy, gatos), w = raio
         float _PusherCount;
+        float4 _Vento;         // global (Wind): x relogio, y forca, w ligado
 
         struct Attributes
         {
@@ -49,11 +56,12 @@ Shader "Whiskers/Grass"
         float3 Sway(float3 ws, float h, float3 origin)
         {
             float bend = h * h;
-            float t = _Time.y * _WindSpeed;
+            float gust = _Vento.w > 0.5 ? _Vento.y : 1.0;
+            float t = (_Vento.w > 0.5 ? _Vento.x : _Time.y) * _WindSpeed;
             float2 dir = normalize(_WindDir.xz);
             float wave = sin(t * 0.8 - dot(origin.xz, dir) * 0.35) * 0.5 + 0.5;
             float flutter = sin(t * 3.1 + origin.x * 1.7 + origin.z * 1.3) * 0.3;
-            float2 disp = dir * (wave * 0.9 + flutter) * _WindStrength * bend;
+            float2 disp = dir * (wave * 0.9 + flutter) * _WindStrength * gust * bend;
             // Izzy e os gatos abrem a grama ao passar
             for (int k = 0; k < 8; k++)
             {
@@ -72,7 +80,9 @@ Shader "Whiskers/Grass"
         float3 SwayedWorldPos(Attributes v, out float3 origin)
         {
             origin = TransformObjectToWorld(float3(0, 0, 0));
-            return Sway(TransformObjectToWorld(v.positionOS.xyz), v.uv.y, origin);
+            float3 ws = TransformObjectToWorld(v.positionOS.xyz);
+            if (_ShrinkTo > 0.0) ws = lerp(ws, origin, smoothstep(_ShrinkFrom, _ShrinkTo, distance(origin, _WorldSpaceCameraPos)));
+            return Sway(ws, v.uv.y, origin);
         }
         ENDHLSL
 
@@ -112,7 +122,7 @@ Shader "Whiskers/Grass"
                 float3 ws = SwayedWorldPos(v, origin);
                 o.positionWS = ws;
                 o.positionCS = TransformWorldToHClip(ws);
-                o.h = v.uv.y;
+                o.h = _ColorFromX > 0.5h ? v.uv.x : v.uv.y;
                 o.tint = frac(sin(dot(origin.xz, float2(12.9898, 78.233))) * 43758.5453);
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;
@@ -137,7 +147,7 @@ Shader "Whiskers/Grass"
                 half shadow = smoothstep(0.15h, 0.85h, mainLight.shadowAttenuation + (wash - 0.5h) * wc * 0.3h);
                 half band = smoothstep(_RampThreshold - _RampSmooth, _RampThreshold + _RampSmooth, dot(N, mainLight.direction) * 0.5h + 0.5h);
                 half lit = band * shadow * mainLight.distanceAttenuation;
-                half3 color = albedo * mainLight.color * lerp(_ShadowColor.rgb, 1.0h, lit);
+                half3 color = albedo * lerp(_ShadowColor.rgb * ShadeLight(mainLight.color, 1.0h), mainLight.color, lit);
                 color += albedo * SampleSH(N) * _AmbientStrength;
 
                 #if defined(_ADDITIONAL_LIGHTS)

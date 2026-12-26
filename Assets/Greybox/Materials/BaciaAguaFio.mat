@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BaciaAguaFio
+  m_Shader: {fileID: 4800000, guid: 3e99af4ffbcaf184da5fe2f04d0887bc, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 3000
+  stringTagMap: {}
+  disabledShaderPasses:
+  - DepthOnly
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _Dst: 10
+    - _Fluxo: 1
+    - _Fundura: 0.9
+    - _Src: 5
+    - _ZW: 0
+    m_Colors:
+    - _Centro: {r: 0, g: 0, b: 1, a: 1}
+    - _Deep: {r: 0.18399996, g: 0.525, b: 0.69, a: 1}
+    - _Foam: {r: 0.96999997, g: 0.96999997, b: 0.93, a: 1}
+    - _Giro: {r: 1, g: 0, b: 0, a: 0}
+    - _Pedra: {r: 0.72, g: 0.7, b: 0.65999997, a: 1}
+    - _Q01: {r: 999, g: 999, b: 999, a: 999}
+    - _Q23: {r: 999, g: 999, b: 999, a: 999}
+    - _Queda: {r: 0.45700002, g: 0.112, b: 0, a: 0}
+    - _Shallow: {r: 0.49799997, g: 0.863, b: 0.824, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

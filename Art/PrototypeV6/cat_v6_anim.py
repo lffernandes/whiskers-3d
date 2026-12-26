@@ -2,7 +2,8 @@
 # cotovelo pra tras, joelho pra frente, calcanhar e punho rolando antes de sair do chao.
 # Sozinho, refaz so os clipes dos .blend prontos: blender --background --factory-startup --python cat_v6_anim.py -- <saida_unity> <gatos...>
 import bpy, math, os, sys
-from mathutils import Matrix, Vector, Euler
+import numpy as np
+from mathutils import Matrix, Vector, Euler, Quaternion
 
 FPS = 30
 FUR = ["Fur_cheek.L", "Fur_cheek.R", "Fur_chest", "Fur_flank.L", "Fur_flank.R"]
@@ -19,20 +20,25 @@ def pulse(t, a, b, c, d): return ss(a, b, t) * (1 - ss(c, d, t))      # sobe, se
 
 def body_shape(rig, cat):
     names = {g.index: g.name for g in cat.vertex_groups}
-    belly, tail, paws = {}, 0.0, {}
+    belly, tail, paws, body = {}, 0.0, {}, {}
     inv = {b.name: b.matrix_local.inverted() for b in rig.data.bones}
     for v in cat.data.vertices:
         if not v.groups: continue
         n = names[max(v.groups, key=lambda g: g.weight).group]
+        if not n.startswith("Tail"):                                  # corpo todo com os pesos de verdade, pra quando ele vira de costas
+            total = sum(g.weight for g in v.groups if names[g.group] in inv)
+            for g in v.groups:
+                b = names[g.group]
+                if b in inv: body.setdefault(b, []).append((v.index, g.weight / total, *(inv[b] @ v.co), 1.0))
         if n in ("hips", "spine", "chest", "front_lower.L", "front_lower.R"): belly.setdefault(n, []).append(inv[n] @ v.co)
         elif n == "Tail_3":
             q = inv[n] @ v.co; tail = max(tail, math.hypot(q.x, q.z))
         if any("_paw." in names[g.group] and g.weight > 0.3 for g in v.groups):
             k = next(names[g.group] for g in v.groups if "_paw." in names[g.group]); paws.setdefault(k, []).append(v.co - rig.data.bones[k].tail_local)
-    return belly, tail, paws
+    return belly, tail, paws, {b: np.array(q) for b, q in body.items()}
 
 def make_actions(rig, cat):
-    belly, tail_r, paws = body_shape(rig, cat)
+    belly, tail_r, paws, skin = body_shape(rig, cat)
     soles = {}
     def sole(paw, pitch):      # altura da ponta do osso com a sola de verdade encostada no chao, nesse giro
         k = (paw, round(pitch))
@@ -56,8 +62,12 @@ def make_actions(rig, cat):
         return base(name) @ Matrix.LocRotScale(b.location, b.rotation_euler, None)
     def R(bone, x=0.0, y=0.0, z=0.0): pb[bone].rotation_euler = tuple(math.radians(a) for a in (x, y, z))
     def aim(bone, d):
-        local = base(bone).to_3x3().inverted() @ Vector(d)
-        pb[bone].rotation_euler = Vector((0, 1, 0)).rotation_difference(local).to_euler("XYZ", last.get(bone, Euler((0, 0, 0))))
+        inv = base(bone).to_3x3().inverted(); near = last.get(bone, Euler((0, 0, 0)))
+        if "_" in bone and bone.split("_")[0] in ("front", "back"):      # perna: gira pra frente e pra tras e so depois abre; o caminho mais curto torcia a pata ao passar de meia volta
+            r3 = rest[bone].to_3x3(); q = r3 @ Vector((0, 1, 0)); d = Vector(d).normalized()
+            swing = Matrix.Rotation(math.atan2(d.z, d.y) - math.atan2(q.z, q.y), 3, "X"); v = swing @ q
+            pb[bone].rotation_euler = (inv @ v.rotation_difference(d).to_matrix() @ swing @ r3).to_euler("XYZ", near); return
+        pb[bone].rotation_euler = Vector((0, 1, 0)).rotation_difference(inv @ Vector(d)).to_euler("XYZ", near)
     def lowest(): return min((world(n) @ q).z for n, qs in belly.items() for q in qs)
     def up(z, y=0.0): pb["root"].location = (0, z + lift, -y)       # root e vertical: Y local = altura, Z local = -y do mundo
     def hip(kind, s): return base(f"{kind}_upper.{s}").translation
@@ -72,8 +82,7 @@ def make_actions(rig, cat):
         l1, l2 = length[U], length[Lw]
         r = min(max(d.length, abs(l1 - l2) + 0.012), (l1 + l2) * 0.995); d = d.normalized()
         a = math.acos(max(-1, min(1, (l1 * l1 + r * r - l2 * l2) / (2 * l1 * r))))
-        side = Vector((0, 1 if kind == "front" else -1, 0)); side = side - d * side.dot(d)     # cotovelo pra tras, joelho pra frente
-        if side.length < 0.05: side = Vector((0, 0, 1)) - d * d.z
+        side = Vector((1 if kind == "front" else -1, 0, 0)).cross(d)     # cotovelo pra tras, joelho pra frente: dobradica, nunca vira de lado
         knee = d * math.cos(a) * l1 + side.normalized() * math.sin(a) * l1
         aim(U, knee); aim(Lw, d * r - knee); aim(P, pd)
     def stand(kinds=("front", "back"), dy=0.0):
@@ -95,7 +104,8 @@ def make_actions(rig, cat):
     def eyes(open_):
         for s in LR: pb[f"eye.{s}"].scale = (1, max(0.1, open_), 1)
     def mouth(k):                                                     # 0 fechada, 1 miado
-        pb["mouth"].scale = (1 + 7.5 * k, 1 + 9 * k, 1 + 2 * k); pb["mouth"].location = (0, -0.006 * k, 0); R("jaw", 13 * k)
+        pb["mouth"].scale = (1 + 7.5 * k, 1 + 9 * k, 1 + 2 * k); pb["mouth"].location = (0, -0.006 * k, -0.021 * k)      # o Z desconta a escala: a boca fica no focinho
+        R("jaw", 13 * k)
     def ears(l=0.0, r=0.0, zl=0.0, zr=0.0): R("ear.L", l, 0, zl); R("ear.R", r, 0, -zr)
 
     def clip(name, frames, fn, loop=True):
@@ -194,7 +204,7 @@ def make_actions(rig, cat):
         R("neck", 20, 3 * math.sin(p), 2 * math.sin(p + 0.5)); R("head", -17, 2 * math.sin(p)); ears(7, 7); eyes(1.12)
         for i in range(4): R(f"Tail_{i + 1}", (-52, -4, 8, 12)[i], 0, (2, 3, 8, 18)[i] * math.sin(p - i * 0.6))
         fur(3, p)
-        for kind, s, off in (("back", "L", 0), ("front", "L", 0.22), ("back", "R", 0.5), ("front", "R", 0.72)): step(kind, s, t - off, 0.07, 0.030, 0.68, 18, 46)     # mesmos numeros no CatSetup
+        for kind, s, off in (("back", "L", 0), ("front", "L", 0.22), ("back", "R", 0.5), ("front", "R", 0.72)): step(kind, s, t - off, 0.07, 0.022, 0.68, 18, 10)     # mesmos numeros no CatSetup
     clip("Stalk", 26, stalk)
     def stretch(t):      # cotovelo no chao, garupa la em cima, costas em arco
         p = TAU * t; b = math.sin(p)
@@ -216,21 +226,60 @@ def make_actions(rig, cat):
         foot("front", "L", mix(H.y - 0.052, H.y - 0.098 + 0.012 * wash, k), mix(BALL, H.z + 0.018 + 0.006 * lick + 0.03 * wash, k), mix(0, -50 + 20 * wash, k), -0.026 * k)
         eyes(1 - 0.75 * k); mouth(0.18 * max(0, lick)); ears(-4 * k, 0); fur(1.5, TAU * t); tail_floor(TAU * t)
     clip("Groom", 120, groom)
-    def bat(t):          # olho no brinquedo, um golpe de cada pata: arma, bate, volta
-        up(-0.016, -0.004); R("spine", 2); side = 0; paw = {}
+    def bat(t):          # sentado, olho no brinquedo, um golpe de cada pata: arma, bate, volta
+        side = 0; paw = {}; sit_body(); F = {s: hip("front", s).y - 0.052 for s in LR}
         for s, t0, m in (("L", 0.08, 1), ("R", 0.54, -1)):
             u = (t - t0) / 0.38
             if 0 < u < 1:
                 arm, hit = pulse(u, 0, 0.35, 0.45, 0.62), pulse(u, 0.42, 0.58, 0.64, 0.95); k = max(arm, hit); side += m * k
-                paw[s] = (FOOT["front"] - 0.018 * arm - 0.072 * hit, BALL + 0.085 * arm + 0.03 * hit, 48 * arm - 22 * hit, -0.012 * hit)
-        R("chest", 3, 3.5 * side, 0); stand(("back",)); [foot("front", s, *paw.get(s, (FOOT["front"],))) for s in LR]; R("neck", 5, 0, -4 * side); R("head", 7, 5 * side, -7 * side); eyes(1.1)
-        p = TAU * t; tail(16, 6, 2 * p); fur(5, 2 * p); ears(5, 5)
+                paw[s] = (F[s] - 0.024 * arm - 0.070 * hit, BALL + 0.095 * arm + 0.045 * hit, 48 * arm - 22 * hit, -0.012 * hit)
+        R("chest", 9, 3.0 * side, 0); sit_legs(()); [foot("front", s, *paw.get(s, (F[s],))) for s in LR]; R("neck", 27, 0, -4 * side); R("head", 14, 5 * side, -7 * side); eyes(1.1)
+        p = TAU * t; tail_floor(p, 0.2); fur(4, 2 * p); ears(5, 5)
     clip("BatToy", 60, bat)
-    def meow(t):         # sobe a cabeca, abre a boca duas vezes
+    def meow(t):         # sentado: sobe a cabeca, abre a boca duas vezes
         k = pulse(t, 0, 0.18, 0.80, 1.0); m = pulse(t, 0.16, 0.24, 0.34, 0.44) + 0.75 * pulse(t, 0.52, 0.58, 0.64, 0.74)
-        up(-0.003); R("chest", -2 * k); R("neck", -9 * k - 3 * m); R("head", -6 * k - 4 * m, 4 * k); mouth(m); eyes(1 - 0.5 * m); ears(-7 * m, -7 * m, -5 * m, -5 * m)
-        p = TAU * t; tail(8, 8, p, wave=3); fur(2, p); stand()
+        sit_body(); R("chest", 9 - 2 * k); R("neck", 24 - 9 * k - 3 * m); R("head", 10 - 6 * k - 4 * m, 4 * k); mouth(m); eyes(1 - 0.5 * m); ears(-7 * m, -7 * m, -5 * m, -5 * m)
+        p = TAU * t; fur(2, p); sit_legs(); tail_floor(p)
     clip("Meow", 48, meow)
+    side_, lying = {}, {}; on_skin = np.unique(np.concatenate([q[:, 0] for q in skin.values()]).astype(int))
+    def roll(t):         # deitado, cai de lado ate ficar de costas, bochecha no chao, patas moles amassando o ar, e volta
+        nonlocal lift
+        k = pulse(t, 0.05, 0.25, 0.72, 0.94); w = pulse(t, 0.03, 0.22, 0.74, 0.93); air = pulse(t, 0.22, 0.30, 0.66, 0.74); p = TAU * t
+        phi = 158 * k + 9 * math.sin(3 * p) * air; take = lambda: {b.name: b.rotation_euler.to_quaternion() for b in pb}
+        if not lying:                                                   # a pose de partida e uma so: refeita a cada quadro, a altura mudava e a pata pulava
+            lift = 0.0; lie(0); low = lowest()
+            for _ in range(3):
+                if low >= 0.001: break
+                lift += 0.002 - low; lie(0); low = lowest()
+            lying.update(take())
+        A = lying
+        for b in pb: b.rotation_euler = (0, 0, 0)
+        up(0); R("hips", 4); R("spine", -5 + 3 * math.sin(3 * p) * air); R("chest", -6, 0, 5 * math.sin(3 * p) * air); fur(4, 3 * p)
+        for s, m, q in (("L", 1, 0.0), ("R", -1, math.pi)):                                 # patas no referencial do corpo: dobradas, a mao caida
+            b = math.sin(4 * p + q) * air
+            aim(f"front_upper.{s}", (0.30 * m, -0.35 - 0.12 * b, -0.80)); aim(f"front_lower.{s}", (0.05 * m, -0.80, -0.45 + 0.25 * b)); aim(f"front_paw.{s}", (0, -0.75, 0.45 - 0.35 * b))
+            aim(f"back_upper.{s}", (0.42 * m, -0.60, -0.55 + 0.08 * b)); aim(f"back_lower.{s}", (0.14 * m, 0.55, -0.75)); aim(f"back_paw.{s}", (0.05 * m, -0.75, -0.40 + 0.12 * b))
+        ears(-6 * w, -6 * w, -10 * w, -10 * w); eyes(1 - 0.72 * w + 0.45 * pulse(t, 0.44, 0.47, 0.52, 0.56)); B = take()
+        for b in pb:                                                    # sempre pelo mesmo lado: com as poses a quase meia volta uma da outra, o slerp trocava de caminho no meio
+            a, c = A[b.name], B[b.name]; c = a.conjugated() @ (c * side_.setdefault(b.name, 1 if a.dot(c) >= 0 else -1)); ax = Vector((c.x, c.y, c.z))
+            q = a @ Quaternion(ax if ax.length > 1e-6 else (1, 0, 0), 2 * math.atan2(ax.length, c.w) * w)
+            b.rotation_euler = q.to_euler("XYZ", last.get(b.name, Euler((0, 0, 0))))
+        R("root", 0, 0, phi); spin = lambda a: Matrix.Rotation(math.radians(-a), 3, "Y")   # em volta do eixo do corpo
+        s0 = 1 if ((rel["root"] @ Matrix.Rotation(1.0, 4, "Z")).to_3x3() @ rel["root"].to_3x3().inverted() - spin(math.degrees(1.0))).median_scale < 1e-3 else -1
+        head = min(phi, 96) if phi > 0 else phi                                            # a cabeca para de lado: a orelha fica fora do chao
+        for n_, a, x in (("neck", mix(phi, head, 0.55), 5 * w), ("head", head + 5 * math.sin(3 * p + 0.6) * air, 6 * w)):
+            q = base(n_).to_3x3().inverted() @ (spin(s0 * (a - phi)) @ base(n_).to_3x3()); e = q.to_quaternion() @ pb[n_].rotation_euler.to_quaternion() @ Euler((math.radians(x), 0, 0)).to_quaternion()
+            pb[n_].rotation_euler = e.to_euler("XYZ", last.get(n_, Euler((0, 0, 0))))
+        pb["root"].location = (0, 0, 0)
+        for _ in range(2):
+            z = np.zeros(len(cat.data.vertices))
+            for b_, q_ in skin.items(): np.add.at(z, q_[:, 0].astype(int), q_[:, 1] * (q_[:, 2:] @ np.array(world(b_)[2])))
+            low = z[on_skin].min(); pb["root"].location.y += 0.001 - low
+        r = max(tail_r, 0.026) + 0.006
+        for i, (d0, d1) in enumerate(zip(((0.35, 0.95), (0.95, 0.45), (1.0, -0.45), (0.45, -1.0)), ((0.25, 1.0), (0.5, 0.85), (0.75, 0.6), (0.9, 0.35)))):    # rabo solto no chao, varrendo
+            sw = 0.35 * math.sin(3 * p - i * 0.7) * air; x, y = mix(d0[0], d1[0] + sw, w), mix(d0[1], d1[1], w); n_ = f"Tail_{i + 1}"
+            dz = max(-0.93, min(0.3, (r - base(n_).translation.z) / length[n_])); h = math.sqrt(1 - dz * dz) / math.hypot(x, y); aim(n_, (x * h, y * h, dz))
+    clip("Roll", 114, roll, loop=False)
     def pounce(t):       # sai do agachado, estica no ar (a curva do salto e do HouseCat) e amortece dobrando as juntas
         crouch = 1 - ss(0, 0.13, t); air = pulse(t, 0.03, 0.2, 0.52, 0.68); land = math.sin(math.pi * ss(0.6, 1.0, t))
         up(-0.055 * crouch - 0.003 - 0.05 * land); R("hips", -6 * crouch + 5 * air); R("spine", -6 * air + 5 * land); R("chest", 6 * crouch - 5 * air + 3 * land); R("neck", -5 * air + 3 * land); R("head", 3 * air - 4 * land)

@@ -39,7 +39,8 @@
 .hidden { display: none; }
 /* aparecer e sumir suave: hud, avisos de canto, conversa */
 #hud, #world, #toasts { transition-property: opacity; transition-duration: 0.25s; }
-.hud-tr > *, .hud-br, .quick, .quick__name, .doing, .talk, .title-screen { transition-property: opacity; transition-duration: 0.25s; }
+.hud-tr > *, .hud-br, .quick, .quick__name, .doing, .talk, .title-screen, .mission { transition-property: opacity; transition-duration: 0.25s; }
+.tag { transition-property: opacity; transition-duration: 0.15s; }
 .away { opacity: 0; }
 .wrap { flex-wrap: wrap; }
 
@@ -152,6 +153,7 @@ Label { padding: 0; margin: 0; }
 .bar--leaf .bar__fill { background-color: var(--leaf); }
 .bar--terracotta .bar__fill { background-color: var(--terracotta); }
 .bar--lilac .bar__fill { background-color: var(--lilac); }
+.bar--fio .bar__fill { background-color: #C23A33; }   /* o fio vermelho: so o vinculo usa */
 
 /* ---------- HUD ---------- */
 .hud-tl { position: absolute; left: 40px; top: 40px; align-items: flex-start; }
@@ -191,7 +193,7 @@ Label { padding: 0; margin: 0; }
 .hint > .key { margin-right: 6px; }
 .hint > .icon { width: 22px; height: 22px; margin-right: 4px; }
 
-/* ---------- etiquetas presas no mundo (gatos, portas, balcao, dona) ---------- */
+/* ---------- etiquetas presas no mundo (gatos, portas, balcao, tutora) ---------- */
 .tag {
     position: absolute;
     translate: -50% -100%;
@@ -281,6 +283,15 @@ Label { padding: 0; margin: 0; }
     transition-property: translate; transition-duration: 0.35s; transition-timing-function: ease-out-back;
 }
 .phone--in { translate: 0 0; }
+.phone__dim { background-color: var(--night-deep); opacity: 0; transition-property: opacity; transition-duration: 0.3s; }
+.phone__dim--on { opacity: 0.15; }
+.stamp {
+    position: absolute; right: 10px; bottom: 10px; width: 76px; height: 76px; border-radius: 38px;
+    border-color: #C23A33; border-width: 5px; background-color: var(--cream);
+    align-items: center; justify-content: center; rotate: -14deg;
+}
+.stamp > .icon { width: 44px; height: 44px; -unity-background-image-tint-color: #C23A33; }
+.typing { flex-direction: row; align-items: center; }
 .phone__screen {
     flex-grow: 1;
     background-color: var(--cream);
@@ -337,6 +348,9 @@ Label { padding: 0; margin: 0; }
 /* ---------- modo foto ---------- */
 .vf__corner { position: absolute; width: 70px; height: 70px; border-color: var(--cream); }
 .vf--good .vf__corner { border-color: var(--leaf); }
+.vf { transition-property: opacity; transition-duration: 0.2s; }
+.vf__shutter { position: absolute; left: 0; right: 0; height: 0; background-color: var(--night-deep); }
+.photo__blank { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: var(--cream-shade); }
 .vf__cross {
     position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; translate: -50% -50%;
     border-color: var(--cream); border-width: 3px; border-radius: 13px;
@@ -457,6 +471,19 @@ Label { padding: 0; margin: 0; }
 .logo { white-space: nowrap; font-size: 104px; -unity-font-style: bold; color: var(--cream); -unity-text-outline-color: var(--ink); -unity-text-outline-width: 3px; text-shadow: 0 5px 0 rgba(46, 28, 26, 0.55); }
 .thread--logo { margin: -14px 0 18px 8px; }
 
+/* viagem: a ilustracao do lugar ocupa a tela; o cartao fica na parte calma de cada uma */
+.loading--place { align-items: stretch; justify-content: flex-start; background-color: var(--ink); }
+.loading__art { position: absolute; left: 0; top: 0; right: 0; bottom: 0; -unity-background-scale-mode: scale-and-crop; }
+.loading--place > .loading__content { position: absolute; width: 640px; max-width: 46%; padding: 24px 32px 20px 32px; align-items: stretch; }
+.loading--floresta > .loading__content { right: 5%; top: 7%; }
+.loading--cidade > .loading__content { left: 5%; bottom: 8%; }
+.loading--ilha > .loading__content { left: 2.5%; bottom: 7%; width: 540px; max-width: 40%; }
+.loading__name { font-size: 40px; -unity-font-style: bold; color: var(--text); }
+.loading__tip { font-size: 27px; color: var(--text); white-space: normal; margin: 6px 0 4px 0; }
+.loading--place .loading__stage { width: 430px; max-width: 100%; align-self: center; }
+.loading--place .loading__text { font-size: 22px; margin-top: 4px; -unity-text-align: middle-center; }
+.skip { position: absolute; right: 40px; bottom: 40px; }
+
 /* ---------- conversa ---------- */
 .talk { position: absolute; left: 0; right: 0; bottom: 40px; align-items: center; }
 .talk__card { width: 1040px; max-width: 92%; padding: 16px 26px 12px 26px; }
@@ -505,3 +532,38 @@ Label { padding: 0; margin: 0; }
 .swatch--locked > .swatch__color { opacity: 0.35; }
 .swatch--locked { border-color: var(--text-soft); background-color: var(--cream-shade); }
 .slot__count.swatch__lock { top: 26px; left: 2px; right: 2px; padding: 0; -unity-text-align: middle-center; }
+
+/* mapa: vista de cima num papel, marcas por cima, missoes ao lado */
+.screen--map { width: 1460px; }
+.map { flex-shrink: 0; align-items: center; margin-right: 18px; }
+.map__paper {
+    width: 690px; height: 690px; background-color: var(--cream-deep);
+    border-color: var(--ink); border-width: var(--outline); border-radius: var(--radius); overflow: hidden;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+.map__side { flex-grow: 1; flex-basis: 0; }
+.map__card { margin-bottom: 10px; }
+.map__card > .btn { align-self: flex-start; margin-top: 8px; }
+.map__card .row > .icon { margin-right: 8px; }
+.map__card .strong { white-space: normal; flex-shrink: 1; }
+.map__card .wrap > .chip { margin: 6px 8px 2px 0; }
+.map__card--on { border-color: var(--terracotta-deep); background-color: #FFF8EC; }
+.pin {
+    position: absolute; width: 46px; height: 46px; padding: 0; margin: 0; translate: -50% -50%;
+    align-items: center; justify-content: center; background-color: var(--cream);
+    border-color: var(--ink); border-width: 2px; border-bottom-width: 4px; border-radius: 23px;
+}
+.pin > .icon { width: 28px; height: 28px; margin: 0; }
+.pin__name {
+    position: absolute; top: 44px; font-size: 18px; -unity-font-style: bold; white-space: nowrap; color: var(--text);
+    background-color: rgba(251, 243, 230, 0.92); padding: 0 8px; border-radius: 9px;
+}
+.pin--unknown { background-color: var(--lilac); }
+.pin--goal { background-color: var(--honey); width: 56px; height: 56px; border-radius: 28px; border-width: 3px; }
+.pin--goal > .pin__name { top: 54px; }
+.pin--on, .pin:focus { border-color: var(--terracotta-deep); border-width: 4px; background-color: #FFF8EC; }
+.pin--goal.pin--on, .pin--goal:focus { background-color: var(--honey); }
+.pin--me { background-color: var(--terracotta); }
+.pin--me > .pin__name { top: -30px; }
+.pin--me > .icon { -unity-background-image-tint-color: var(--cream); }
+.big .map__paper { width: 560px; height: 560px; }

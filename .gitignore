@@ -32,3 +32,7 @@ crashlytics-build.properties
 # backups automaticos do Blender
 *.blend1
 __pycache__/
+
+# caminhos deste computador
+CLAUDE.local.md
+.claude/settings.local.json

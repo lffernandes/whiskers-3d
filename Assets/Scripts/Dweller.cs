@@ -30,7 +30,7 @@ namespace Whiskers
         const float Above = 0.084f;                // altura do punho sobre as teclas
         const float Lean = 9f;                     // tronco pra frente: o braco dele e curto
 
-        struct Arm { public Transform shoulder, elbow, hand; }
+        internal struct Arm { public Transform shoulder, elbow, hand; }
         Arm armL, armR;
         Transform spine, head;
 
@@ -117,7 +117,7 @@ namespace Whiskers
         }
 
         // Dois ossos (lei dos cossenos), cotovelo pra fora e pra baixo. O IK do Animator erra o punho por 3 a 4 cm.
-        static void Reach(Arm a, Vector3 at, Vector3 outward)
+        internal static void Reach(Arm a, Vector3 at, Vector3 outward)
         {
             var o = a.shoulder.position;
             float up = Vector3.Distance(o, a.elbow.position), fore = Vector3.Distance(a.elbow.position, a.hand.position);

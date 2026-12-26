@@ -20,12 +20,11 @@ namespace Whiskers
 
         Izzy izzy; SaveGame save; TopDownCamera view;
         VisualElement title;
-        AudioSource purr, theme;
         Ui.Screen pause, settings, credits;
         bool wasFrozen;
         float pitch, distance;
 
-        void Awake() { Playing = Paused = false; Time.timeScale = 1f; Application.targetFrameRate = -1; }
+        void Awake() { Playing = Paused = false; Time.timeScale = 1f; Prefs.Pace(false); }
         void Start() { if (save == null) Loading.Boot(); }   // vindo da cidade o Loading ja esta aberto e chama Prepare
 
         public bool NeedsTitle => save == null && title == null;
@@ -55,6 +54,7 @@ namespace Whiskers
             view = Camera.main != null ? Camera.main.GetComponent<TopDownCamera>() : null;
             if (view != null) { pitch = view.pitch; distance = view.distance; }
             if (!Loading.Busy) { Playing = true; return; }      // Play direto na cidade
+            Ui.Fade(Ui.Layer("hud"), false); Ui.Fade(Ui.Layer("world"), false);   // antes do primeiro desenho: nasce escondida
             if (view != null && !Prefs.Now.reduceMotion && Prefs.Now.cameraSway) { view.pitch = pitch * 0.85f; view.distance = distance * 0.8f; }
             izzy.Frozen = true;
         }
@@ -62,21 +62,14 @@ namespace Whiskers
         void Update()
         {
             if (NeedsTitle) return;
-            if (save == null) Application.targetFrameRate = Application.isFocused ? -1 : 30;   // atras de outra janela, gasta pouco
+            if (save == null) Prefs.Pace(idle: !Application.isFocused);
             if (!Loading.Busy && Loading.Trouble is { } why)
             {
                 Loading.Trouble = null;
                 Ui.Confirm("close", why.title, why.text, "Tentar de novo", save == null ? "Ficar no menu" : "Continuar jogando", save == null ? SaveGame.Again : save.Leave);
             }
-            if (save == null)
-            {
-                bool quiet = Loading.Busy || !Ui.Awake;
-                purr.volume = Mathf.MoveTowards(purr.volume, quiet ? 0f : 0.35f * Prefs.Now.ambience / 100f, Time.unscaledDeltaTime);
-                theme.volume = Mathf.MoveTowards(theme.volume, quiet ? 0f : 0.5f * Prefs.Now.music / 100f, Time.unscaledDeltaTime);
-                if (!quiet && !theme.isPlaying) theme.Play();   // comeca do inicio, com a tela ja a vista
-            }
-            else if (!Playing && !Loading.Busy) Enter();
-            Ui.HoldToasts = Open || Dialogue.IsOpen || Ui.Top != null || izzy.Frozen && !izzy.Acting;   // o aviso espera a conversa ou o menu acabar
+            if (save != null && !Playing && !Loading.Busy) Enter();
+            Ui.HoldToasts = Open || Interactions.Scene || Dialogue.IsOpen || Ui.Top != null || izzy.Frozen && !izzy.Acting;   // o aviso espera a conversa ou o menu acabar
             if (Playing && !Loading.Busy && !Controls.Listening && Controls.Pause.WasPressedThisFrame())
             {
                 if (Paused) { if (Ui.Top == pause.scrim && !Controls.Cancel.WasPressedThisFrame()) Pause(false); }   // Esc ja e o Voltar da tela
@@ -89,14 +82,14 @@ namespace Whiskers
         {
             Playing = true;
             if (view != null) { view.pitch = pitch; view.distance = distance; }   // a camera volta amortecida
-            izzy.Frozen = false;
+            izzy.Frozen = Ferry.Sailing;   // chegando de barco: quem solta e o barco
         }
 
         // ---------- HUD: some inteira quando outra tela esta com a Izzy ----------
         void LateUpdate()
         {
             bool on = Playing && !Paused && izzy != null && (!izzy.Frozen || izzy.Acting);
-            Ui.Fade(Ui.Layer("hud"), on);
+            Ui.Fade(Ui.Layer("hud"), on && !Interactions.Scene);
             Ui.Fade(Ui.Layer("world"), on);
             Ui.Fade(Ui.Layer("toasts"), !Ui.HoldToasts);
         }
@@ -104,10 +97,6 @@ namespace Whiskers
         // ---------- menu principal ----------
         void BuildTitle()
         {
-            purr = gameObject.AddComponent<AudioSource>();
-            purr.clip = Resources.Load<AudioClip>("Sfx/ronrom"); purr.loop = true; purr.volume = 0f; purr.Play();
-            theme = gameObject.AddComponent<AudioSource>();
-            theme.clip = Resources.Load<AudioClip>("Musica/tema"); theme.loop = true; theme.volume = 0f; theme.playOnAwake = false;
             title = Ui.El("layer title-screen", Ui.Layer("screens"));
             TitleArt.Build(title);
             var col = Ui.El("title-screen__col", title);
@@ -188,7 +177,7 @@ namespace Whiskers
             var bag = Ui.Btn("backpack", "Mochila", () => Go(() => GetComponent<BagScreen>().SetOpen(true)), "btn--big", s.body);
             var book = Ui.Btn("book", "Diário", () => Go(() => GetComponent<Whiskbook>().OpenAt("diario")), "btn--big", s.body);
             Ui.Btn("settings", "Configurações", ShowSettings, "btn--big", s.body);
-            Ui.Btn("home", "Salvar e ir para o menu", () => Ui.Confirm("home", "Ir para o menu?", "O jogo é salvo antes. A Izzy recomeça no ponto inicial da cidade.", "Salvar e sair", "Continuar jogando", ToTitle), "btn--big", s.body);
+            Ui.Btn("home", "Salvar e ir para o menu", () => Ui.Confirm("home", "Ir para o menu?", "O jogo é salvo antes. A Izzy recomeça em casa, no mesmo período.", "Salvar e sair", "Continuar jogando", ToTitle), "btn--big", s.body);
             s.scrim.RegisterCallback<GeometryChangedEvent>(_ => { bag.SetEnabled(!wasFrozen); book.SetEnabled(!wasFrozen); });
             return s;
         }
@@ -206,10 +195,12 @@ namespace Whiskers
             {
                 credits = Ui.NewScreen("book", "Créditos", () => credits.Show(false));
                 foreach (var (what, who) in new[] {
+                    ("Um jogo de", "lz.fernandes"),
                     ("Letra", "Fredoka, The Fredoka Project Authors (SIL Open Font License 1.1)"),
                     ("Símbolos", "Material Symbols, Google (Apache License 2.0)"),
                     ("Animações de base", "Quaternius (CC0)"),
                     ("Texturas", "Poly Haven (CC0)"),
+                    ("Música e sons", "Gerados com ACE-Step 1.5 e MOSS-SoundEffect 2.0. Passos na grama: Fantozzi (CC0)"),
                     ("Feito com", "Unity e Blender") })
                 {
                     var c = Ui.El("card card--dim option card--read", credits.body); c.focusable = true;
@@ -265,6 +256,7 @@ namespace Whiskers
 
         void Tab(int k)
         {
+            if (tab != k) Sound.Ui("ui_aba");
             tab = k;
             int i = 0;
             tabs.Query<Button>().ForEach(b => b.EnableInClassList("tab--on", i++ == k));
@@ -293,8 +285,10 @@ namespace Whiskers
                     Flip("Inverter câmera na vertical", "Empurrar para cima olha para baixo.", () => p.invertY, v => p.invertY = v);
                     Flip("Balanço da câmera", "Respiração leve, giro lento ao ver de perto e movimento da tela inicial.", () => p.cameraSway, v => p.cameraSway = v);
                     Flip("Reduzir animações", "Telas aparecem na hora e a tela inicial fica parada.", () => p.reduceMotion, v => p.reduceMotion = v);
-                    Flip("Relógio sem pressa", "Esconde a barra que mostra quanto falta do período.", () => p.calmClock, v => p.calmClock = v);
+                    Flip("Brilho das luzes", "Halo suave em janelas, lampiões e velas.", () => p.glow, v => p.glow = v);
+                    Flip("Foco suave", "Desfoca o fundo ao fotografar gatos, conversar e entregar. Andando, tudo fica nítido.", () => p.softFocus, v => p.softFocus = v);
                     Flip("Dicas sempre visíveis", "Mantém os atalhos na tela, mesmo andando.", () => p.hintsAlways, v => p.hintsAlways = v);
+                    Row("Pegadas da missão", "Mostram no chão o caminho da missão acompanhada. Sem elas, siga pelo mapa e pelo texto.", new[] { "Desligadas", "Curtas", "Completas" }, () => p.trail, v => p.trail = v);
                     Row("Correr", "", HoldOr, () => p.runToggle ? 1 : 0, v => p.runToggle = v == 1);
                     Row("Agachar", "", HoldOr, () => p.crouchToggle ? 1 : 0, v => p.crouchToggle = v == 1);
                     Row("Cuidar do gato", "Banho e consulta nos balcões.", HoldOr, () => p.careToggle ? 1 : 0, v => p.careToggle = v == 1);
@@ -302,9 +296,12 @@ namespace Whiskers
                 case "som":
                     var steps = new string[11]; for (int n = 0; n < 11; n++) steps[n] = n * 10 + "%";
                     Row("Volume geral", "Todos os sons do jogo.", steps, () => p.volume / 10, v => p.volume = v * 10);
-                    Row("Música", "O tema da tela inicial.", steps, () => p.music / 10, v => p.music = v * 10);
-                    Row("Efeitos", "Passos, gatos e objetos.", steps, () => p.effects / 10, v => p.effects = v * 10);
-                    Row("Ambiente", "O ronronar da tela inicial.", steps, () => p.ambience / 10, v => p.ambience = v * 10);
+                    Row("Música", "A trilha de cada lugar.", steps, () => p.music / 10, v => p.music = v * 10);
+                    Row("Efeitos", "Passos, objetos e brinquedos.", steps, () => p.effects / 10, v => p.effects = v * 10);
+                    Row("Ambiente", "Vento, mar, pássaros e a fonte da praça.", steps, () => p.ambience / 10, v => p.ambience = v * 10);
+                    Row("Interface", "Toques dos menus e avisos.", steps, () => p.ui / 10, v => p.ui = v * 10);
+                    Row("Vozes dos gatos", "Miados e ronronados.", steps, () => p.voice / 10, v => p.voice = v * 10);
+                    if (!Application.isConsolePlatform) Flip("Sincronização vertical", "Acompanha o monitor: imagem sem cortes e menos trabalho para a placa de vídeo.", () => p.vsync, v => p.vsync = v);
                     if (!Application.isConsolePlatform) Flip("Tela cheia", "Janela sem borda do tamanho do monitor.", () => p.fullscreen, v => p.fullscreen = v);
                     break;
                 case "controles": BuildKeys(); break;
@@ -328,6 +325,7 @@ namespace Whiskers
             {
                 int n = values.Length;
                 set((get() + d + n) % n);
+                Sound.Ui("ui_foco");
                 value.text = values[get()];
                 Prefs.Save();
                 if (tab == 0) PaintSample();
@@ -355,7 +353,7 @@ namespace Whiskers
             ("Move", 1, "Andar para cima"), ("Move", 2, "Andar para baixo"), ("Move", 3, "Andar para a esquerda"), ("Move", 4, "Andar para a direita"),
             ("Interact", 0, "Interagir"), ("Sprint", 0, "Correr"), ("Crouch", 0, "Agachar"),
             ("QuickItem", 0, "Usar item rápido"), ("QuickPrevious", 0, "Item rápido anterior"), ("QuickNext", 0, "Próximo item rápido"),
-            ("Inventory", 0, "Mochila"), ("Phone", 0, "Celular"), ("Journal", 0, "Diário"), ("Photo", 0, "Câmera fotográfica"), ("Inspect", 0, "Ver de perto"), ("Lantern", 0, "Lanterna"), ("Pause", 0, "Pausar"),
+            ("Inventory", 0, "Mochila"), ("Phone", 0, "Celular"), ("Journal", 0, "Diário"), ("Map", 0, "Mapa"), ("Photo", 0, "Câmera fotográfica"), ("Inspect", 0, "Ver de perto"), ("Lantern", 0, "Lanterna"), ("Pause", 0, "Pausar"),
             ("Shoot", 0, "Câmera: fotografar"), ("Post", 0, "Câmera: publicar"), ("ZoomIn", 0, "Câmera: aproximar"), ("ZoomOut", 0, "Câmera: afastar"),
         };
         public static string NameOf(string action) => Array.Find(Rows, r => r.action == action).label ?? action;

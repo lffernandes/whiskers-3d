@@ -452,15 +452,7 @@ def reboco():
     stain = smooth(0.66, 0.70, stain_f)
     rim = smooth(0.64, 0.67, stain_f) - stain
     canvas = canvas * (1 - stain[..., None] * 0.07) * (1 - rim[..., None] * 0.10)
-    # descascado: reboco caido mostrando tijolo (cor quente), com contorno escuro
-    f1, f2, cid = worley(5, 86, 0.8)
-    pick = np.random.default_rng(87).random(25)[cid] > 0.88
-    edge_n = (fbm(10, 3, 88) - 0.5) * 0.30                  # borda recortada, nao circulo
-    chip = (f1 < 0.16 + edge_n) & pick
-    chip_rim = (f1 < 0.19 + edge_n) & pick & ~chip
-    canvas = np.where(chip[..., None], np.array([0.58, 0.50, 0.47]), canvas)
-    canvas = np.where(chip_rim[..., None], canvas * 0.82, canvas)
-    height = (1 - chip) * 0.6 + big * 0.2
+    height = big * 0.2
     save("Reboco", canvas, height, 0.6)
 
 
@@ -576,7 +568,22 @@ def folhagem():
     save("Folhagem", canvas, H, 1.0)
 
 
-ALL = (paralelepipedo, calcada, caminho, tijolo, telha, madeira, reboco, grama, asfalto, deck, patina, areia, folhagem)
+# ---------------------------------------------------------------- pano: fios trancados e lavagem irregular
+def tecido():
+    n = 48
+    fx, fy = X * n, Y * n
+    over = (np.floor(fx) + np.floor(fy)) % 2 == 0                      # quem passa por cima neste ponto
+    warp = np.sqrt(np.clip(1 - ((fx % 1) * 2 - 1) ** 2, 0, 1))
+    weft = np.sqrt(np.clip(1 - ((fy % 1) * 2 - 1) ** 2, 0, 1))
+    height = np.where(over, warp, weft)
+    rng = np.random.default_rng(141)
+    fio = np.where(over, rng.uniform(-1, 1, n)[np.floor(fx).astype(int) % n], rng.uniform(-1, 1, n)[np.floor(fy).astype(int) % n])
+    big = posterize(fbm(4, 3, 142), 5, 0.4)
+    v = 0.44 + height * 0.12 + fio * 0.03 + (big - 0.5) * 0.12
+    save("Tecido", warm(v, (big - 0.5) * 1.2), height, 0.35)
+
+
+ALL = (tecido, paralelepipedo, calcada, caminho, tijolo, telha, madeira, reboco, grama, asfalto, deck, patina, areia, folhagem)
 only = sys.argv[sys.argv.index("--") + 2:]   # opcional: so estas (ex.: caminho asfalto deck)
 for fn in ALL:
     if not only or fn.__name__ in only:

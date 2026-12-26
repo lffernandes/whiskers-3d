@@ -48,6 +48,7 @@ namespace Whiskers
             focusRow = 0;
             izzy.Frozen = true;
             screen.Show(true);
+            Sound.Ui("ui_loja");
             Refresh();
         }
 
@@ -63,6 +64,7 @@ namespace Whiskers
         {
             var item = Items.Get(id);
             bool ok = item != null && inv.Buy(item);
+            Sound.Ui(ok ? "ui_moedas" : "ui_nao");
             message = ok ? $"Comprou {item.name}!" : $"Falta dinheiro para {item?.name}.";
             return ok;
         }

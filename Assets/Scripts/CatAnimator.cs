@@ -18,7 +18,11 @@ namespace Whiskers
         /// <summary>Eventos dos clipes (CatSetup.Events): cheirou, mordida, patadaE, patadaD.</summary>
         public event System.Action<string> Event;
 
+        /// <summary>Pose que o Animator esta recebendo agora.</summary>
+        public int Pose { get; private set; }
+
         StreetCat cat;
+        CatVoice voice;
         Animator anim;
         Vector3 lastPos;
         float lastYaw;
@@ -30,6 +34,7 @@ namespace Whiskers
             cat = GetComponent<StreetCat>();
             anim = GetComponentInChildren<Animator>();
             if (anim != null) anim.gameObject.AddComponent<AnimRelay>().Fired += e => Event?.Invoke(e);
+            voice = gameObject.AddComponent<CatVoice>();
             lastPos = transform.position;
             lastYaw = transform.eulerAngles.y;
             nextActionAt = Time.time + Random.Range(6f, 12f);
@@ -53,7 +58,7 @@ namespace Whiskers
             if (!moving)
             {
                 if (cat != null && cat.CurrentState == StreetCat.State.Alert && cat.Trust < alertBelowTrust) pose = 3;
-                else if (stillFor > lieAfter && (cat == null || cat.CurrentState == StreetCat.State.Idle)) pose = 2;
+                else if (stillFor > lieAfter && Alone) pose = 2;
                 else if (stillFor > sitAfter) pose = 1;
             }
             if (poseOverride >= 0) pose = poseOverride;
@@ -62,18 +67,43 @@ namespace Whiskers
                 anim.SetInteger("Action", 0);
                 actionResetAt = 0f;
             }
-            if (!quiet && !moving && stillFor > 3.5f && Time.time >= nextActionAt &&
-                (cat == null || cat.CurrentState == StreetCat.State.Idle) && pose != 3)
+            if (!quiet && !moving && stillFor > 3.5f && Time.time >= nextActionAt && Pose == 1 &&
+                Alone)
             {
-                PlayAction(Random.Range(1, 4)); // higiene, brincadeira de pata ou miado
+                PlayAction(Random.Range(1, 4)); // higiene, brincadeira de pata ou miado: os tres clipes sao sentados
                 nextActionAt = Time.time + Random.Range(9f, 17f);
             }
             anim.SetFloat("Speed", speed, 0.1f, dt);
-            anim.SetInteger("Pose", pose);
+            anim.SetInteger("Pose", Pose = pose);
         }
+
+        bool Alone => cat == null || cat.CurrentState is StreetCat.State.Idle or StreetCat.State.Sheltered;
 
         /// <summary>Ritmo dos clipes (1 = normal): o pulo alto dura mais que o bote.</summary>
         public float Pace { set { if (anim != null) anim.speed = value; } }
+
+        // ---- marco da confianca: pisca devagar e o rabo sobe
+        const float BlinkAt = 0.3f, BlinkFor = 0.5f, TailAt = 1f, TailFor = 1.3f, TailLift = 38f;
+        float trusting = -99f;
+        Transform[] lids; Transform tail;
+        public void Trusting()
+        {
+            trusting = Time.time;
+            if (lids != null || anim == null) return;
+            var bones = anim.GetComponentsInChildren<Transform>();
+            lids = System.Array.FindAll(bones, t => t.name is "eye.L" or "eye.R");
+            tail = System.Array.Find(bones, t => t.name == "Tail_1");
+        }
+
+        void LateUpdate()
+        {
+            float t = Time.time - trusting;
+            if (t > TailAt + TailFor || lids == null) return;
+            float shut = Mathf.Sin(Mathf.Clamp01((t - BlinkAt) / BlinkFor) * Mathf.PI);
+            foreach (var l in lids) { var s = l.localScale; s.y *= 1f - 0.88f * shut; l.localScale = s; }   // o clipe reescreve a escala a cada quadro
+            float up = Mathf.Sin(Mathf.Clamp01((t - TailAt) / TailFor) * Mathf.PI);
+            if (tail != null && up > 0f) tail.RotateAround(tail.position, transform.right, TailLift * up);
+        }
 
         public const string ActionTag = "Acao";
 
@@ -82,8 +112,9 @@ namespace Whiskers
 
         public void PlayAction(int action)
         {
-            if (anim == null || action < 1 || action > 4) return;
+            if (anim == null || action < 1 || action > 5) return;
             anim.SetInteger("Action", action);
+            if (action == 3) voice.Idle(); else if (action == 1) Sound.Play("lambe", 0.2f, this, gap: 3f);
             actionResetAt = Time.time + 0.25f;   // so dispara: o clipe toca ate o fim e nao repete
         }
     }

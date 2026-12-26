@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Whiskers
 {
-    // Objeto que so existe em certos periodos (gato noturno, dona que dorme). GameTime chama Refresh.
+    // Objeto que so existe em certos periodos (gato noturno, tutora que dorme). GameTime chama Refresh.
     public class PeriodAvailability : MonoBehaviour
     {
         public bool manha = true, tarde = true, noite = true;
