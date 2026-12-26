@@ -344,7 +344,7 @@ Shader "Whiskers/Toon"
                 half bleed = (wash - 0.5h) * wc;
                 half shadow = smoothstep(0.15h, 0.85h, mainLight.shadowAttenuation + bleed * 0.3h);   // sombra projetada tambem em faixa; mais estreita que isso apaga sombra fina (haste de poste) e faz a borda tremer
                 half lit = Band(dot(N, mainLight.direction) + bleed * 0.35h) * shadow * mainLight.distanceAttenuation;
-                half3 color = albedo * mainLight.color * lerp(_ShadowColor.rgb, 1.0h, lit);
+                half3 color = albedo * lerp(_ShadowColor.rgb * ShadeLight(mainLight.color, _WcAmount < 0.01h ? 0.0h : 1.0h), mainLight.color, lit);   // personagem (_WcAmount 0) fica como esta
 
                 // Luz ambiente do ceu (acompanha o ciclo do dia).
                 color += albedo * SampleSH(N) * ambient;

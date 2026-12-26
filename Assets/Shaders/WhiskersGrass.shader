@@ -139,7 +139,7 @@ Shader "Whiskers/Grass"
                 half shadow = smoothstep(0.15h, 0.85h, mainLight.shadowAttenuation + (wash - 0.5h) * wc * 0.3h);
                 half band = smoothstep(_RampThreshold - _RampSmooth, _RampThreshold + _RampSmooth, dot(N, mainLight.direction) * 0.5h + 0.5h);
                 half lit = band * shadow * mainLight.distanceAttenuation;
-                half3 color = albedo * mainLight.color * lerp(_ShadowColor.rgb, 1.0h, lit);
+                half3 color = albedo * lerp(_ShadowColor.rgb * ShadeLight(mainLight.color, 1.0h), mainLight.color, lit);
                 color += albedo * SampleSH(N) * _AmbientStrength;
 
                 #if defined(_ADDITIONAL_LIGHTS)

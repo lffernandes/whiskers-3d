@@ -6,6 +6,13 @@
 // _Watercolor global (0..1) liga tudo; cada material escolhe quanto recebe (cenario 1, personagem pouco).
 // shortcut: ruido procedural (4 leituras por pixel); trocar por textura assada se pesar no celular/Switch
 float _Watercolor;
+half _SombraLilas;   // global (GameTime): 0 = sombra leva a cor do sol, 1 = so a forca dele
+
+// Luz que sobra na sombra. O lilas do material vezes o sol laranja da marrom: aqui entra a mesma forca, sem a cor.
+half3 ShadeLight(half3 light, half amount)
+{
+    return lerp(light, dot(light, half3(0.2126h, 0.7152h, 0.0722h)).xxx, amount * _SombraLilas);
+}
 
 float WcHash(float3 p)
 {

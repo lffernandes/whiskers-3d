@@ -54,8 +54,12 @@ namespace Whiskers
         [Tooltip("Acabamento aquarela no cenario (0 desliga). Personagens tem _WcAmount 0 e ficam nitidos.")]
         [Range(0f, 1f)] public float watercolor = 0.6f;
 
-        void Awake() { Instance = this; Shader.SetGlobalFloat("_Watercolor", watercolor); }
-        void OnValidate() => Shader.SetGlobalFloat("_Watercolor", watercolor);
+        [Tooltip("Sombra lilas no cenario com sol quente (0 desliga: a sombra pega o laranja do sol e vira marrom).")]
+        [Range(0f, 1f)] public float lilacShadow = 0.75f;
+
+        void Awake() { Instance = this; Finish(); }
+        void OnValidate() => Finish();
+        void Finish() { Shader.SetGlobalFloat("_Watercolor", watercolor); Shader.SetGlobalFloat("_SombraLilas", lilacShadow); }
 
         void Start()
         {
