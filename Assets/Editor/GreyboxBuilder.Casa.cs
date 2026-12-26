@@ -264,6 +264,10 @@ namespace Whiskers.EditorTools
             Movel(p, "MesaCentro", new Vector3(-1.35f, f, -0.7f), 0f, new Vector2(0.66f, 0.66f));
             Abajur(p, "AbajurMesa", new Vector3(-1.47f, f + 0.3f, -0.53f), 0.35f, 1.3f);   // de pe, deste lado, tapava a Izzy
             Movel(p, "Passadeira", new Vector3(0.35f, f, 1.7f));
+            var lanterna = Place<LanternPickup>(p, "Lanterna na mesa", new Vector3(-1.17f, f + 0.32f, -0.55f), 1.3f);
+            lanterna.promptHeight = 0.75f;
+            lanterna.transform.localRotation = Quaternion.Euler(0f, 143f, 0f);
+            PrefabUtility.InstantiatePrefab(LanternPrefab(), lanterna.transform);
 
             // mesa do notebook, encostada na parede do norte: a tela olha pra camera
             Movel(p, "MesaNotebook", new Vector3(2.42f, f, -1.35f), -90f, new Vector2(1.35f, 0.66f));

@@ -2,6 +2,7 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Whiskers.EditorTools
 {
@@ -19,7 +20,8 @@ namespace Whiskers.EditorTools
         };
 
         [MenuItem("Whiskers/Setup Objetos")]
-        public static void SetupProps()
+        public static void SetupProps() => SetupProps(null);
+        static void SetupProps(string only)
         {
             AssetDatabase.Refresh();
             Directory.CreateDirectory(PropsOut);
@@ -27,6 +29,7 @@ namespace Whiskers.EditorTools
             var mats = PropColors.ToDictionary(c => c.name, c => Mat("Prop_" + c.name, c.hex, 0.0035f, painted: false));
             foreach (var file in Directory.GetFiles(PropsArt, "*.fbx"))
             {
+                if (only != null && Path.GetFileNameWithoutExtension(file) != only) continue;
                 string path = file.Replace('\\', '/'), name = Path.GetFileNameWithoutExtension(path);
                 var imp = (ModelImporter)AssetImporter.GetAtPath(path);
                 imp.importAnimation = false; imp.animationType = ModelImporterAnimationType.None; imp.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
@@ -37,6 +40,7 @@ namespace Whiskers.EditorTools
                 foreach (var r in root.GetComponentsInChildren<Renderer>())
                     r.sharedMaterials = r.sharedMaterials.Select(m => mats[m.name.Split('.')[0]]).ToArray();
                 if (name == "Caixa") Fit(root);
+                if (name == "Lanterna") Beam(root);
                 PrefabUtility.SaveAsPrefabAsset(root, $"{PropsOut}/{name}.prefab");
                 Object.DestroyImmediate(root);
             }
@@ -45,6 +49,29 @@ namespace Whiskers.EditorTools
             if (AssetDatabase.LoadAssetAtPath<Material>(line) == null) AssetDatabase.CreateAsset(new Material(Shader.Find("Sprites/Default")), line);
             AssetDatabase.SaveAssets();
             Debug.Log("[Props] prontos.");
+        }
+
+        static GameObject LanternPrefab()
+        {
+            SetupProps("Lanterna");
+            return AssetDatabase.LoadAssetAtPath<GameObject>($"{PropsOut}/Lanterna.prefab");
+        }
+
+        // Facho: um spot no vidro (sombra: parede, porta e tronco seguram a luz) e o vidro aceso. Forca e alcance quem manda e o Lantern.
+        static void Beam(GameObject root)
+        {
+            var glass = root.GetComponentsInChildren<Renderer>().First(r => r.name == "Lanterna_Vidro");
+            var glow = Object.Instantiate(glass.gameObject, glass.transform.parent);
+            glow.name = "Brilho";
+            glow.transform.localScale = glass.transform.localScale * 1.03f;
+            var gr = glow.GetComponent<Renderer>(); gr.sharedMaterial = MatUnlit("Glow", "#FFD58A"); gr.shadowCastingMode = ShadowCastingMode.Off; gr.enabled = false;
+            var l = new GameObject("Facho").AddComponent<Light>();
+            l.transform.SetParent(root.transform, false);
+            l.transform.localPosition = new Vector3(0f, 0f, 0.13f);
+            l.type = LightType.Spot; l.color = HexColor("#FFDDA6");
+            l.spotAngle = 54f; l.innerSpotAngle = 8f; l.range = 13f; l.intensity = 0f;
+            l.shadows = LightShadows.Soft; l.shadowNearPlane = 0.1f; l.shadowStrength = 1f;
+            l.enabled = false;
         }
 
         static readonly Vector3 SeatAt = new(0f, 0.092f, 0.038f);   // rabo cabe atras, peito antes da porta, cabeca livre do cabelo

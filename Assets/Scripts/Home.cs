@@ -3,7 +3,7 @@ using UnityEngine.UIElements;
 
 namespace Whiskers
 {
-    // Cama da Izzy: dormir leva sempre pra manha do dia seguinte, perguntando antes.
+    // Cama da Izzy: dormir passa um periodo (manha, tarde, noite, manha do dia seguinte), perguntando antes.
     // A coreografia (sentar, escurecer, acordar ao lado da cama) e do Interactions; aqui ficam a pergunta e a cortina escura.
     // Este ponto fica no chao ao lado da cama, com o +z virado pra fora dela.
     public class Home : Spot
@@ -20,14 +20,19 @@ namespace Whiskers
         Label when, yesterday;
         Light[] lamps; float[] power;
 
-        protected override (string, string)? Offer => ("bedtime", "Dormir");
+        /// <summary>De manha ela so descansa ate a tarde; depois disso, dorme.</summary>
+        public static string Verb(GameTime.Period p) => p == GameTime.Period.Manha ? "Descansar" : "Dormir";
+        protected override (string, string)? Offer => ("bedtime", Verb(GameTime.Instance != null ? GameTime.Instance.Current : GameTime.Period.Noite));
 
         public override void Use()
         {
             var now = GameTime.Instance;
             izzy.Frozen = true;
-            int day = now.Day + 1;
-            Ui.Confirm("bedtime", $"Dormir até amanhã?", $"Agora é {GameTime.Name(now.Current).ToLower()}. A Izzy acorda de manhã, no dia seguinte ({GameTime.WeekDay(day)}, dia {day}).{(Fair.Ahead ? "\n\nA feira de adoção é hoje à noite. Dormindo agora, a próxima é no sábado que vem. Os gatos continuam bem na praça." : "")}", "Dormir", "Agora não",
+            var (day, next) = GameTime.After(now.Day, now.Current);
+            string title = next == GameTime.Period.Tarde ? "Descansar até a tarde?" : next == GameTime.Period.Noite ? "Dormir até a noite?" : "Dormir até amanhã?";
+            string wake = day == now.Day ? next == GameTime.Period.Tarde ? "A Izzy se levanta à tarde, no mesmo dia." : "A Izzy acorda à noite, no mesmo dia." : $"A Izzy acorda de manhã, no dia seguinte ({GameTime.WeekDay(day)}, dia {day}).";
+            string fair = Fair.Open ? "\n\nA feira de adoção é agora. Dormindo, a próxima é no sábado que vem. Os gatos continuam bem na praça." : "";
+            Ui.Confirm("bedtime", title, $"Agora é {GameTime.Name(now.Current).ToLower()}. {wake}{fair}", Verb(now.Current), "Agora não",
                        () => { izzy.Frozen = false; Sleep(); }, () => izzy.Frozen = false);
         }
 
@@ -74,13 +79,14 @@ namespace Whiskers
             : photos > 0 ? $"Ontem a Izzy tirou {photos} {(photos == 1 ? "foto" : "fotos")}."
             : "Ontem foi um dia tranquilo.";
 
-        internal void NextMorning()
+        internal void WakeUp()
         {
             var t = GameTime.Instance;
             var recap = Recap(PhotoMode.Taken - t.DawnPhotos, izzy.GetComponent<Whiskbook>().HomeSince(t.DawnHome));
-            t.NextMorning();   // grava o jogo (PeriodChanged)
+            bool turned = t.Sleep();   // grava o jogo (PeriodChanged)
             Dark(1f);
             when.text = $"{GameTime.WeekDay(t.Day)}, {GameTime.Name(t.Current).ToLower()}";
+            if (!turned) { yesterday.text = ""; return; }   // cochilo: ainda e o mesmo dia
             var garden = Garden.Instance != null ? Garden.Instance.Morning : null;
             yesterday.text = garden != null ? $"{recap}\n{garden}" : recap;
         }

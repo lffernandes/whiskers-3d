@@ -31,6 +31,7 @@ namespace Whiskers
         public bool boxEquipped = true;   // save antigo nao tem o campo: a caixa sempre esteve com ela
         public string boxedHouseCat;      // gato de casa dentro da caixa (o de rua esta em cats)
         public float battery;
+        public bool lanternOut;           // lanterna na mao (save antigo: na mochila)
         public int homeLevel, photosTaken, feedSeen;
         public List<Amount> items = new(), wear = new(), stored = new();   // stored: no bau da casa
         public List<Look> decor = new();

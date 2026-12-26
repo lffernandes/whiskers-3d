@@ -49,7 +49,7 @@ namespace Whiskers
             if (Plot.Empty || Spent) { Choose(); return; }
             if (User is HouseCat eater) { Ui.Toast("pets", $"{eater.name} está comendo. Espere um pouquinho."); return; }
             if (Ripe) { if (!act.Harvest(this)) Later(); return; }
-            if (Plot.watered) { Ui.Toast("water_drop", $"{Crop.name} já tem água por hoje. Cresce quando a Izzy dormir."); return; }
+            if (Plot.watered) { Ui.Toast("water_drop", $"{Crop.name} já tem água por hoje. Cresce na virada do dia."); return; }
             if (!act.Water(owner)) Later();
         }
         static void Later() => Ui.Toast("broto", "Agora não dá. Tente de novo.");

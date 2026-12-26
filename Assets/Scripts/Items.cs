@@ -80,7 +80,7 @@ namespace Whiskers
             new Item { id = "cura_media", name = "Cura média", icon = "medical_services", kind = ItemKind.Consumivel, heals = Injury.Medio, prop = "Gaze",
                        description = "Trata ferimento médio, e leve também." },
             new Item { id = "lanterna", name = "Lanterna", icon = "flashlight", kind = ItemKind.Chave,
-                       description = "Ilumina a rua à noite. {Lantern} liga e desliga; a bateria recarrega quando a Izzy dorme." },
+                       description = "Ilumina para onde a Izzy olha. {Lantern} acende e apaga; segure para guardar. A bateria recarrega quando ela dorme à noite." },
         };
 
         // Secoes da mochila e da loja, na ordem em que aparecem.

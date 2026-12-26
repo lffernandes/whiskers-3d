@@ -184,7 +184,7 @@ Valores são ponto de partida, para calibrar vendo. "Sai-entra" é lento nas dua
 - **Som:** ambiente baixa em 1,5 s, 0,8 s de silêncio, pássaro ao clarear.
 - **Interface:** uma linha com o resumo de ontem, por 1,5 s.
 - **Prova:** vídeo de 9 s.
-- **Limites:** continua indo sempre para a manhã seguinte, com um só save.
+- **Limites:** um só save. (Desde 26/12 dormir passa um período por vez.)
 
 Em todas: com "Reduzir animações" ligado, a câmera não se aproxima, o obturador vira só som, a rajada para e nada passa do ponto.
 

@@ -26,6 +26,21 @@ namespace Whiskers.Tests
         }
         static Crop C(string id) => CropBook.Get(id);
 
+        [Test]
+        public void DormirPassaUmPeriodoESoANoiteViraODia()
+        {
+            var go = new GameObject("Relogio");
+            try
+            {
+                var t = go.AddComponent<GameTime>();
+                Assert.AreEqual(("Descansar", "Dormir", "Dormir"), (Home.Verb(GameTime.Period.Manha), Home.Verb(GameTime.Period.Tarde), Home.Verb(GameTime.Period.Noite)));
+                Assert.IsFalse(t.Sleep()); Assert.AreEqual((1, GameTime.Period.Tarde), (t.Day, t.Current));
+                Assert.IsFalse(t.Sleep()); Assert.AreEqual((1, GameTime.Period.Noite), (t.Day, t.Current));
+                Assert.IsTrue(t.Sleep()); Assert.AreEqual((2, GameTime.Period.Manha), (t.Day, t.Current));
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
         [Test] public void TabelaTemQuatroEspeciesComItensEEtapas()
         {
             CollectionAssert.AreEquivalent(new[] { "trigo", "aveia", "milho", "catnip" }, CropBook.Now.crops.Select(c => c.id));

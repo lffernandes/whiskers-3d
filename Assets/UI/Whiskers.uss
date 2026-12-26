@@ -170,8 +170,8 @@ Label { padding: 0; margin: 0; }
 .mission { width: 400px; flex-direction: row; align-items: center; }
 .mission > .icon { width: 40px; height: 40px; margin-right: 12px; -unity-background-image-tint-color: var(--terracotta); }
 
-.lamp { width: 230px; }
-.lamp > .bar { flex-grow: 1; margin-left: 4px; height: 12px; }
+.lamp { width: 330px; }
+.lamp > .bar { flex-grow: 1; margin-left: 4px; margin-right: 10px; height: 12px; }
 
 .quick { flex-direction: row; align-items: center; }
 .quick__slot {

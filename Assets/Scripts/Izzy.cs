@@ -35,6 +35,8 @@ namespace Whiskers
         bool acting;
         [System.NonSerialized] public Vector3? ActGoal;      // anda ate aqui
         [System.NonSerialized] public Vector3 ActFace;       // e olha pra ca (direcao)
+        /// <summary>Parada, vira o corpo pra ca (a lanterna apontou longe demais pro braco). Andando nao conta.</summary>
+        [System.NonSerialized] public Vector3? Face;
         /// <summary>Levada pelo barco (Ferry): a posicao vem de fora, daqui sai so o passo. Nulo = anda sozinha.</summary>
         [System.NonSerialized] public Vector3? Led;
         /// <summary>Quanto o jogador empurra o direcional, mesmo congelada (sair andando cancela a acao).</summary>
@@ -85,7 +87,7 @@ namespace Whiskers
             float yaw = Camera.main != null ? Camera.main.transform.eulerAngles.y : 0f;
             var target = Quaternion.Euler(0f, yaw, 0f) * new Vector3(move.x, 0f, move.y) * speed;
             if (Acting && ActGoal is { } goal) { target = goal - transform.position; target.y = 0f; target = Vector3.ClampMagnitude(target * 5f, walkSpeed); }
-            Heading = target.sqrMagnitude > 0.04f ? target.normalized : Acting && ActFace.sqrMagnitude > 0.01f ? ActFace : null;
+            Heading = target.sqrMagnitude > 0.04f ? target.normalized : Acting && ActFace.sqrMagnitude > 0.01f ? ActFace : Frozen ? null : Face;
             var before = Velocity;
             // Ela anda pra onde esta virada: com o destino nas costas, primeiro freia e gira, depois arranca (nunca desliza de costas).
             var desired = target;
