@@ -32,6 +32,7 @@ Shader "Whiskers/Water"
                 float _Width;
             CBUFFER_END
             float4 _SkyTop, _SkyHorizon, _SkySunDir;   // globais do ceu (GameTime): o mar reflete o ceu que se ve
+            half _FundoMar;   // global (Look): areia desenhada no raso, 0 desliga
             float4 _Farol, _FarolGiro;   // posicao da lanterna; direcao xz do feixe e aceso (w)
 
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
@@ -131,6 +132,20 @@ Shader "Whiskers/Water"
                 slope *= lerp(1.0, 0.45, smoothstep(60.0, 260.0, far));   // de longe as ondas curtas somem na media
                 slope += swell.xy * 1.5;
                 half3 N = normalize(half3(-slope.x, 1.0, -slope.y));
+
+                // fundo desenhado no raso: riscas da areia e seixos, entortados pela onda que passa por cima (sem copiar a tela)
+                half raso = smoothstep(0.25, 0.9, dm) * (1.0 - smoothstep(1.8, 4.2, dm)) * fine * _FundoMar;
+                if (raso > 0.01h)
+                {
+                    float2 b = p.xz + slope * 0.5;
+                    float risca = sin((dm + dot(slope, float2(0.35, 0.35))) * 10.0 + sin(b.x * 1.3 + b.y * 0.9) * 1.3 + sin(b.x * 0.7 - b.y * 1.9));
+                    col = lerp(col, col * half3(0.86, 0.85, 0.90), smoothstep(0.2, 0.85, risca) * raso * 0.75h);
+                    col += smoothstep(0.55, 1.0, -risca) * raso * 0.03h;
+                    float2 g = floor(b * 1.4); float sorte = frac(sin(dot(g, float2(41.3, 289.1))) * 43758.5);
+                    float2 miolo = (g + 0.3 + 0.4 * float2(sorte, frac(sorte * 7.7))) / 1.4;
+                    half seixo = (1.0 - smoothstep(0.05 + 0.05 * frac(sorte * 3.1), 0.09 + 0.06 * frac(sorte * 3.1), length((b - miolo) * float2(1.0, 1.35)))) * step(0.72, sorte);
+                    col = lerp(col, col * lerp(half3(0.66, 0.62, 0.70), half3(0.84, 0.76, 0.70), frac(sorte * 5.3)), seixo * raso);
+                }
 
                 Light L = GetMainLight();
                 half3 V = GetWorldSpaceNormalizeViewDir(p);

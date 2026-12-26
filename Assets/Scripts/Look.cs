@@ -22,6 +22,10 @@ namespace Whiskers
         [Tooltip("Trevo, florzinha e pedrinha: parte do que foi sorteado que aparece.")]
         [Range(0f, 1f)] public float cover = 1f;
 
+        [Header("Agua")]
+        [Tooltip("Areia riscada e seixos no raso, entortados pela onda.")]
+        [Range(0f, 1f)] public float seabed = 1f;
+
         [Header("Ar")]
         [Tooltip("Fumaca das chamines, polen e bruma.")]
         [Range(0f, 1f)] public float air = 1f;
@@ -42,6 +46,7 @@ namespace Whiskers
             Shader.SetGlobalFloat("_Pecas", pieces); Shader.SetGlobalFloat("_PecasSemente", pieceSeed);
             Shader.SetGlobalFloat("_Relevo", relief);
             Shader.SetGlobalFloat("_BrilhoFosco", sheen);
+            Shader.SetGlobalFloat("_FundoMar", seabed);
             if (haze > 0f) { RenderSettings.fogStartDistance = Mathf.Lerp(45f, hazeFrom, haze); RenderSettings.fogEndDistance = Mathf.Lerp(420f, hazeTo, haze); }
         }
     }
