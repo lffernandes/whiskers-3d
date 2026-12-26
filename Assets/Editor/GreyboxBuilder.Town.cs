@@ -285,7 +285,7 @@ namespace Whiskers.EditorTools
             var luz = house.Find("Janelas");
             Part(luz, "Brilho", MatUnlit("Glow", "#FFD58A"), new Vector3(1.05f, 2.08f, z - 0.17f), new Vector3(0.16f, 0.21f, 0.16f), false).GetComponent<Renderer>().enabled = false;
             // a unica luz de verdade acrescentada: a porta dela e o ponto mais quente da rua a noite
-            PointLight(luz, "Luz da porta", "#FFB45E", new Vector3(0.75f, 2.15f, z - 0.75f), 3.2f, 5.5f).enabled = false;
+            PointLight(luz, "Luz da porta", "#FFA45A", new Vector3(0.75f, 2.1f, z - 1.05f), 2.6f, 5.5f).enabled = false;
 
             Doormat(house, 0f);
             // vasos de barro dos dois lados da porta
@@ -622,7 +622,7 @@ namespace Whiskers.EditorTools
             g.shade = treeShade.ToArray();
             Cover(new Rect(-26f, -50f, 52f, 102f), (x, z) =>
             {
-                if (!InIsland(new Vector3(x, 0f, z), 4.4f)) return -1f;
+                if (!InIsland(new Vector3(x, 0f, z), 6.5f)) return -1f;
                 float d = 9f;
                 foreach (var e in ex) { d = Mathf.Min(d, RectDist(e, x, z)); if (d <= 0f) return -1f; }
                 foreach (var p in g.sandPath) { float s = Vector2.Distance(p, new Vector2(x, z)) - g.sandHalf; if (s < 0f) return -1f; d = Mathf.Min(d, s); }

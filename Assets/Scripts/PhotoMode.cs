@@ -231,10 +231,11 @@ namespace Whiskers
         {
             Sound.Play("camera", 0.5f);
             const int W = 640, H = 360;
-            var rt = RenderTexture.GetTemporary(W, H, 24);
+            var rt = RenderTexture.GetTemporary(W, H, 0); var hdr = RenderTexture.GetTemporary(W, H, 24, RenderTextureFormat.DefaultHDR);   // numa textura comum o brilho das luzes se perde
             var prevTarget = cam.targetTexture;
-            cam.targetTexture = rt;
+            cam.targetTexture = hdr;
             cam.Render();
+            Graphics.Blit(hdr, rt); RenderTexture.ReleaseTemporary(hdr);
             cam.targetTexture = prevTarget;
             var prevActive = RenderTexture.active;
             RenderTexture.active = rt;

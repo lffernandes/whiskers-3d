@@ -48,13 +48,13 @@ namespace Whiskers
             [Tooltip("Luzes pro dourado.")] [Range(0f, 1f)] public float gold;
         }
         [Header("Brilho e cor")]
-        [Tooltip("Halo em janela, lampada e fogo. So acima do branco: ceu, parede e casaco nao entram.")]
+        [Tooltip("Halo em janela e lampada. De dia elas estao apagadas e o brilho fica em 0: ceu e parede clara nunca entram.")]
         [Range(0f, 2f)] public float bloom = 1f;
         [Tooltip("Correcao de cor do periodo inteira.")]
         [Range(0f, 1f)] public float grade = 1f;
-        public Grade morning = new() { bloom = 0.15f, saturation = 5f, contrast = 4f, lilac = 0.25f, gold = 0.3f };
-        public Grade afternoon = new() { bloom = 0.25f, saturation = 4f, contrast = 4f, lilac = 0.45f, gold = 0.3f };
-        public Grade night = new() { bloom = 0.55f, saturation = 3f, contrast = 0f, lilac = 0.3f, gold = 0.3f };
+        public Grade morning = new() { bloom = 0f, saturation = 5f, contrast = 4f, lilac = 0.25f, gold = 0.3f };
+        public Grade afternoon = new() { bloom = 0f, saturation = 4f, contrast = 4f, lilac = 0.45f, gold = 0.3f };
+        public Grade night = new() { bloom = 0.9f, saturation = 3f, contrast = 0f, lilac = 0.3f, gold = 0.3f };
 
         [Header("Foco (so em foto, gesto, conversa e entrega)")]
         [Tooltip("Desfoque macio do fundo. No jogo normal nunca aparece.")]
@@ -108,7 +108,7 @@ namespace Whiskers
         {
             var g = GameTime.Instance == null ? morning : GameTime.Instance.Current switch { GameTime.Period.Manha => morning, GameTime.Period.Tarde => afternoon, _ => night };
             float b = Prefs.Now.glow ? bloom : 0f;
-            Shader.SetGlobalFloat("_LuzForca", b > 0f ? 0.35f : 0f);
+            Shader.SetGlobalFloat("_LuzForca", b > 0f ? 0.6f : 0f);
             if (glow != null) { glow.intensity.value = g.bloom * b; glow.active = b > 0f; }
             if (tone != null) { tone.saturation.value = g.saturation * grade; tone.contrast.value = g.contrast * grade; }
             if (split != null)

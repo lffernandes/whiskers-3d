@@ -30,7 +30,12 @@ Shader "Whiskers/Glow"
             #pragma fragment frag
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
-            half4 frag(V i) : SV_Target { return half4(MixFog(_BaseColor.rgb * (1.0h + _LuzForca), i.fog), 1.0h - _See); }
+            half4 frag(V i) : SV_Target
+            {
+                half3 c = _BaseColor.rgb, q = c / max(max(c.r, max(c.g, c.b)), 0.01h);
+                c *= 1.0h + _LuzForca * q * q * q * q;   // sobe so o tom dominante: passar tudo do branco deixava a janela esverdeada
+                return half4(MixFog(c, i.fog), 1.0h - _See);
+            }
             ENDHLSL
         }
         Pass

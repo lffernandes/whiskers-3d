@@ -243,7 +243,7 @@ namespace Whiskers.EditorTools
             v.smoothness.Override(0.5f);
             // brilho so acima do branco (janela, lampada); a forca de cada periodo fica no Look
             if (!profile.TryGet(out UnityEngine.Rendering.Universal.Bloom bloom)) bloom = profile.Add<UnityEngine.Rendering.Universal.Bloom>(false);
-            bloom.active = true; bloom.threshold.Override(1.08f); bloom.scatter.Override(0.55f); bloom.clamp.Override(3f); bloom.tint.Override(HexColor("#FFE3B8")); bloom.intensity.Override(0f);
+            bloom.active = true; bloom.threshold.Override(0.97f); bloom.scatter.Override(0.6f); bloom.clamp.Override(3f); bloom.tint.Override(HexColor("#FFE3B8")); bloom.intensity.Override(0f);
             bloom.downscale.Override(UnityEngine.Rendering.Universal.BloomDownscaleMode.Half); bloom.maxIterations.Override(5);
             if (!profile.TryGet(out UnityEngine.Rendering.Universal.ColorAdjustments ca)) ca = profile.Add<UnityEngine.Rendering.Universal.ColorAdjustments>(false);
             ca.active = true; ca.saturation.Override(0f); ca.contrast.Override(0f);
