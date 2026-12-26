@@ -30,10 +30,10 @@ CBUFFER_START(UnityPerMaterial)
     half _DetailStrength;    // quanto a textura muda a cor do material
     half _DetailNormalScale;
     half _DetailSwap;        // 1 = gira 90 graus no chao (avenida norte-sul)
-    half _DetailParallax;
+    half _JointShade;
     half4 _SandColor;
     half _Wind;
-    float _SandScale;    // profundidade aparente no chao, em metros (0 = desligado)
+    float _SandScale;
     half _WcAmount;      // quanto da aquarela global este material recebe
     half _Preso;         // 1 = pintura presa a peca (barco): pelo mundo ela escorregava por cima de quem anda
     half _OutlineTangent;   // 1 = contorno pela normal suavizada no tangente (personagem facetado)

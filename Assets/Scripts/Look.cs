@@ -1,0 +1,24 @@
+using UnityEngine;
+
+namespace Whiskers
+{
+    // Acabamento visual da cena, num lugar so: cada efeito com a sua forca (0 desliga). Fica no objeto "Luz Quente".
+    // Tabela dos valores e de onde cada um vale: docs/efeitos-visuais.md. A sombra lilas e a aquarela ficam no GameTime.
+    public class Look : MonoBehaviour
+    {
+        public static Look Instance { get; private set; }
+
+        [Header("Superficies")]
+        [Tooltip("Relevo macio de pedra, telha, tijolo, madeira e reboco.")]
+        [Range(0f, 2f)] public float relief = 1f;
+
+        void Awake() { Instance = this; Surfaces(); }
+        void OnValidate() => Surfaces();
+        void OnDestroy() { if (Instance == this) Instance = null; }
+
+        public void Surfaces()
+        {
+            Shader.SetGlobalFloat("_Relevo", relief);
+        }
+    }
+}

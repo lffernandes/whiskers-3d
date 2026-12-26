@@ -38,7 +38,7 @@ Shader "Whiskers/Toon"
         _DetailStrength ("Forca na cor", Range(0, 1)) = 1
         _DetailNormalScale ("Forca do relevo", Range(0, 2)) = 1
         _DetailSwap ("Girar no chao", Float) = 0
-        _DetailParallax ("Profundidade no chao (m)", Range(0, 0.08)) = 0
+        [ToggleUI] _JointShade ("Junta na penumbra (altura no alfa)", Float) = 0
         [ToggleUI] _Preso ("Pintura presa a peca (o que se move)", Float) = 0
         [Header(Cabelo (mascara na cor por vertice R))]
         [Toggle(_HAIR)] _Hair ("Brilho de cabelo", Float) = 0
@@ -90,6 +90,7 @@ Shader "Whiskers/Toon"
 
             TEXTURE2D(_DetailMap); SAMPLER(sampler_DetailMap);
             TEXTURE2D(_DetailNormal);
+            half _Relevo;   // globais (Look): forca de cada efeito, 0 desliga
             TEXTURE2D(_SandMap); SAMPLER(sampler_SandMap);
 
             // Textura de ambiente pelo mundo (telha, tabua, paralelepipedo...): escala real em qualquer caixa,
@@ -100,55 +101,34 @@ Shader "Whiskers/Toon"
                 half3 a = abs(N);
                 float2 uv;
                 half3 tn;
-                half depthShade = 1.0h;
+                half k = _DetailNormalScale * _Relevo;
                 if (duv.z > 0.5)
                 {
                     uv = duv.xy * _DetailScale;
-                    if (_DetailParallax > 0.0001h && N.y > 0.7h)
-                    {
-                        float3 V = GetWorldSpaceNormalizeViewDir(posWS);
-                        float2 dir = float2(dot(V, T), dot(V, B)) / (V.y + 0.42) * _DetailParallax * _DetailScale;
-                        half h = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).a;
-                        uv += dir * (h - 0.5h);
-                        h = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).a;
-                        depthShade = lerp(0.78h, 1.08h, h);
-                    }
-                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), _DetailNormalScale);
+                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), k);
                     N = normalize(T * tn.x + B * tn.y + N);
                 }
                 else if (a.y >= a.x && a.y >= a.z)
                 {
-                    uv = _DetailSwap > 0.5h ? posWS.zx : posWS.xz;
-                    uv *= _DetailScale;
-                    if (_DetailParallax > 0.0001h)
-                    {
-                        // nivel: pedra/tabua alta "sobe", junta afunda (altura no alfa do detalhe, 2 passos)
-                        float3 V = GetWorldSpaceNormalizeViewDir(posWS);
-                        float2 dir = (_DetailSwap > 0.5h ? V.zx : V.xz) / (V.y + 0.42) * _DetailParallax * _DetailScale;
-                        half h = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).a;
-                        uv += dir * (h - 0.5h) * 0.5;
-                        h = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).a;
-                        uv += dir * (h - 0.5h) * 0.5;
-                        h = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).a;
-                        depthShade = lerp(0.78h, 1.08h, h);   // o que esta mais baixo (junta, pedra afundada) fica na penumbra
-                    }
-                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), _DetailNormalScale);
+                    uv = (_DetailSwap > 0.5h ? posWS.zx : posWS.xz) * _DetailScale;
+                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), k);
                     N = normalize((_DetailSwap > 0.5h ? half3(tn.y, 0, tn.x) : half3(tn.x, 0, tn.y)) + N);
                 }
                 else if (a.x >= a.z)
                 {
                     uv = posWS.zy * _DetailScale * float2(sign(N.x), 1);
-                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), _DetailNormalScale);
+                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), k);
                     N = normalize(half3(0, tn.y, tn.x * sign(N.x)) + N);
                 }
                 else
                 {
                     uv = posWS.xy * _DetailScale * float2(-sign(N.z), 1);
-                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), _DetailNormalScale);
+                    tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormal, sampler_DetailMap, uv), k);
                     N = normalize(half3(-tn.x * sign(N.z), tn.y, 0) + N);
                 }
-                half3 d = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv).rgb;
-                albedo *= lerp(1.0h, d * 2.0h, _DetailStrength) * depthShade;
+                half4 d = SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, uv);
+                albedo *= lerp(1.0h, d.rgb * 2.0h, _DetailStrength);
+                if (_JointShade > 0.5h) albedo *= lerp(0.78h, 1.08h, d.a);     // o que esta mais baixo (junta, placa afundada) fica na penumbra
             }
 
             struct Attributes
@@ -367,6 +347,8 @@ Shader "Whiskers/Toon"
                 }
                 #endif
 
+
+                half3 extra = 0;   // luzes praticas
                 #if defined(_ADDITIONAL_LIGHTS)
                 uint count = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(count)
@@ -374,9 +356,10 @@ Shader "Whiskers/Toon"
                     half a = min(l.distanceAttenuation, 1.0h) * l.shadowAttenuation;   // a menos de 1 m nao cresce mais: a chapa colada na lampada chegava a 9000 e o bloom virava bola
                     // Mesma intensidade do Lit (lanterna/postes calibrados nele), so a face vira degrau.
                     half band = smoothstep(0.0h, 0.15h, dot(N, l.direction));
-                    color += albedo * l.color * a * band;
+                    extra += albedo * l.color * a * band;
                 LIGHT_LOOP_END
                 #endif
+                color += extra;
 
                 // noite: quem importa nunca some. So personagem (_WcAmount 0); o volume continua, mais claro de frente pra camera
                 if (_WcAmount < 0.01h) color = max(color, albedo * _LuzGente.rgb * (0.62h + 0.38h * saturate(dot(N, V))));

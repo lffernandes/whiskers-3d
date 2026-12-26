@@ -245,6 +245,7 @@ namespace Whiskers.EditorTools
             var vol = new GameObject("Luz Quente").AddComponent<UnityEngine.Rendering.Volume>();
             vol.isGlobal = true;
             vol.sharedProfile = profile;
+            vol.gameObject.AddComponent<Look>();
             UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam).renderPostProcessing = true;
         }
 
@@ -673,8 +674,7 @@ namespace Whiskers.EditorTools
                 m.SetFloat("_DetailStrength", strength);
                 m.SetFloat("_DetailNormalScale", tex switch { "Tijolo" => 0.45f, "Reboco" => 0.6f, "Madeira" => 0.7f, _ => 1f });   // parede pintada, nao rocha: relevo so sugerido
                 m.SetFloat("_DetailSwap", name == "RoadAv" ? 1f : 0f);
-                // nivel aparente no chao (parallax): pedra e tabua "saltam", junta afunda
-                m.SetFloat("_DetailParallax", name switch { "Caminho" => 0.035f, "Calcada" => 0.03f, "MeioFio" => 0.015f, _ => name.StartsWith("Road") ? 0.05f : 0f });
+                m.SetFloat("_JointShade", tex == "Calcada" ? 1f : 0f);   // so ela traz a altura no alfa
                 m.SetFloat("_WorldDetail", 1f);
                 m.EnableKeyword("_WORLD_DETAIL");
             }
