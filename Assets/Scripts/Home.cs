@@ -27,7 +27,7 @@ namespace Whiskers
             var now = GameTime.Instance;
             izzy.Frozen = true;
             int day = now.Day + 1;
-            Ui.Confirm("bedtime", $"Dormir até amanhã?", $"Agora é {GameTime.Name(now.Current).ToLower()}. A Izzy acorda de manhã, no dia seguinte ({GameTime.WeekDay(day)}, dia {day}).", "Dormir", "Agora não",
+            Ui.Confirm("bedtime", $"Dormir até amanhã?", $"Agora é {GameTime.Name(now.Current).ToLower()}. A Izzy acorda de manhã, no dia seguinte ({GameTime.WeekDay(day)}, dia {day}).{(Fair.Ahead ? "\n\nA feira de adoção é hoje à noite. Dormindo agora, a próxima é no sábado que vem. Os gatos continuam bem na praça." : "")}", "Dormir", "Agora não",
                        () => { izzy.Frozen = false; Sleep(); }, () => izzy.Frozen = false);
         }
 
@@ -49,9 +49,13 @@ namespace Whiskers
                 yesterday = Ui.Text("", "body", dark);
                 yesterday.style.color = new Color(0.86f, 0.82f, 0.9f); yesterday.style.marginTop = 8;
             }
+            if (k <= 0.001f) when.text = yesterday.text = "";
             dark.style.opacity = k;
             Ui.Show(dark, k > 0.001f);
         }
+
+        /// <summary>O que se le na cortina escura.</summary>
+        internal void Caption(string text) { Dark(0.002f); when.text = text; }
 
         /// <summary>Abajur da cabeceira: 1 aceso como estava, 0 apagado.</summary>
         internal void Lamp(float k)

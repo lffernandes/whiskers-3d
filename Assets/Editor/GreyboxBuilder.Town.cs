@@ -101,17 +101,17 @@ namespace Whiskers.EditorTools
                 taken.Add((YardCenter(izzyHouse), 5.2f));
             }
             var praca = rua.At(best) + Via.Normal(rua.Tangent(best)) * -(rua.edge + 4.5f);
-            taken.Add((praca, 6.2f)); plaza = praca;
-            Praca(praca, leaf, trunk, 0.62f);
+            taken.Add((praca, 6.2f)); taken.Add((praca + Vector3.forward * 5.5f, 4f)); plaza = praca;
+            var sips = Praca(praca, leaf, trunk, 0.62f);
             DecorSetup(izzyHouse, praca, 0.62f);
-            CatSanctuary(praca, 0.62f);
+            var life = PlazaLife(praca, sips);
             // gatos da praca: vivem no anel entre a fonte e os bancos, sempre fazendo alguma coisa (HouseCat)
             // shortcut: reusam modelos dos gatos da Izzy/estatua ate chegarem os modelos novos
             foreach (var (n, m) in new[] { ("Bolacha", "Rei"), ("Pipoca", "Heitor"), ("Tigrinho", "Graveto") })
             {
                 var pc = HouseCatAt(n, new Bounds(praca, Vector3.one * 8f), m);
                 if (pc == null) continue;
-                pc.ringCenter = praca; pc.ringInner = 2.1f; pc.ringOuter = 4.0f;
+                pc.ringCenter = praca; pc.ringInner = life.ringInner; pc.ringOuter = life.ringOuter; pc.plaza = life;
                 float a0 = n.Length * 1.3f;
                 pc.transform.position = praca + new Vector3(Mathf.Cos(a0), 0.06f, Mathf.Sin(a0)) * 3.1f;   // em cima do piso da praca
             }
@@ -364,8 +364,6 @@ namespace Whiskers.EditorTools
             const float topY = 1.17f;
             Cyl(root, "Pedestal", stone, new Vector3(0f, 0.55f, 0f), new Vector3(1.5f, 0.55f, 1.5f), true);
             Cyl(root, "Pedestal topo", stone, new Vector3(0f, 1.13f, 0f), new Vector3(1.75f, 0.04f, 1.75f));
-            foreach (var g in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
-                if (g != null && g.name == "Fonte coluna" && (g.position - c).sqrMagnitude < 4f) Object.DestroyImmediate(g.gameObject);
 
             var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{CatSetup.Dir}/Rei.fbx");
             if (model == null) { Debug.LogWarning("[Greybox] sem modelo do Rei (rodar Art/PrototypeV6/cat_v6_build.py Rei)"); return; }
@@ -438,42 +436,6 @@ namespace Whiskers.EditorTools
             ler.title = "Sr. Theodoro I";
             ler.text = $"Aqui está o Sr. Theodoro I, primeiro morador de {CityName}.\n\nChegou antes de todo mundo, escolheu o melhor lugar ao sol e nunca mais saiu. " +
                        "Dizem que até hoje é ele quem manda na praça.";
-        }
-
-        // Praca dos Gatos: casinhas, caminhas, comedouro e bebedouro em volta da fonte, e a placa.
-        static void CatSanctuary(Vector3 c, float s)
-        {
-            var root = new GameObject("Praca dos Gatos").transform;
-            var madeira = Mat("Caixote", "#B88A5C");
-            var feltro = Mat("Feltro", "#C9746A");
-            string[] cores = { "#F2C14E", "#6FB58A", "#E8A0BF" };
-            for (int i = 0; i < 3; i++)
-            {
-                var dir = Quaternion.Euler(0f, 150f + i * 30f, 0f) * Vector3.forward;   // arco do lado sul, longe da rua
-                var casa = new GameObject("Casinha de gato").transform;
-                casa.SetParent(root, false);
-                casa.SetPositionAndRotation(c + dir * 6.2f * s, Quaternion.LookRotation(-dir));
-                Part(casa, "Casinha", Mat($"Casinha{i}", cores[i]), new Vector3(0f, 0.3f, 0f), new Vector3(0.8f, 0.6f, 0.7f));
-                foreach (float sx in new[] { -1f, 1f })
-                {
-                    var t = Part(casa, "Casinha telhado", madeira, new Vector3(sx * 0.22f, 0.72f, 0f), new Vector3(0.55f, 0.07f, 0.8f));
-                    t.transform.localRotation = Quaternion.Euler(0f, 0f, -sx * 35f);
-                }
-                Part(casa, "Porta", Mat("Door", "#6B4A3A"), new Vector3(0f, 0.22f, 0.351f), new Vector3(0.3f, 0.32f, 0.02f), false);
-            }
-            foreach (float a in new[] { 101f, 300f })   // 101: deixa livre o lado de dentro do canteiro leste
-            {
-                var p = c + Quaternion.Euler(0f, a, 0f) * Vector3.forward * 3.2f * s;
-                Part(root, "Caminha", feltro, p + new Vector3(0f, 0.08f, 0f), new Vector3(0.7f, 0.16f, 0.55f)).transform.SetParent(root, true);
-            }
-            var pote = c + Vector3.right * 2.4f * s + Vector3.back * 1.6f * s;
-            Part(root, "Comedouro", Mat("Racao", "#6A9FD4"), pote + new Vector3(0f, 0.06f, 0f), new Vector3(0.32f, 0.12f, 0.32f), false);
-            Cyl(root, "Bebedouro", Mat("Agua", "#8FD0E8"), pote + new Vector3(0.45f, 0.06f, 0f), new Vector3(0.32f, 0.06f, 0.32f));
-            var placa = Sign(root, "Praça dos Gatos");
-            placa.transform.localPosition = c + new Vector3(0f, 1.1f, 15f * s / 2f - 0.2f);
-            placa.transform.localScale = Vector3.one * 0.6f;
-            foreach (float x in new[] { -1.1f, 1.1f })
-                Cyl(root, "Placa poste", Mat("Pole", "#4A4550"), c + new Vector3(x * 0.6f * (0.4f + "Praça dos Gatos".Length * 0.32f) / 2f, 0.4f, 15f * s / 2f - 0.15f), new Vector3(0.07f, 0.4f, 0.07f));
         }
 
         // Lote da Izzy: quintal cercado a oeste da casa (os 4 gatos moram ali), caixa de correio, placa com o nome,
@@ -848,19 +810,16 @@ namespace Whiskers.EditorTools
         }
 
         // Praca redonda: piso de pedra, fonte no meio, canteiros, bancos virados pra fonte, postes e arvores em volta.
-        static void Praca(Vector3 c, Material leaf, Material trunk, float s = 1f)
+        static Transform[] Praca(Vector3 c, Material leaf, Material trunk, float s = 1f)
         {
             var root = new GameObject("Praca").transform;
-            var stone = Mat("PedraFonte", "#B8B2AA");   // nao o piso: com a mesma textura a fonte sumia no chao
             Cyl(root, "Piso", Mat("Caminho", "#D9C6A5"), c + new Vector3(0f, 0.03f, 0f), new Vector3(15f * s, 0.03f, 15f * s), true);
-            Cyl(root, "Fonte base", stone, c + new Vector3(0f, 0.25f, 0f), new Vector3(3.2f, 0.25f, 3.2f), true);
-            Cyl(root, "Fonte agua", Mat("Agua", "#8FD0E8"), c + new Vector3(0f, 0.46f, 0f), new Vector3(2.8f, 0.03f, 2.8f));
-            Cyl(root, "Fonte coluna", stone, c + new Vector3(0f, 0.9f, 0f), new Vector3(0.4f, 0.6f, 0.4f));
+            var sips = Fountain(root, c);
             var bench = Mat("Banco", "#A9714B");
             var bed = Mat("Canteiro", "#7DB36B");
             for (int i = 0; i < 8; i++)
             {
-                var dir = Quaternion.Euler(0f, 22.5f + i * 45f, 0f) * Vector3.forward;
+                var dir = Quaternion.Euler(0f, i == 0 ? 150f : 22.5f + i * 45f, 0f) * Vector3.forward;   // o norte fica livre: e a passagem dos abrigos
                 var spot = new GameObject(i % 2 == 0 ? "Banco" : "Canteiro").transform;
                 spot.SetParent(root, false);
                 spot.SetPositionAndRotation(c + dir * (i % 2 == 0 ? 5.6f : 3.6f) * Mathf.Max(s, 0.8f), Quaternion.LookRotation(-dir));
@@ -887,6 +846,7 @@ namespace Whiskers.EditorTools
             }
             foreach (var g in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
                 if (g.name.StartsWith("Poste_100")) g.transform.SetParent(root, true);
+            return sips;
         }
 
         static void StreetLight(Vector3 pos, int i)

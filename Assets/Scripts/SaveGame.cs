@@ -9,13 +9,14 @@ namespace Whiskers
     public class SaveData
     {
         [Serializable] public struct Amount { public string id; public int n; }
-        [Serializable] public struct Cat { public string id, name; public StreetCat.State state; public float trust; public bool dirty, hurt, sick; public Dirt dirt; public Injury injury; public Vector3 pos; }   // hurt: so leitura de save antigo; dirty sem dirt: sujeira de antes dos niveis
+        [Serializable] public struct Cat { public string id, name; public StreetCat.State state; public float trust; public bool dirty, hurt, sick; public Dirt dirt; public Injury injury; public Vector3 pos; public bool resident; public string shelter, tutor; }   // hurt: so leitura de save antigo; dirty sem dirt: sujeira de antes dos niveis
         [Serializable] public struct Request { public string cat; public Whiskbook.RequestState state; }
         [Serializable] public struct Post { public string author, text; public int photo; }
         [Serializable] public struct Reply { public string cat, text; public bool recognized; public float wait; }
         [Serializable] public struct Photo { public int file, score; public string subject, cat; public bool healthy; }
 
-        [Serializable] public struct Plant { public string bed; public int spot; public string crop; public int grown; public bool watered, thirsty; }   // pronta pra colher = grown chegou nas noites da especie (CropBook)
+        [Serializable] public struct Plant { public string bed; public int spot; public string crop; public int grown, eaten; public bool watered, thirsty; }
+        [Serializable] public struct Bowl { public string id, item; public int left; }   // pronta pra colher = grown chegou nas noites da especie (CropBook)
         [Serializable] public struct Look { public string id, option; }
 
         public int version;
@@ -34,6 +35,8 @@ namespace Whiskers
         public List<Amount> items = new(), wear = new(), stored = new();   // stored: no bau da casa
         public List<Look> decor = new();
         public List<Plant> plants = new();   // canteiros da praca e de casa (Garden)
+        public List<Bowl> bowls = new();     // comida nos potes da praca
+        public int fairTold;                 // sabado em que o celular ja avisou da feira
         public int gardenDay;                // ultimo dia em que as plantas cresceram
         public List<Cat> cats = new();
         public List<Request> requests = new();
@@ -195,6 +198,8 @@ namespace Whiskers
             if (HomeUpgrades.Instance != null) HomeUpgrades.Instance.Write(d);
             if (Decor.Instance != null) Decor.Instance.Write(d);
             if (Garden.Instance != null) Garden.Instance.Write(d);
+            if (Plaza.Instance != null) Plaza.Instance.Write(d);
+            if (Fair.Instance != null) Fair.Instance.Write(d);
             foreach (var c in FindObjectsByType<StreetCat>(FindObjectsInactive.Include)) c.Write(d);
             var inside = CatPartner.InCarrier;
             d.boxedHouseCat = inside != null && inside.House != null ? inside.name : null;
@@ -210,7 +215,7 @@ namespace Whiskers
             if (from == Game) return;
             if (to == Game) { (d.day, d.period) = GameTime.After(d.day, d.period); d.returned = true; }
             if (home == null) return;   // Play direto na cena, sem jogo salvo
-            d.decor = home.decor; d.plants = home.plants; d.gardenDay = home.gardenDay; d.boxedHouseCat = home.boxedHouseCat;
+            d.decor = home.decor; d.plants = home.plants; d.bowls = home.bowls; d.fairTold = home.fairTold; d.gardenDay = home.gardenDay; d.boxedHouseCat = home.boxedHouseCat;
             foreach (var c in home.cats) if (!d.cats.Exists(o => string.IsNullOrEmpty(c.id) ? o.name == c.name : o.id == c.id)) d.cats.Add(c);   // quem ficou na ilha
         }
 
@@ -245,6 +250,8 @@ namespace Whiskers
             if (HomeUpgrades.Instance != null) HomeUpgrades.Instance.Read(d);
             if (Decor.Instance != null) Decor.Instance.Read(d);
             if (Garden.Instance != null) Garden.Instance.Read(d);
+            if (Plaza.Instance != null) Plaza.Instance.Read(d);
+            if (Fair.Instance != null) Fair.Instance.Read(d);
             foreach (var c in FindObjectsByType<StreetCat>(FindObjectsInactive.Include)) c.Read(d);
             if (!string.IsNullOrEmpty(d.boxedHouseCat) && CatPartner.InCarrier == null)
                 foreach (var h in FindObjectsByType<HouseCat>()) if (h.name == d.boxedHouseCat) { h.Boxed = true; break; }

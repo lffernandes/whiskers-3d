@@ -17,7 +17,8 @@ namespace Whiskers
 
         StreetCat street; HouseCat house; CatBody body; CatAnimator poser; Izzy izzy;
         public StreetCat Street => street != null ? street : street = GetComponent<StreetCat>();
-        public HouseCat House => house != null ? house : house = GetComponent<HouseCat>();
+        /// <summary>A vida solta dele; gato de rua so tem depois de acolhido (StreetCat liga e desliga).</summary>
+        public HouseCat House { get { if (house == null) house = GetComponent<HouseCat>(); return house != null && house.enabled ? house : null; } }
         public CatBody Body => body != null ? body : body = GetComponent<CatBody>();
         CatVoice voice;
         /// <summary>Vocalizacao dele (CatVoice.Say); sem nome, o miado proprio.</summary>
@@ -30,7 +31,7 @@ namespace Whiskers
         public bool Boxed => InCarrier == this;
         public bool Engaged { get; private set; }
         /// <summary>Da pra comecar algo com ele agora: no chao, acordado e livre.</summary>
-        public bool Free => isActiveAndEnabled && !Engaged && !Boxed && Body != null && !Body.airborne && !Body.perched && (Street == null || Street.CurrentState != StreetCat.State.Delivered);
+        public bool Free => isActiveAndEnabled && !Engaged && !Boxed && Body != null && !Body.airborne && !Body.perched && (Street == null || !Street.Gone);
         public bool Scared => Street != null && Street.Scared;
         public bool Trusts(float level) => Street == null || Street.Trust >= level;
 

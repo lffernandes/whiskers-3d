@@ -377,7 +377,8 @@ namespace Whiskers
                     Ui.Text(cat.catName, "title", c);
                     var r = Find(cat.catName);
                     if (cat.CurrentState == StreetCat.State.Delivered) { Ui.Text($"Voltou para casa{(r != null ? $", com {r.tutor}" : "")}.", "body", c); continue; }
-                    Ui.Text(r != null ? $"{r.tutor} está procurando." : "Gato de rua. Ninguém procurou ainda.", "body", c);
+                    if (cat.CurrentState == StreetCat.State.Adopted) { Ui.Text($"Ganhou uma casa, com {cat.AdoptedBy}.", "body", c); continue; }
+                    Ui.Text(r != null ? $"{r.tutor} está procurando." : cat.resident ? $"Mora na Praça dos Gatos até a adoção. Próxima feira: {Fair.When(GameTime.Instance.Day, GameTime.Instance.Current)}." : "Gato de rua. Ninguém procurou ainda. Pode ficar num abrigo da Praça dos Gatos.", "body", c);
                     var tags = Ui.El("row wrap", c);
                     Ui.Chip("favorite", cat.TrustWord, "", tags);
                     Ui.Chip("healing", cat.HealthLabel, cat.Healthy ? "chip--leaf" : "chip--rose", tags);

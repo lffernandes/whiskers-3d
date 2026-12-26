@@ -58,7 +58,7 @@ namespace Whiskers
             if (!moving)
             {
                 if (cat != null && cat.CurrentState == StreetCat.State.Alert && cat.Trust < alertBelowTrust) pose = 3;
-                else if (stillFor > lieAfter && (cat == null || cat.CurrentState == StreetCat.State.Idle)) pose = 2;
+                else if (stillFor > lieAfter && Alone) pose = 2;
                 else if (stillFor > sitAfter) pose = 1;
             }
             if (poseOverride >= 0) pose = poseOverride;
@@ -68,7 +68,7 @@ namespace Whiskers
                 actionResetAt = 0f;
             }
             if (!quiet && !moving && stillFor > 3.5f && Time.time >= nextActionAt && Pose == 1 &&
-                (cat == null || cat.CurrentState == StreetCat.State.Idle))
+                Alone)
             {
                 PlayAction(Random.Range(1, 4)); // higiene, brincadeira de pata ou miado: os tres clipes sao sentados
                 nextActionAt = Time.time + Random.Range(9f, 17f);
@@ -76,6 +76,8 @@ namespace Whiskers
             anim.SetFloat("Speed", speed, 0.1f, dt);
             anim.SetInteger("Pose", Pose = pose);
         }
+
+        bool Alone => cat == null || cat.CurrentState is StreetCat.State.Idle or StreetCat.State.Sheltered;
 
         /// <summary>Ritmo dos clipes (1 = normal): o pulo alto dura mais que o bote.</summary>
         public float Pace { set { if (anim != null) anim.speed = value; } }

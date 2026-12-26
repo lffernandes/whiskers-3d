@@ -9,7 +9,7 @@ namespace Whiskers
     // Movimento independente do modelo (regras de animacao: acelera e freia devagar, antecipa o pulo):
     // anda pelo CatBody (que desvia do que estiver na frente) e faz o salto no filho do modelo; a pose vem do Animator se tiver (CatAnimator).
     [RequireComponent(typeof(CatPartner))]
-    public class HouseCat : MonoBehaviour
+    public partial class HouseCat : MonoBehaviour
     {
         public Bounds yard;              // area (mundo); com ringOuter > 0 vale o anel em volta de ringCenter
         public Vector3 ringCenter;
@@ -29,16 +29,22 @@ namespace Whiskers
         Bug bug;
         float dodgeAgainAt;
 
-        void Start()
+        bool started;
+        void Awake()
         {
             poser = GetComponent<CatAnimator>();
             body = GetComponent<CatBody>();
-            izzy = FindAnyObjectByType<Izzy>();
             if (transform.childCount > 0)
             {
                 model = transform.GetChild(0);
                 basePos = model.localPosition; baseRot = model.localRotation; baseScale = model.localScale;
             }
+        }
+
+        void Start()
+        {
+            started = true;
+            izzy = FindAnyObjectByType<Izzy>();
             if (!Boxed && !held) StartCoroutine(Life());
         }
 
@@ -46,7 +52,7 @@ namespace Whiskers
         public bool Boxed
         {
             get => GetComponent<CatPartner>().Boxed;
-            set { StopAllCoroutines(); GetComponent<CatPartner>().SetBoxed(value); }
+            set { StopAllCoroutines(); Drop(); GetComponent<CatPartner>().SetBoxed(value); }
         }
 
         bool held;
@@ -56,6 +62,7 @@ namespace Whiskers
             if (held == on) return;
             held = on;
             StopAllCoroutines();
+            Drop();
             if (bug != null) bug.Leave();
             StartCoroutine(Brake());
             Pose(-1);
@@ -93,11 +100,13 @@ namespace Whiskers
 
         IEnumerator Life()
         {
+            if (first != null) { var s = first; first = null; if (plaza.Take(s, this)) yield return Nest(s, 20f, true); Drop(); Pose(-1); }
             yield return new WaitForSeconds(Random.Range(0f, 2f));
             while (true)
             {
                 float r = Random.value;
-                if (r < 0.26f) yield return WalkTo(RandomSpot(), speed);
+                if (plaza != null && Random.value < Curious) yield return Errand();
+                else if (r < 0.26f) yield return WalkTo(RandomSpot(), speed);
                 else if (r < 0.36f && Perch.Near(transform.position, 5f, NearHome, out var perch)) yield return Climb(perch);
                 else if (r < 0.47f) yield return Hold(1, Random.Range(restSeconds.x, restSeconds.y));                  // sentado
                 else if (r < 0.62f) yield return Hold(2, Random.Range(restSeconds.x * 1.5f, restSeconds.y * 1.5f));   // deitado
@@ -281,13 +290,14 @@ namespace Whiskers
         // A Izzy vem na direcao dele: levanta e sai de lado antes de encostar.
         void Update()
         {
-            if (izzy == null || held || Boxed || body.airborne || body.perched || Time.time < dodgeAgainAt) return;
+            if (izzy == null || held || settled || Boxed || body.airborne || body.perched || Time.time < dodgeAgainAt) return;
             Vector3 v = izzy.Velocity, rel = transform.position - izzy.transform.position;
             v.y = rel.y = 0f;
             float pace = v.magnitude;
             if (pace < 0.5f || rel.magnitude > 0.8f + pace * 0.3f || Vector3.Dot(v / pace, rel.normalized) < 0.75f) return;
             dodgeAgainAt = Time.time + 2f;
             StopAllCoroutines();
+            Drop();
             StartCoroutine(Dodge(v / pace, rel));
         }
 

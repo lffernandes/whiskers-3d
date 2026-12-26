@@ -13,7 +13,7 @@ Use este índice para localizar a regra aplicável antes de alterar o projeto.
 
 - construcoes.md: prédios, lotes, transparência e interiores.
 - interface.md: telas, controles, jogo salvo, casa, viagem e carregamento.
-- mapa.md, canteiros.md, mar.md e audio.md: um sistema em cada arquivo.
+- mapa.md, canteiros.md, praca.md, mar.md e audio.md: um sistema em cada arquivo.
 - plataformas.md: PC, preparação para Switch 1 e medidas.
 - direcao/: auditoria de direção de 24/12/2026 e imagens de prova.
 - ../LICENSES.md: origem e licença de tudo que veio de fora.

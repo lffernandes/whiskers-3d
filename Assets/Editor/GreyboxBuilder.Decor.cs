@@ -108,7 +108,7 @@ namespace Whiskers.EditorTools
         static GameObject Pots(Transform p, float s)
         {
             var t = Child(p, "Vasos");
-            foreach (float a in new[] { 20f, 70f, 250f, 340f }) Plant(t, Quaternion.Euler(0f, a, 0f) * Vector3.forward * 6.9f * s, 1.25f, true);
+            foreach (float a in new[] { 55f, 74f, 238f, 266f }) Plant(t, Quaternion.Euler(0f, a, 0f) * Vector3.forward * 6.9f * s, 1.25f, true);
             return t.gameObject;
         }
 

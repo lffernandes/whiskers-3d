@@ -10,6 +10,7 @@ namespace Whiskers
         public string seed, product;     // itens (Items)
         [Min(1), Tooltip("Dias com agua ate ficar pronta. Conta ao dormir.")] public int nights = 2;
         [Min(1), Tooltip("Porcoes por vaga colhida.")] public int yield = 1;
+        [Min(1), Tooltip("Quantas vezes um gato da praca come da planta pronta antes de ela acabar.")] public int bites = 3;
         public GameObject[] stages = new GameObject[0];   // semente, broto, crescendo, pronta
     }
 

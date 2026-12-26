@@ -16,7 +16,14 @@ namespace Whiskers
         public Crop Crop => CropBook.Get(Plot.crop);
         public Transform Bed => owner.transform;
         public bool Ripe => Plot.Ripe(Crop);
-        public bool Thirsty => !Plot.Empty && !Plot.watered && !Ripe;
+        public bool Spent => Plot.Spent(Crop);
+        public bool Thirsty => !Plot.Empty && !Plot.watered && !Plot.Grown(Crop);
+
+        /// <summary>Quem esta mexendo nela agora, gato comendo ou a Izzy colhendo: um de cada vez.</summary>
+        [System.NonSerialized] public Object User;
+        [Tooltip("Do meio do canteiro ate o gato que come (m).")] public float graze = 0.86f;
+        /// <summary>Uma mordida do gato: some uma porcao, e a planta baixa.</summary>
+        public bool Bite() { if (!Plot.Bite(Crop)) return false; Show(false); return true; }
 
         protected override bool BeforeCats => true;
 
@@ -28,6 +35,8 @@ namespace Whiskers
             {
                 if (Plot.Empty) return ("broto", "Plantar");
                 var c = Crop;
+                if (Spent) return ("broto", "Plantar de novo. Os gatos comeram tudo");
+                if (User is HouseCat eater) return ("pets", $"{eater.name} está comendo");
                 if (Ripe) { var p = Items.Get(c.product); return (p.icon, $"Colher {p.name.ToLower()} (+{c.yield})"); }
                 if (Plot.watered) return ("check", $"{c.name}: regado hoje, {Days(Plot.Left(c))}");
                 return ("water_drop", Plot.thirsty ? $"Regar. {c.name} ficou sem água e esperou, {Days(Plot.Left(c))}" : $"Regar. {c.name}, {Days(Plot.Left(c))}");
@@ -37,7 +46,8 @@ namespace Whiskers
         public override void Use()
         {
             var act = izzy.GetComponent<Interactions>();
-            if (Plot.Empty) { Choose(); return; }
+            if (Plot.Empty || Spent) { Choose(); return; }
+            if (User is HouseCat eater) { Ui.Toast("pets", $"{eater.name} está comendo. Espere um pouquinho."); return; }
             if (Ripe) { if (!act.Harvest(this)) Later(); return; }
             if (Plot.watered) { Ui.Toast("water_drop", $"{Crop.name} já tem água por hoje. Cresce quando a Izzy dormir."); return; }
             if (!act.Water(owner)) Later();
@@ -76,11 +86,14 @@ namespace Whiskers
                 rise = plant != null && grow ? 0f : 1f;
                 if (plant != null) { plant.transform.localPosition = Vector3.zero; plant.transform.localRotation = Quaternion.Euler(0f, 70f * transform.GetSiblingIndex(), 0f); plant.transform.localScale = Vector3.one * Mathf.Max(0.01f, rise); }
             }
+            if (plant != null && rise >= 1f) plant.transform.localScale = Full;
             if (soil == null) return;
             soil.SetPropertyBlock(null);
             soil.sharedMaterial = Plot.watered ? wet : dry;
         }
         float rise = 1f;
+        // cada porcao comida baixa a planta; no fim sobra o toco
+        Vector3 Full { get { float k = Plot.eaten == 0 || Crop == null ? 1f : Mathf.Lerp(1f, 0.22f, Plot.eaten / (float)Crop.bites); return new Vector3(Mathf.Lerp(0.85f, 1f, k), k, Mathf.Lerp(0.85f, 1f, k)); } }
 
         /// <summary>A terra escurecendo enquanto a agua cai (0 seca, 1 molhada).</summary>
         public void Wet(float k)

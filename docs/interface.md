@@ -29,8 +29,8 @@ Capturas: `Art/Interface_previas/`. UI Toolkit montado por código (`Ui.cs` + `A
 
 ## Casa da Izzy (interações e cores)
 
-- Todo ponto de uso herda de `Spot` (alcance, andar, aviso da tecla): `Home` (cama), `Ferry` (barco), `Chest`, `CatCorner`, `DecorStation` (notebook da sala e bancada da praça).
-- Períodos (`GameTime`): nada passa sozinho. Só duas ações mudam a hora: encerrar uma saída (manhã → tarde → noite) e dormir (sempre a manhã seguinte).
+- Todo ponto de uso herda de `Spot` (alcance, andar, aviso da tecla): `Home` (cama), `Ferry` (barco), `Chest`, `CatCorner`, `DecorStation` (notebook da sala e bancada da praça), `Shelter`, `FoodBowl`, `PlazaBoard` e `Adopter` (praça).
+- Períodos (`GameTime`): nada passa sozinho. Duas ações mudam a hora: encerrar uma saída (manhã → tarde → noite) e dormir (sempre a manhã seguinte). Exceção: no sábado, esperar a feira no banco da praça leva à noite do mesmo dia.
 - Viagem: só de barco (`Ferry`), pelo píer da ilha, pelo píer da floresta ou pelo cais da cidade. Só de manhã ou à tarde e sem gato da casa na caixa (`Worlds.Blocked`).
 - Três lugares: ilha, floresta e cidade. Floresta e cidade se ligam sem passar o tempo; só escolher a ilha encerra.
 - Cena da viagem: segura no balaústre, embarca pelo patamar fixo do píer, senta, conduz, a câmera acompanha; o barco segue até perto do horizonte e a tela de viagem só entra depois de 62 m de rota (`Ferry.FadeAt`). Do outro lado ela chega sentada no barco, encosta nas defensas e desce pelo patamar. Píer, patamar, defensas e nó das cordas nunca se mexem; só o barco, a água e a ponta solta da corda. Dá para pular depois de 0,6 s. Rotas, pontos do píer e câmera de cada lugar: `Ferry.Dock`, montado em `GreyboxBuilder.Barco.cs` e `GreyboxBuilder.Floresta.cs`.

@@ -11,7 +11,7 @@ namespace Whiskers
     [RequireComponent(typeof(CatPartner))]
     public class StreetCat : MonoBehaviour
     {
-        public enum State { Idle, Alert, Captured, Delivered }
+        public enum State { Idle, Alert, Captured, Delivered, Sheltered, Adopted }   // o save guarda o numero: estado novo entra no fim
         public enum Temperament { Calm, Curious }
 
         [Tooltip("Identidade unica do gato: nome e aparencia podem repetir.")]
@@ -20,6 +20,15 @@ namespace Whiskers
         [Tooltip("Copia dele num lugar de saida: so aparece se a Izzy chegar com ele na caixa. Solto la, volta pra onde foi visto por ultimo na ilha.")]
         public bool visitor;
         Vector3 spot;   // ultimo lugar dele na ilha
+        /// <summary>Acolhido na praca: mora la ate a adocao, mesmo quando viaja na caixa da Izzy.</summary>
+        [System.NonSerialized] public bool resident;
+        string shelterId;
+        /// <summary>Quem adotou (nulo = ninguem).</summary>
+        public string AdoptedBy { get; private set; }
+        /// <summary>Ja tem casa: de volta com o tutor ou adotado.</summary>
+        public bool Gone => CurrentState is State.Delivered or State.Adopted;
+        /// <summary>Tutor que procura exatamente este gato (nulo = nenhum): esse volta pra casa, nao vai pro abrigo.</summary>
+        public string SoughtBy => FindAnyObjectByType<Whiskbook>() is { } book && book.Requests.Find(r => r.catId == id && r.state != Whiskbook.RequestState.Delivered) is { } q ? q.tutor : null;
         public Temperament temperament = Temperament.Calm;
         public float detectionRadius = 4f;
         public float trustRange = 2.5f;
@@ -51,7 +60,10 @@ namespace Whiskers
             get => state;
             private set
             {
+                bool lived = state == State.Sheltered;
                 state = value;
+                if (value == State.Sheltered && !lived) (TryGetComponent<HouseCat>(out var h) ? h : gameObject.AddComponent<HouseCat>()).Live(true, Plaza.Instance);
+                else if (lived && value != State.Sheltered) GetComponent<HouseCat>().Live(false, null);
                 if (Partner.Boxed != (value == State.Captured)) Partner.SetBoxed(value == State.Captured);
             }
         }
@@ -91,6 +103,8 @@ namespace Whiskers
                 case State.Alert: TickAlert(dt, toIzzy, dist); break;
                 case State.Captured: break;   // viaja na caixa, nas costas da Izzy (Carrier)
                 case State.Delivered: TickDelivered(dist); break;
+                case State.Sheltered: break;   // vive na praca (HouseCat)
+                case State.Adopted: if (dist > 14f || !Fair.Open) gameObject.SetActive(false); break;
             }
         }
 
@@ -100,6 +114,29 @@ namespace Whiskers
 
         /// <summary>Fim do reencontro: mora com o tutor. Fica do lado dele ate a Izzy se afastar; sumir na frente dela seria um corte.</summary>
         public void HandOver() { promised = false; CurrentState = State.Delivered; }
+
+        /// <summary>Passa a morar na praca, com abrigo se houver vaga. O mesmo gato, com tudo o que ele ja era.</summary>
+        internal Shelter TakeIn(string wanted)
+        {
+            resident = true;
+            var s = Plaza.Instance.House(this, wanted);
+            shelterId = s != null ? s.id : null;
+            return s;
+        }
+        /// <summary>Ja esta solto na praca: comeca a vida la.</summary>
+        internal void Settled() => CurrentState = State.Sheltered;
+
+        string adopting;
+        /// <summary>A adocao vale (e e gravada) agora; a cena so mostra.</summary>
+        public void PromiseAdoption(string tutor) => adopting = tutor;
+        /// <summary>Foi adotado: sai da praca e do abrigo, e nunca mais volta a rua.</summary>
+        internal void Adopted()
+        {
+            AdoptedBy = adopting ?? AdoptedBy; adopting = null;
+            if (Plaza.Instance != null) Plaza.Instance.Vacate(this);
+            resident = false; shelterId = null;
+            CurrentState = State.Adopted;
+        }
 
         void TickDelivered(float dist)
         {
@@ -159,7 +196,7 @@ namespace Whiskers
 
         internal void BoxIn() => CurrentState = State.Captured;
         /// <summary>Saiu da caixa. A confianca continua: da pra por de novo.</summary>
-        internal void BoxOut() => CurrentState = State.Alert;
+        internal void BoxOut() => CurrentState = resident && Plaza.Near(transform.position) ? State.Sheltered : State.Alert;
 
         // Acompanha a Izzy com a cabeca; so vira o corpo quando ela sai do alcance do pescoco.
         void Watch(Vector3 toIzzy)
@@ -172,7 +209,7 @@ namespace Whiskers
 
         public void Say(string text, float seconds) { floatText = text; floatUntil = Time.time + seconds; }
 
-        public void Write(SaveData d) => d.cats.Add(new SaveData.Cat { id = id, name = catName, state = promised ? State.Delivered : CurrentState, trust = Trust, dirty = dirty, dirt = dirt, injury = injury, sick = sick, pos = visitor ? spot : transform.position });
+        public void Write(SaveData d) => d.cats.Add(new SaveData.Cat { id = id, name = catName, state = promised ? State.Delivered : adopting != null ? State.Adopted : CurrentState, resident = resident && adopting == null, shelter = adopting == null ? shelterId : null, tutor = adopting ?? AdoptedBy, trust = Trust, dirty = dirty, dirt = dirt, injury = injury, sick = sick, pos = visitor ? spot : transform.position });
 
         public void Read(SaveData d)
         {
@@ -182,8 +219,14 @@ namespace Whiskers
             Trust = s.trust; dirt = s.dirt > Dirt.Limpo ? s.dirt : s.dirty ? Dirt.Pesada : Dirt.Limpo; sick = s.sick;
             injury = s.injury > Injury.Nenhum ? s.injury : s.hurt ? Injury.Leve : Injury.Nenhum;   // save de antes dos niveis so tinha "hurt"
             if (visitor) spot = s.pos; else transform.position = s.pos;
+            resident = s.resident; shelterId = s.shelter; AdoptedBy = string.IsNullOrEmpty(s.tutor) ? null : s.tutor;
+            if (resident && !visitor && Plaza.Instance != null)
+            {
+                var home = TakeIn(shelterId);
+                if (s.state != State.Captured) { transform.position = home != null ? home.door.position : Plaza.Instance.way.position; s.state = State.Sheltered; }   // nunca preso numa parede nem de volta na rua
+            }
             CurrentState = s.state;
-            if (s.state == State.Delivered || visitor && s.state != State.Captured) gameObject.SetActive(false);   // ja mora com a tutora
+            if (Gone || visitor && s.state != State.Captured) gameObject.SetActive(false);   // ja mora com a tutora
         }
 
         void Awake() { renderers = GetComponentsInChildren<Renderer>(); body = GetComponent<CatBody>(); }
@@ -196,7 +239,7 @@ namespace Whiskers
         // Item rapido da Izzy (racao, sache, varinha): confianca sobe na hora e o gato fica atento a ela.
         public void Offer(float trust, string text)
         {
-            if (CurrentState == State.Delivered) return;
+            if (Gone) return;
             if (CurrentState != State.Captured && trust > 0f)
             {
                 Gain(trust);
@@ -247,7 +290,7 @@ namespace Whiskers
             // No modo foto e nas telas a Izzy fica congelada: nada por cima do gato.
             if (izzy == null || izzy.Frozen && !izzy.Acting || Interactions.Scene) { Ui.Fade(tag, false); return; }
             bool talk = Time.time < floatUntil;
-            bool sick = !Healthy && CurrentState != State.Delivered && CurrentState != State.Idle;
+            bool sick = !Healthy && (CurrentState is State.Alert or State.Captured);
             bool alert = CurrentState == State.Alert;
             if (alert && !seen) { seen = true; healthUntil = Time.time + 4f; } else if (!alert) seen = false;
             bool near = InteractionWheel.Target != null && InteractionWheel.Target.Street == this;

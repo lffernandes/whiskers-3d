@@ -19,6 +19,7 @@ MonoBehaviour:
     product: graminha_trigo
     nights: 2
     yield: 1
+    bites: 3
     stages:
     - {fileID: 7186233616652132783, guid: 65f4a584a9373fb44b7259abd0e9aa1a, type: 3}
     - {fileID: 2911694178882596786, guid: 6f30a62d0c3a44941965e57a3b7d60a2, type: 3}
@@ -30,6 +31,7 @@ MonoBehaviour:
     product: graminha_aveia
     nights: 2
     yield: 1
+    bites: 3
     stages:
     - {fileID: 7186233616652132783, guid: 65f4a584a9373fb44b7259abd0e9aa1a, type: 3}
     - {fileID: 1358994669819589406, guid: 6d5e033b8bd190546be9aeb86e1f7bf9, type: 3}
@@ -41,6 +43,7 @@ MonoBehaviour:
     product: graminha_milho
     nights: 3
     yield: 1
+    bites: 3
     stages:
     - {fileID: 7186233616652132783, guid: 65f4a584a9373fb44b7259abd0e9aa1a, type: 3}
     - {fileID: 705824230167835504, guid: 3808000f1774259408ee656c66c16244, type: 3}
@@ -52,6 +55,7 @@ MonoBehaviour:
     product: catnip
     nights: 4
     yield: 1
+    bites: 3
     stages:
     - {fileID: 7186233616652132783, guid: 65f4a584a9373fb44b7259abd0e9aa1a, type: 3}
     - {fileID: 7325672036243774332, guid: 8ad22fdc7036b47469ab0aa0ec787653, type: 3}

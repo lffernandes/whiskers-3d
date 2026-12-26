@@ -68,10 +68,11 @@ namespace Whiskers
         {
             var list = new List<Option>();
             var inside = CatPartner.InCarrier;
+            string lives = inside != null && inside.Street != null && inside.Street.resident && !Plaza.Near(transform.position) ? $"{inside.Name} mora na praça até a adoção. Solte lá" : null;
             if (cat == null || cat.Boxed)
             {
                 if (inside == null) return none;
-                list.Add(new Option { id = "caixa", icon = "inventory_2", label = $"Tirar {inside.Name} da caixa", detail = "Sai do seu lado, no chão", run = TakeOut });
+                list.Add(new Option { id = "caixa", icon = "inventory_2", label = $"Tirar {inside.Name} da caixa", detail = "Sai do seu lado, no chão", reason = lives, run = TakeOut });
                 list.Add(new Option { id = "carinho", icon = "favorite", label = "Fazer carinho", reason = "Tire da caixa primeiro" });
                 if (Hurt(inside) > Injury.Nenhum) list.Add(new Option { id = "cuidar", icon = "healing", label = "Cuidar de ferimento", reason = "Tire da caixa primeiro" });
                 return list;
@@ -104,7 +105,7 @@ namespace Whiskers
                            : scared ?? (cat.Trusts(70f) ? null : "Só deixa tratar quem já ganhou a confiança"), run = () => Treat(cat, cure) });
             }
 
-            if (inside != null) list.Add(new Option { id = "caixa", icon = "inventory_2", label = $"Tirar {inside.Name} da caixa", detail = "A caixa leva um gato por vez", run = TakeOut });
+            if (inside != null) list.Add(new Option { id = "caixa", icon = "inventory_2", label = $"Tirar {inside.Name} da caixa", detail = "A caixa leva um gato por vez", reason = lives, run = TakeOut });
             else if (inv.Owned("caixa") == 0) list.Add(new Option { id = "caixa", icon = "inventory_2", label = "Caixa de transporte", reason = inv.Stored("caixa") > 0 ? "A caixa está no baú, em casa" : "Você não tem caixa. Compre no pet shop" });
             else if (!inv.BoxEquipped) list.Add(new Option { id = "caixa", icon = "inventory_2", label = "Equipar caixa", detail = "Põe a caixa nas costas", run = () => { inv.EquipBox(true); return true; } });
             else list.Add(new Option { id = "caixa", icon = "inventory_2", label = "Colocar na caixa", detail = $"{inv.UsesLeft("caixa")} usos restantes", reason = scared ?? (cat.Trusts(70f) ? null : "Ainda não confia o bastante pra entrar"), run = () => PutIn(cat) });
@@ -173,9 +174,22 @@ namespace Whiskers
         /// <summary>O reencontro na porta do tutor (dados ja gravados pelo Tutor.Deliver).</summary>
         public bool Deliver(Tutor tutor, StreetCat street) => Begin(null, null, DeliverFlow(tutor, street));
         /// <summary>Canteiro (PlantSpot): a semente so sai da mochila quando a mao chega na terra.</summary>
-        public bool Plant(PlantSpot spot, Crop crop) => spot.Plot.Empty && Begin(null, crop.seed, PlantFlow(spot, crop), $"Plantando {crop.name.ToLower()}");
+        public bool Plant(PlantSpot spot, Crop crop) => (spot.Plot.Empty || spot.Spent) && Begin(null, crop.seed, PlantFlow(spot, crop), $"Plantando {crop.name.ToLower()}");
         public bool Water(GardenBed bed) => bed.Dry && Begin(null, null, WaterFlow(bed), "Regando o canteiro");
-        public bool Harvest(PlantSpot spot) => spot.Ripe && Begin(null, null, HarvestFlow(spot), $"Colhendo {Items.Get(spot.Crop.product).name.ToLower()}");
+        public bool Harvest(PlantSpot spot) => spot.Ripe && spot.User == null && Begin(null, null, HarvestFlow(spot), $"Colhendo {Items.Get(spot.Crop.product).name.ToLower()}");
+        /// <summary>Comida da mochila no pote da praca.</summary>
+        public bool FillBowl(FoodBowl bowl, Item food) => bowl.Empty && Begin(null, food.id, FillFlow(bowl, food), $"Pondo {food.name.ToLower()} no pote");
+        /// <summary>Gato sem tutor sai da caixa e passa a morar na praca.</summary>
+        public bool TakeIn(StreetCat cat, Shelter shelter) => cat.SoughtBy == null && StreetCat.Carried() == cat && Begin(null, null, TakeInFlow(cat, shelter), $"Acolhendo {cat.catName}");
+        /// <summary>Adocao na feira. Vale e e gravada ja; a cena so mostra.</summary>
+        public bool Adopt(Adopter tutor, StreetCat cat)
+        {
+            if (tutor.Now != Adopter.Match.Pode || Running || izzy.Acting) return false;
+            cat.PromiseAdoption(tutor.tutorName);
+            SaveNow();
+            return Begin(null, null, AdoptFlow(tutor, cat));
+        }
+        static void SaveNow() => FindAnyObjectByType<SaveGame>()?.Save();
         public bool PickUp(ToyItem toy) => Begin(null, null, PickUpFlow(toy));
 
         IEnumerator PetFlow()
@@ -406,6 +420,7 @@ namespace Whiskers
             box.Door(false);
             yield return Wait(0.45f);
             yield return BoxUp();
+            if (Cat.Street is { resident: false, SoughtBy: null } s && Plaza.Instance != null) Ui.Toast("home", $"Ninguém procura {s.catName}. Pode morar num abrigo da Praça dos Gatos até a feira de adoção.");
         }
 
         IEnumerator TakeOutFlow()
@@ -493,6 +508,7 @@ namespace Whiskers
                 yield return On("sentou", 2.5f);
                 State = Phase.EmAndamento;
                 face.Free();
+                if (Fair.Ahead && Plaza.Near(seat.position)) yield return WaitForFair();
                 while (izzy.RawMove < 0.3f) yield return null;
                 Act("Levantar");
                 yield return On("levantou", 2.5f);
@@ -501,6 +517,135 @@ namespace Whiskers
             }
             finally { Solid(bench, true); }
         }
+        // Sabado, no banco da praca: pergunta, escurece, anoitece e a feira esta aberta. So passa o tempo depois do sim.
+        IEnumerator WaitForFair()
+        {
+            bool? wait = null;
+            izzy.Frozen = true;
+            Ui.Confirm("favorite", "Esperar a feira?", "A feira de adoção começa à noite, aqui na praça. A Izzy fica no banco até lá, e o resto do dia passa.", "Esperar a feira", "Só sentar", () => wait = true, () => wait = false);
+            try { while (wait == null) yield return null; }
+            finally { izzy.Frozen = false; }
+            if (wait != true) yield break;
+            var curtain = FindAnyObjectByType<Home>();
+            try
+            {
+                if (curtain != null) curtain.Caption("Algumas horas depois...");
+                for (float t = 0f; t < 1f; t += Time.deltaTime * 1.2f) { if (curtain != null) curtain.Dark(Mathf.SmoothStep(0f, 1f, t)); yield return null; }
+                if (curtain != null) curtain.Dark(1f);
+                GameTime.Instance.Evening();   // grava o jogo (PeriodChanged)
+                yield return Wait(1.4f);
+                for (float t = 0f; t < 1f; t += Time.deltaTime * 0.9f) { if (curtain != null) curtain.Dark(1f - Mathf.SmoothStep(0f, 1f, t)); yield return null; }
+            }
+            finally { if (curtain != null) curtain.Dark(0f); }
+            face.Show(Mood.Feliz, 3f);
+            Ui.Toast("favorite", "A feira de adoção começou!");
+        }
+
+        // A caixa desce na frente da casinha, a grade abre e o gato vai direto da caixa pra cama dele.
+        // Depois que a grade abre ja vale: largou no meio, ele esta na praca do mesmo jeito.
+        IEnumerator TakeInFlow(StreetCat street, Shelter shelter)
+        {
+            var cat = street.GetComponent<CatPartner>();
+            var f = shelter.transform.forward;
+            bool back = street.resident;
+            var stand = shelter.transform.position + f * 2.0f; stand.y = transform.position.y;
+            yield return StepTo(stand);
+            if (FlatDist(stand) > 1f) throw new Stop("Tem algo na frente do abrigo.");
+            var to = Flat(shelter.transform.position - transform.position);   // gato no caminho: ela para ao lado e aponta a caixa pra porta
+            izzy.ActFace = to;
+            for (float t = 0f; t < 1f && Vector3.Angle(transform.forward, to) > 5f; t += Time.deltaTime) yield return null;
+            yield return BoxDown(to);
+            canWalkAway = false;
+            box.Door(true);
+            hands.LookAt(() => cat.Body.Crown);
+            face.Show(Mood.Acolhedora);
+            yield return Wait(0.4f);
+            var home = street.TakeIn(shelter.id);
+            bool here = home == shelter;
+            settle = () =>
+            {
+                street.Settled();
+                inv.BoxOut();
+                if (here && cat.House != null) cat.House.Welcome(shelter);
+                SaveNow();
+            };
+            State = Phase.EmAndamento;
+            cat.ExitBox();
+            Cat = cat;
+            cat.Engage();
+            yield return cat.StepOut(box, shelter.door.position);
+            if (here)
+            {
+                yield return cat.Glide(shelter.bed.position, 0.45f, 0.05f, 4f);
+                cat.Voice("trinado");
+                cat.Hearts(3);
+            }
+            box.Door(false);
+            hands.LookAt(null);
+            Settle();
+            cat.Disengage();   // daqui em diante a vida e dele
+            Cat = null;
+            face.Show(Mood.Feliz, 3f);
+            if (!back) Ui.Toast("home", here ? $"{street.catName} agora mora na praça. A feira de adoção é {Fair.When(GameTime.Instance.Day, GameTime.Instance.Current)}." : $"Os abrigos estão cheios. {street.catName} fica na praça e dorme nas camas de todos.");
+            yield return BoxUp();
+        }
+
+        IEnumerator FillFlow(FoodBowl bowl, Item food)
+        {
+            yield return Approach(bowl.transform.position, 0.62f);
+            Act("Oferecer");
+            hands.LookAt(() => bowl.transform.position);
+            yield return On("pega", 0.8f);
+            hands.Hold(Props.Spawn(food.prop), Grip.Aberta, 0.03f);
+            Sound.Play(food.id == "sache" ? "sache" : "racao", 0.8f);
+            hands.ReachFor(() => bowl.transform.position + Vector3.up * 0.16f);
+            yield return On("oferece", 1.6f);
+            Destroy(hands.Release());
+            if (!bowl.Fill(food)) throw new Stop("O pote já tem comida.");
+            Spend();   // no mesmo quadro: ou esta no pote, ou na mochila
+            State = Phase.EmAndamento;
+            Sound.Play("pote", 0.7f, bowl);
+            hands.ReachFor(null);
+            face.Show(Mood.Feliz, 2f);
+            yield return Wait(0.6f);
+        }
+
+        // O gato do pedido vem ate o tutor dele, os dois se conhecem e a Izzy acena.
+        IEnumerator AdoptFlow(Adopter tutor, StreetCat street)
+        {
+            var cat = street.GetComponent<CatPartner>();
+            var home = tutor.transform;
+            canWalkAway = false;
+            string name = street.catName, by = tutor.tutorName;
+            var at = home.position + home.forward * 0.75f;
+            settle = () =>
+            {
+                street.Adopted();
+                cat.transform.position = new Vector3(at.x, cat.transform.position.y, at.z);
+                FindAnyObjectByType<Whiskbook>()?.AddPost(Fair.Host, $"{name} ganhou uma casa hoje! Vai morar com {by}.");
+                SaveNow();
+            };
+            State = Phase.EmAndamento;
+            hands.LookAt(() => cat.Body.Crown);
+            face.Show(Mood.Acolhedora);
+            if (street.TryGetComponent<HouseCat>(out var life)) yield return life.Come(at, 1.3f);
+            if (cat.Free && Vector3.Distance(cat.transform.position, at) < 1.5f)
+            {
+                yield return cat.Glide(at, 0.6f, 0.05f, 3f);
+                for (float t = 0f; t < 1.2f && cat.Body.Face(home.position - cat.transform.position) > 4f; t += Time.deltaTime) yield return null;
+                cat.Pose(6);
+                cat.Purr(6f);
+                cat.Hearts(3);
+                Sound.Motif("entrega");
+                face.Show(Mood.Feliz, 4f);
+                hands.LookAt(null);
+                hands.Wave(home, 0f, 1.7f);
+                yield return Wait(2.6f);
+                cat.Pose(1);
+            }
+            Settle();
+        }
+
         IEnumerator StepTo(Vector3 p)
         {
             izzy.ActGoal = p;
@@ -806,6 +951,9 @@ namespace Whiskers
         IEnumerator HarvestFlow(PlantSpot spot)
         {
             var at = spot.transform.position;
+            spot.User = this;
+            try
+            {
             yield return Beside(spot.Bed, at);
             Act("Pegar");
             hands.LookAt(() => at + Vector3.up * 0.1f);
@@ -814,6 +962,7 @@ namespace Whiskers
             yield return On("recolhe", 1f);
             var crop = spot.Crop;
             if (!spot.Harvest(inv)) throw new Stop(null);
+            spot.User = null;
             State = Phase.EmAndamento;
             var got = Items.Get(crop.product);
             var bunch = Instantiate(crop.stages[^1]); bunch.transform.localScale *= 0.62f;
@@ -826,6 +975,8 @@ namespace Whiskers
             yield return On("pegar_fim", 0.8f);
             yield return Wait(0.5f);
             Sound.Play("guarda", 0.6f);
+            }
+            finally { if (spot.User == this) spot.User = null; }
         }
 
         // Pega o regador do tampo, rega cada vaga com sede e devolve. Largou no meio: vale o que ja molhou e o regador volta pro lugar.

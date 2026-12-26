@@ -105,7 +105,7 @@ namespace Whiskers
         void LateUpdate()
         {
             bool boxed = partner != null && partner.Boxed;
-            Shape.enabled = !boxed && (street == null || street.CurrentState is StreetCat.State.Idle or StreetCat.State.Alert);
+            Shape.enabled = !boxed && (street == null || street.CurrentState is StreetCat.State.Idle or StreetCat.State.Alert or StreetCat.State.Sheltered);
             wall.enabled = Shape.enabled;
             if (boxed) return;   // viaja na caixa: quem posiciona e o Carrier
             if (!airborne)

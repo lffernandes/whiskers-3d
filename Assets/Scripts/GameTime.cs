@@ -79,6 +79,16 @@ namespace Whiskers
             Turned = false;
         }
 
+        /// <summary>Espera ate a noite do mesmo dia (feira, no banco da praca). Falso = ja e noite.</summary>
+        public bool Evening()
+        {
+            if (Current == Period.Noite) return false;
+            Current = Period.Noite;
+            Apply();
+            UpdateLight();
+            return true;
+        }
+
         /// <summary>Contas do comeco do dia, pro resumo ao acordar (Home).</summary>
         public int DawnPhotos { get; private set; }
         public int DawnHome { get; private set; }
@@ -205,7 +215,7 @@ namespace Whiskers
                 clockIcon.EnableInClassList("icon--lilac", icon == "dark_mode");
                 dayLabel.text = $"Dia {Day}, {Name(Current).ToLower()}";
                 var here = Worlds.Here;
-                placeLabel.text = $"{WeekDay(Day)}, {(here != null && here.outing ? $"em saída: {here.name}" : Current == Period.Noite ? "na ilha. Saídas e entregas voltam de manhã." : "na ilha")}";
+                placeLabel.text = $"{WeekDay(Day)}, {(here != null && here.outing ? $"em saída: {here.name}" : Fair.Open ? "na ilha. Feira de adoção na praça!" : Current == Period.Noite ? "na ilha. Saídas e entregas voltam de manhã." : Fair.Ahead ? "na ilha. Feira de adoção hoje à noite." : "na ilha")}";
             }
             // A noite os paineis pegam a luz quente das janelas (classe .night no guia).
             Ui.Root.EnableInClassList("night", LightsOn);
