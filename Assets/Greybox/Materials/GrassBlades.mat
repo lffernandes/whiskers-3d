@@ -26,8 +26,11 @@ Material:
     m_Ints: []
     m_Floats:
     - _AmbientStrength: 0.35
+    - _ColorFromX: 0
     - _RampSmooth: 0.06
     - _RampThreshold: 0.5
+    - _ShrinkFrom: 0
+    - _ShrinkTo: 0
     - _WindSpeed: 1.4
     - _WindStrength: 0.12
     m_Colors:

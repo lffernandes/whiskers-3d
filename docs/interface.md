@@ -59,6 +59,7 @@ Capturas: `Art/Interface_previas/`. UI Toolkit montado por código (`Ui.cs` + `A
 - Falha ao abrir (cena, save ou montagem): `Loading.Trouble` leva o aviso ao menu, com tentar de novo ou ficar. Nada é gravado nesse caminho.
 - Na primeira abertura as configurações vêm antes do menu (`Prefs.welcomed`), uma vez só.
 - O fio mostra o menor valor entre o progresso da Unity e o tempo mínimo (`Loading.Shown`): nunca passa do que foi lido. Até 90% enquanto lê, e 100% só com a cidade pronta (grama inclusive). Na abertura, cada recurso pronto é um passo e o vídeo andando é o último. Carregamento mais rápido que o fade não mostra o gatinho. A suavização pode atrasar, nunca adiantar.
+- `Brilho das luzes` e `Foco suave` (Conforto) desligam o halo da noite e o fundo desfocado. Detalhes em efeitos-visuais.md.
 - `Reduzir animações` ou `Balanço da câmera` desligado trocam o vídeo do título pela capa parada. Ele roda mesmo sem foco, a 30 fps. Se não começar em 4 s, abre com a capa. `skipOnDrop` do vídeo fica desligado: ligado, o vídeo às vezes nunca anda.
 - Volumes: geral, música, efeitos, ambiente, interface e vozes dos gatos.
 
