@@ -284,6 +284,8 @@ namespace Whiskers.EditorTools
             Part(deco, "Arandela vidro", Mat("VidroLampada", "#F2E3B8"), new Vector3(1.05f, 2.08f, z - 0.17f), new Vector3(0.15f, 0.2f, 0.15f), false);
             var luz = house.Find("Janelas");
             Part(luz, "Brilho", MatUnlit("Glow", "#FFD58A"), new Vector3(1.05f, 2.08f, z - 0.17f), new Vector3(0.16f, 0.21f, 0.16f), false).GetComponent<Renderer>().enabled = false;
+            // a unica luz de verdade acrescentada: a porta dela e o ponto mais quente da rua a noite
+            PointLight(luz, "Luz da porta", "#FFB45E", new Vector3(0.75f, 2.15f, z - 0.75f), 3.2f, 5.5f).enabled = false;
 
             Doormat(house, 0f);
             // vasos de barro dos dois lados da porta
@@ -501,7 +503,8 @@ namespace Whiskers.EditorTools
             stages.Add(varanda.gameObject);
             house.gameObject.AddComponent<Whiskers.HomeUpgrades>().stages = stages.ToArray();
             var it = house.GetComponent<Whiskers.Interior>();   // presos na parede da frente: somem com ela
-            it.offInside = it.offInside.Concat(new[] { toldo.gameObject }).Concat(luzes.Cast<Transform>().Select(l => l.gameObject)).ToArray();
+            it.offInside = it.offInside.Concat(new[] { toldo.gameObject }).Concat(luzes.Cast<Transform>().Select(l => l.gameObject))
+                .Concat(house.GetComponentsInChildren<Light>(true).Where(l => l.name == "Luz da porta").Select(l => l.gameObject)).ToArray();   // sem sombra, ela atravessaria a parede
         }
 
         static void FlowerPatchLocal(Transform root, Vector3 at, int i)

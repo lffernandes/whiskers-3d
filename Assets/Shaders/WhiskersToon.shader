@@ -400,6 +400,8 @@ Shader "Whiskers/Toon"
                     if (sheen > 0.001h) extra += SheenBand(N, l.direction, V) * sheen * min(a, 0.35h) * l.color * band;
                 LIGHT_LOOP_END
                 #endif
+                // a lanterna na mao dela estourava casaco e rosto: em personagem a luz pratica soma no maximo a cor dele
+                if (_WcAmount < 0.01h) { half m = max(extra.r, max(extra.g, extra.b)) / max(max(albedo.r, max(albedo.g, albedo.b)), 0.02h); extra /= max(1.0h, m / 0.85h); }
                 color += extra;
 
                 // noite: quem importa nunca some. So personagem (_WcAmount 0); o volume continua, mais claro de frente pra camera
