@@ -24,7 +24,7 @@ namespace Whiskers
                 "O notebook da sala muda as cores e texturas da casa. Cada gato devolvido libera novas opções.",
                 "O canto dos gatos resolve sujeira leve com um banho e arranhão com uma cura leve.",
                 "Sujeira pesada pede banho no pet shop. Gato doente precisa do veterinário, que fica na cidade.",
-                "Dormir leva sempre para a manhã do dia seguinte.",
+                "A cama passa um período por vez: de manhã a Izzy descansa até a tarde, e à noite dorme até a manhã seguinte.",
                 "À noite o barco não sai, mas alguns gatos da ilha só aparecem nessa hora.",
                 "O baú da casa guarda os itens que você não quer levar na mochila.",
             } },

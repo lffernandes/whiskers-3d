@@ -21,7 +21,7 @@ namespace Whiskers
 
         public int Day { get; private set; } = 1;
         public Period Current { get; private set; } = Period.Manha;
-        /// <summary>Ela acabou de dormir (falso quando so abriu o jogo salvo).</summary>
+        /// <summary>Ela dormiu a noite e o dia acabou de virar (falso quando so abriu o jogo salvo).</summary>
         public bool Turned { get; private set; }
 
         // Postes e janelas: acendem no fim da tarde (por do sol) e apagam no comeco da manha.
@@ -69,18 +69,23 @@ namespace Whiskers
 
         void Update() => UpdateLight();
 
-        /// <summary>O periodo em que ela chega em casa ao encerrar uma saida.</summary>
+        /// <summary>O periodo seguinte, ao encerrar uma saida ou dormir. So a noite vira o dia.</summary>
         public static (int day, Period period) After(int day, Period p) => p == Period.Noite ? (day + 1, Period.Manha) : (day, p + 1);
 
-        /// <summary>Dormir: sempre a manha do dia seguinte, seja qual for a hora.</summary>
-        public void NextMorning()
+        /// <summary>Dormir: passa um periodo. Verdadeiro = era noite e o dia virou.</summary>
+        public bool Sleep()
         {
-            Day++; Current = Period.Manha;
-            Dawn(PhotoMode.Taken, FindAnyObjectByType<Whiskbook>()?.HomeCount ?? 0);
-            if (Garden.Instance != null) Garden.Instance.Night(Day);   // antes do Apply: o save desta manha ja leva as plantas crescidas
-            Turned = true;
+            bool turned = Current == Period.Noite;
+            (Day, Current) = After(Day, Current);
+            if (turned)
+            {
+                Dawn(PhotoMode.Taken, FindAnyObjectByType<Whiskbook>()?.HomeCount ?? 0);
+                if (Garden.Instance != null) Garden.Instance.Night(Day);   // antes do Apply: o save desta manha ja leva as plantas crescidas
+            }
+            Turned = turned;
             Apply();
             Turned = false;
+            return turned;
         }
 
         /// <summary>Espera ate a noite do mesmo dia (feira, no banco da praca). Falso = ja e noite.</summary>

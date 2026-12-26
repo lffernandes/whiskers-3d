@@ -25,6 +25,6 @@ O acolhimento vale quando a caixa abre, e a adoção quando se confirma. Os dois
 ## Feira
 
 - Todo sábado à noite (`Fair.cs`, dia 1 é segunda). A mesa e as luzes só aparecem nessa hora.
-- Sentar num banco da praça no sábado, antes da noite, pergunta se quer esperar a feira. Dormir antes dela avisa.
+- Sentar num banco da praça no sábado, antes da noite, pergunta se quer esperar a feira. Dormir com a feira aberta avisa.
 - `Adopter` liga um tutor a um único gato, pelo `id`. Não há sorteio. Exige feira aberta, gato acolhido, solto e saudável.
 - Ainda não há nenhum `Adopter` na cena: as pessoas da feira dependem da história, a escrever com o autor.

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Whiskers
 {
-    // Uma vaga de canteiro, so as regras. Rega vale ate a Izzy dormir; sem rega a planta espera, nunca morre.
+    // Uma vaga de canteiro, so as regras. Rega vale ate o dia virar; sem rega a planta espera, nunca morre.
     public sealed class Plot
     {
         public string crop;      // vazio = vaga livre
@@ -53,7 +53,7 @@ namespace Whiskers
         public int Stage(Crop c) => Grown(c) ? 3 : grown == 0 ? 0 : (grown + (watered ? 0.5f : 0f)) / c.nights <= 0.5f ? 1 : 2;
     }
 
-    // Canteiros dos gatos na praca e em casa. Cada vaga guarda o seu estado; dormir (GameTime.NextMorning) e a unica coisa que faz crescer.
+    // Canteiros dos gatos na praca e em casa. Cada vaga guarda o seu estado; so a virada do dia (dormir a noite, GameTime.Sleep) faz crescer.
     [DefaultExecutionOrder(-50)]
     public class Garden : MonoBehaviour
     {
@@ -71,7 +71,7 @@ namespace Whiskers
 
         IEnumerable<PlantSpot> Spots => beds.SelectMany(b => b.spots);
 
-        /// <summary>A Izzy dormiu e agora e este dia. Chamar de novo no mesmo dia nao faz nada.</summary>
+        /// <summary>O dia virou e agora e este. Chamar de novo no mesmo dia nao faz nada.</summary>
         public bool Night(int day)
         {
             if (day <= lastDay) return false;

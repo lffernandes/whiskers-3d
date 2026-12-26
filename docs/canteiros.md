@@ -9,8 +9,8 @@ Quatro canteiros de três vagas, todos com regador próprio: `praca_leste` e `pr
 ## Regra
 
 - Uma semente por vaga. A semente só sai da mochila quando a mão chega na terra.
-- Regar atende todas as vagas com sede daquele canteiro. Vale até a Izzy dormir; repetir não acelera.
-- Só dormir conta um dia (`GameTime.NextMorning` chama `Garden.Night`, uma vez por dia). Viagem, descanso e troca de período não contam.
+- Regar atende todas as vagas com sede daquele canteiro. Vale até o dia virar; repetir não acelera.
+- Só a virada do dia conta, quando a Izzy dorme à noite (`GameTime.Sleep` chama `Garden.Night`, uma vez por dia). Viagem, descanso e troca de período não contam.
 - Sem água a planta espera. Nunca morre nem volta atrás.
 - Na praça, os gatos comem a planta pronta: três porções (`bites`), e no fim a vaga aceita outra semente. Quem está comendo ou colhendo reserva a planta. Ver [praca.md](praca.md).
 - Colher dá o produto e libera a vaga no mesmo quadro.

@@ -653,7 +653,7 @@ namespace Whiskers
             izzy.ActGoal = null;
         }
 
-        // Senta na beira da cama, a luz apaga, chega a manha seguinte, ela levanta. No escuro ninguem ve o corpo dela atravessar o tempo.
+        // Senta na beira da cama, a luz apaga, chega o proximo periodo, ela levanta. No escuro ninguem ve o corpo dela atravessar o tempo.
         IEnumerator SleepFlow(Home bed)
         {
             var side = bed.transform;
@@ -676,7 +676,7 @@ namespace Whiskers
                 yield return Lie(bed);
                 for (float t = 0f; t < 1f; t += Time.deltaTime * 1.1f) { bed.Dark(Mathf.SmoothStep(0f, 1f, t)); yield return null; }
                 State = Phase.EmAndamento;
-                bed.NextMorning();
+                bed.WakeUp();
                 yield return Wait(0.4f);
                 Rise();
                 yield return Wait(1.7f);
